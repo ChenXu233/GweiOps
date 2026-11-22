@@ -87,11 +87,11 @@ ui:
 
 ## 运行期启停
 
-启停是**两层**,不是两层里挑一层。真的在跑 = 平台提供了 且 这个租户没关掉它。
+可用性是**两层取交集**:部署提供且运行时活着,并且这个租户已授权。
 
 | 层 | 回答什么 | 存在哪 | 谁能改 |
 | --- | --- | --- | --- |
-| 部署级 | 这个部署提不提供它 | `plugin-enablement` scope + `PLUGINS_ENABLED` / `PLUGINS_DISABLED` + 清单 `default_enabled` | 部署配置、控制面 |
+| 部署级 | 这个部署提不提供它、共享运行时是否装载 | `plugin-enablement` scope + `PLUGINS_ENABLED` / `PLUGINS_DISABLED` + 清单 `default_enabled` | 不绑定工作区的维护身份 + `plugins.deployment.write` |
 | 租户级 | 这个租户选没选它 | 表 `plugin_tenancy(tenant, plugin, enabled, config, updated_by, updated_at)` | 该租户的 `plugins.write` |
 
 - 两层不覆盖,取交集。租户只能在自己的集合里选,开不了平台关掉的插件;平台那层
@@ -107,16 +107,18 @@ ui:
 
 | 操作 | 做什么 | 端点 |
 | --- | --- | --- |
-| 打开 | 导入 + 实例化 + 注册 + `on_startup`,并写一条本租户的决定 | `POST /api/plugins/{name}/enable?tenant=…` |
-| 关掉 | `on_shutdown` + 从事件/能力/效果/Hook 四个索引里摘掉,并写一条本租户的决定 | `POST /api/plugins/{name}/disable?tenant=…` |
+| 租户授权 | 只写本租户决定并立刻影响本租户解析,不调用共享实例的生命周期 | `POST /api/plugins/{name}/enable`、`POST /api/plugins/{name}/disable` |
+| 部署启用 | 写部署决定,导入 + 实例化 + 注册 + `on_startup`;不改变任何租户授权 | `POST /api/instance/plugins/{name}/enable` |
+| 部署停用 | 写部署决定,`on_shutdown` + 从事件/能力/效果/Hook 四个索引里摘掉;租户授权保留 | `POST /api/instance/plugins/{name}/disable` |
 | 重扫目录 | 新出现的按决定启用,磁盘上没了的停用,已加载且没变的不动 | `POST /api/plugins/rescan` |
 
-- 权限是 `plugins.write`;`GET /api/plugins` 与 `plugins.read`。
-- 租户来自调用方令牌(`tenant_scope`),不是查询参数:同一个令牌报别人的租户是越权。
+- 租户授权与读取分别是 `plugins.write` / `plugins.read`。部署启停与重扫使用独立的
+  `plugins.deployment.write`,并要求不绑定工作区的维护身份;该权限不在工作区角色目录里。
+- 工作区来自 `/api/workspaces/{slug}/…` 路径或调用方令牌,不能由查询参数改到别的工作区。
 - 平台没提供的插件,租户点开它是 **409** 并把原因写清楚——这是配置错误,不是权限问题。
 - `GET /api/plugins` 的 `PluginDTO` 因此有两个字段:`platform_available`(部署级)与
   `tenant_enabled`(本租户),`enabled` = 两者都真。一个开关表达不了两件事。
-- 摘索引是四个索引一起摘,停用后它不再被解析到。
+- 只有部署停用会摘索引。租户停用只让该租户解析不到,其他租户的能力解析、共享实例与健康不变。
 - `GET /api/plugins/widgets` 只取两层都成立的插件卡片。
 - 改不动的一处取舍:**关掉插件不结束已开的会话**这件事在助手那条链上单独收口,
   见[控制台助手](runtime.md#控制台助手)。

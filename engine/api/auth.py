@@ -417,6 +417,21 @@ def require(
     raise HTTPException(status_code=403, detail=f"缺少权限 {permission}")
 
 
+def require_deployment(request: Request, permission: str) -> None:
+    """按部署级权限拦,并拒绝任何工作区身份操作共享运行时。
+
+    静态维护令牌沿用现有的 read/operate 口径;带细粒度权限的身份必须明确持有
+    `permission`。两条路都要求身份不绑定工作区,避免某户 owner 管理整个部署。
+    """
+    require(request, permission)
+    if not auth_required():
+        return
+    actor = actor_of(request)
+    if actor is not None and not actor.tenant and not workspace_of(request):
+        return
+    raise HTTPException(status_code=403, detail="部署级操作需要不绑定工作区的维护身份")
+
+
 def workspace_access(request: Request) -> str | None:
     """这道账属于哪个工作区 —— 带鉴权的那一版。所有接口都该用它。
 
@@ -500,6 +515,7 @@ __all__ = [
     "make_middleware",
     "actor_of",
     "require",
+    "require_deployment",
     "set_auth_required",
     "auth_required",
     "tenant_scope",

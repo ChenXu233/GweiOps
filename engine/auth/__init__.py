@@ -46,6 +46,12 @@ PERMISSIONS: dict[str, str] = {
 
 ALL_PERMISSIONS = frozenset(PERMISSIONS)
 
+# 部署级权限不进入工作区角色,也不能由某个工作区的 owner 转授。
+# 持有跨工作区身份的实例维护者才可以使用这些权限。
+DEPLOYMENT_PERMISSIONS: dict[str, str] = {
+    "plugins.deployment.write": "启停整个部署共享的插件运行时",
+}
+
 # 初始化时给租户塞的三个预设。is_system=True 的删不掉,但权限可以改。
 DEFAULT_ROLES: tuple[dict, ...] = (
     {
@@ -348,6 +354,7 @@ def effective_permissions(
 __all__ = [
     "ALL_PERMISSIONS",
     "DEFAULT_ROLES",
+    "DEPLOYMENT_PERMISSIONS",
     "Identity",
     "PERMISSIONS",
     "READ_PERMISSIONS",

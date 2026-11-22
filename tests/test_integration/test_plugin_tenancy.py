@@ -161,9 +161,8 @@ def test_the_switch_writes_the_tenant_decision_not_the_global_one(client):
     body = resp.json()
     assert body["tenant_enabled"] is False
     assert body["enabled"] is False
-    # 全局决定没被改:平台仍然提供它。
-    # 注意 `disable` 会摘掉实例,所以此时清单已不在 `_manifests` 里——
-    # `platform_available` 才是"平台提供不提供"的唯一事实来源。
+    # 全局决定与共享实例都没被改:平台仍然提供它,其他租户继续解析同一个实例。
+    assert client.registry.get("normal") is not None
     assert client.registry.decisions() == {}
     # 租户决定进了注册表,立刻影响解析
     assert client.registry.tenant_enabled("normal", "") is False
@@ -199,6 +198,93 @@ def test_listing_carries_both_layers(client):
     assert listed["normal"]["tenant_enabled"] is True
     assert listed["always-off"]["platform_available"] is False
     assert listed["always-off"]["enabled"] is False
+
+
+def test_tenant_switch_preserves_the_shared_runtime_and_survives_restart(client):
+    shared = client.registry.get("normal")
+    before_health = asyncio.run(client.registry.health_check_all())
+
+    resp = client.app.post("/api/workspaces/acme/plugins/normal/disable")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["tenant_enabled"] is False
+
+    beta = {p["name"]: p for p in client.app.get("/api/workspaces/beta/plugins").json()}
+    assert beta["normal"]["enabled"] is True
+    assert client.registry.get("normal") is shared
+    assert client.registry.names() == ["normal"]
+    assert client.registry.decisions() == {}
+    assert asyncio.run(client.registry.health_check_all()) == before_health
+    with pytest.raises(LookupError):
+        client.registry.resolve("normal.read", tenant="acme")
+    assert client.registry.resolve("normal.read", tenant="beta") is shared
+
+    from engine.plugin_manager import tenancy
+    from engine.plugin_manager.registry import PluginRegistry
+
+    restarted = PluginRegistry()
+    restarted.set_tenancy({"acme": asyncio.run(tenancy.load_tenancy("acme"))})
+    restarted.discover(builtin_dir=client.root)
+    assert restarted.resolve("normal.read", tenant="beta") is not None
+    with pytest.raises(LookupError):
+        restarted.resolve("normal.read", tenant="acme")
+
+    enabled = client.app.post("/api/workspaces/acme/plugins/normal/enable")
+    assert enabled.status_code == 200, enabled.text
+    assert client.registry.get("normal") is shared
+    assert client.registry.resolve("normal.read", tenant="acme") is shared
+
+
+def test_deployment_switch_has_its_own_endpoint_and_preserves_tenant_grants(client):
+    client.app.post("/api/workspaces/acme/plugins/normal/disable")
+
+    resp = client.app.post("/api/instance/plugins/normal/disable")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["platform_available"] is False
+    assert resp.json()["enabled"] is False
+    assert client.registry.names() == []
+    assert client.registry.decisions() == {"normal": False}
+    assert client.registry.tenant_enabled("normal", "acme") is False
+    assert client.registry.tenant_enabled("normal", "beta") is True
+
+    from engine.plugin_manager import enablement
+
+    assert asyncio.run(enablement.load_decisions())["normal"] is False
+    resp = client.app.post("/api/instance/plugins/normal/enable")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["platform_available"] is True
+    assert client.registry.resolve("normal.read", tenant="beta") is not None
+    with pytest.raises(LookupError):
+        client.registry.resolve("normal.read", tenant="acme")
+
+
+def test_deployment_permission_rejects_workspace_identities(monkeypatch):
+    from engine.api import auth as auth_mod
+    from engine.api.auth import Actor
+
+    monkeypatch.setattr(auth_mod, "_AUTH_STATE", {"required": True})
+
+    def request(actor):
+        return SimpleNamespace(scope={"actor": actor, "workspace": ""})
+
+    permission = "plugins.deployment.write"
+    instance_admin = Actor(
+        token_id="key", name="instance", scope="operate", permissions=frozenset({permission})
+    )
+    workspace_admin = Actor(
+        token_id="session",
+        name="workspace",
+        tenant="acme",
+        scope="operate",
+        permissions=frozenset({permission}),
+    )
+    auth_mod.require_deployment(request(instance_admin), permission)
+    with pytest.raises(Exception) as exc:
+        auth_mod.require_deployment(request(workspace_admin), permission)
+    assert getattr(exc.value, "status_code", None) == 403
+
+    from engine.auth import DEFAULT_ROLES
+
+    assert all(permission not in role["permissions"] for role in DEFAULT_ROLES)
 
 
 # ---------------------------------------------------------------------------

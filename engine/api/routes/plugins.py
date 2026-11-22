@@ -1,11 +1,12 @@
 # engine/api/routes/plugins.py
-"""插件清单与启停 API —— 前端插件页与 UI 插槽的数据源。
+"""插件清单、租户授权与部署启停 API。
 
-- `GET /api/plugins` 列发现到的全部清单(含未启用的),`enabled` 表示它此刻在不在流程里;
-- `GET /api/plugins/widgets` 只取已启用插件声明的卡片。
+- `GET /api/plugins` 列发现到的全部清单,分别给部署可用性与本租户授权;
+- `POST /api/plugins/{name}/enable|disable` 只改本租户授权,不碰共享运行时;
+- `POST /api/instance/plugins/{name}/enable|disable` 由部署维护身份启停共享运行时;
+- `GET /api/plugins/widgets` 只取部署可用且本租户已授权插件声明的卡片。
 
-启停是运行期的事:打开 = 导入 + 注册 + on_startup,关掉 = on_shutdown + 摘索引。
-决定写进库里,下次启动按它来。
+两层决定都持久化,重启后分别恢复。
 """
 
 import logging
@@ -15,9 +16,14 @@ from pathlib import PurePosixPath
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
-from engine.api.auth import actor_of, by_of, require, workspace_access
+from engine.api.auth import (
+    by_of,
+    require,
+    require_deployment,
+    workspace_access,
+)
 from engine.api.schemas import MetricDTO, PluginDTO, PluginWidgetDTO
-from engine.plugin_manager import tenancy
+from engine.plugin_manager import enablement, tenancy
 from engine.plugin_manager.registry import registry
 from engine.shared.metrics import metrics
 
@@ -27,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 def _requested_tenant(request: Request) -> str:
     """这次调用代表哪个租户。令牌声明的租户优先;两者冲突是越权,不是覆盖。"""
-    declared = request.query_params.get("tenant") or None
     return workspace_access(request) or ""
 
 
@@ -107,7 +112,7 @@ async def list_metrics(prefix: str = Query("")) -> list[MetricDTO]:
 
 @router.post("/api/plugins/{name}/enable")
 async def enable_plugin(name: str, request: Request) -> PluginDTO:
-    """打开一个插件。
+    """给当前租户授权一个部署已提供的插件。
 
     两层:平台没提供它就是 409(租户开不了平台关掉的东西);平台提供了,开的
     是这个租户的选择(`plugin_tenancy`),不写全局。
@@ -115,14 +120,6 @@ async def enable_plugin(name: str, request: Request) -> PluginDTO:
     require(request, "plugins.write")
     tenant = _requested_tenant(request)
     _require_platform_offers(name)
-
-    try:
-        await registry.enable(name)
-    except LookupError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
-    except Exception as e:  # noqa: BLE001 - 导入或实例化失败是插件自己的问题
-        logger.error("启用插件 %s 失败: %s", name, e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"{name} 装载失败:{e}") from e
 
     await _remember_tenant(name, True, tenant, by_of(request, ""))
     return _plugin_dto(_state_of(name, tenant), tenant)
@@ -132,19 +129,49 @@ async def enable_plugin(name: str, request: Request) -> PluginDTO:
 async def disable_plugin(name: str, request: Request) -> PluginDTO:
     require(request, "plugins.write")
     tenant = _requested_tenant(request)
-    try:
-        await registry.disable(name)
-    except LookupError as e:
-        raise HTTPException(status_code=404, detail=str(e)) from e
-
+    _require_discovered(name)
     await _remember_tenant(name, False, tenant, by_of(request, ""))
     return _plugin_dto(_state_of(name, tenant), tenant)
+
+
+@router.post("/api/instance/plugins/{name}/enable")
+async def enable_deployment_plugin(name: str, request: Request) -> PluginDTO:
+    """启用整个部署共享的运行时;不影响任何租户的授权决定。"""
+    return await _set_deployment_plugin(name, True, request)
+
+
+@router.post("/api/instance/plugins/{name}/disable")
+async def disable_deployment_plugin(name: str, request: Request) -> PluginDTO:
+    """停用整个部署共享的运行时;各租户授权原样保留。"""
+    return await _set_deployment_plugin(name, False, request)
+
+
+async def _set_deployment_plugin(name: str, enabled: bool, request: Request) -> PluginDTO:
+    require_deployment(request, "plugins.deployment.write")
+    _require_discovered(name)
+    previous = registry.decisions()
+    registry.set_decision(name, enabled)
+    try:
+        await enablement.save_decision(name, enabled, by=by_of(request, ""))
+    except Exception as e:  # noqa: BLE001 - 没持久化就不能声称操作完成
+        registry.set_decisions(previous)
+        logger.warning("部署级插件启停决定没存下来(%s=%s)", name, enabled, exc_info=True)
+        raise HTTPException(status_code=503, detail="部署级启停决定保存失败,运行时已保持原状") from e
+    try:
+        if enabled:
+            await registry.enable(name)
+        else:
+            await registry.disable(name)
+    except Exception as e:  # noqa: BLE001 - 状态接口会保留启动错误
+        logger.error("部署级插件 %s 启停失败: %s", name, e, exc_info=True)
+        raise HTTPException(status_code=500, detail=f"{name} 运行时启停失败:{e}") from e
+    return _plugin_dto(_state_of(name), "")
 
 
 @router.post("/api/plugins/rescan")
 async def rescan_plugins(request: Request) -> dict:
     """重扫插件目录:新出现的按决定启用,磁盘上没了的停用,已在跑且没变的不动。"""
-    require(request, "plugins.write")
+    require_deployment(request, "plugins.deployment.write")
     outcome = registry.rescan()
     # 重扫之后把新出现且该启用的实例启动起来
     for name in outcome["added"]:
@@ -152,6 +179,11 @@ async def rescan_plugins(request: Request) -> dict:
         if state is not None and state.enabled:
             await registry.enable(name)
     return outcome
+
+
+def _require_discovered(name: str) -> None:
+    if _state_of(name) is None:
+        raise HTTPException(status_code=404, detail=f"没有发现插件:{name}")
 
 
 def _require_platform_offers(name: str) -> None:
@@ -171,21 +203,13 @@ def _require_platform_offers(name: str) -> None:
 
 
 async def _remember_tenant(name: str, enabled: bool, tenant: str, by: str) -> None:
-    """把租户级决定写进库,并让它立刻影响解析。
-
-    写库失败只告警:开关在本次进程里已生效,差别只是活不过重启——这句话要说出来,
-    不能让人以为存下来了。
-    """
-    registry.set_tenant_decisions(tenant, {name: enabled})
+    """先持久化租户授权,再让本次请求在进程里生效。"""
     try:
         await tenancy.save(tenant, name, enabled, by=by)
-    except Exception:  # noqa: BLE001 - 库不可用只告警
-        logger.warning(
-            "租户 %s 的插件启停决定没存下来(%s=%s),重启后会回到平台默认",
-            tenant or "<全局>",
-            name,
-            enabled,
-        )
+    except Exception as e:  # noqa: BLE001 - 没存下来就不能返回一个重启后失效的成功
+        logger.warning("租户 %s 的插件授权没存下来(%s=%s)", tenant, name, enabled, exc_info=True)
+        raise HTTPException(status_code=503, detail="租户插件授权保存失败,共享运行时未改变") from e
+    registry.set_tenant_decisions(tenant, {name: enabled})
 
 
 @router.get("/api/plugins/{name}/ui/{file_path:path}")

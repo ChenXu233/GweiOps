@@ -1,8 +1,8 @@
 # engine/plugin_manager/enablement.py
 """插件的启停决定存在哪 —— 一个部署里有两层,不是一个开关。
 
-**部署级(平台是否提供)**:`PLUGINS_ENABLED` / `PLUGINS_DISABLED` / 清单
-`default_enabled`。它回答"这个部署里有没有这个东西",改它要改环境变量或清单。
+**部署级(平台是否提供)**:实例维护端点写入 `plugin-enablement`;未显式覆盖时由
+`PLUGINS_ENABLED` / `PLUGINS_DISABLED` / 清单 `default_enabled` 决定。
 
 **租户级(这个租户是否启用)**:存在 `plugin-tenancy` scope 里(见
 `engine.plugin_manager.tenancy`)。它回答"在平台提供的范围里,这个租户选没选它"。

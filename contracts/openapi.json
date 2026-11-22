@@ -2615,13 +2615,6 @@
       },
       "ValidationError": {
         "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
           "loc": {
             "items": {
               "anyOf": [
@@ -4207,6 +4200,86 @@
         "summary": "Get Incident"
       }
     },
+    "/api/instance/plugins/{name}/disable": {
+      "post": {
+        "description": "停用整个部署共享的运行时;各租户授权原样保留。",
+        "operationId": "disable_deployment_plugin_api_instance_plugins__name__disable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Deployment Plugin"
+      }
+    },
+    "/api/instance/plugins/{name}/enable": {
+      "post": {
+        "description": "启用整个部署共享的运行时;不影响任何租户的授权决定。",
+        "operationId": "enable_deployment_plugin_api_instance_plugins__name__enable_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Deployment Plugin"
+      }
+    },
     "/api/invitations": {
       "get": {
         "operationId": "list_invitations_api_invitations_get",
@@ -4839,7 +4912,7 @@
     },
     "/api/plugins/{name}/enable": {
       "post": {
-        "description": "打开一个插件。\n\n两层:平台没提供它就是 409(租户开不了平台关掉的东西);平台提供了,开的\n是这个租户的选择(`plugin_tenancy`),不写全局。",
+        "description": "给当前租户授权一个部署已提供的插件。\n\n两层:平台没提供它就是 409(租户开不了平台关掉的东西);平台提供了,开的\n是这个租户的选择(`plugin_tenancy`),不写全局。",
         "operationId": "enable_plugin_api_plugins__name__enable_post",
         "parameters": [
           {
