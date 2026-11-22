@@ -1,6 +1,6 @@
 # GweiOps 文档
 
-> 状态:现行 | 日期:2026-11-16
+> 状态:现行 | 日期:2026-11-22
 > 读者:所有使用或修改 GweiOps 的人
 > 口径:只描述当前 HEAD;实现历史在 git,不在文档里。
 
@@ -13,6 +13,7 @@
 | 写一个插件 | [写插件](how-to/write-a-plugin.md) → [插件系统](reference/plugin-system.md) |
 | 查当前运行行为 | [运行时参考](reference/runtime.md) → [插件系统](reference/plugin-system.md) |
 | 想知道一次自动变更的边界 | [变更单元契约](explanation/change-unit-contract.md) |
+| 评审整体 UX、开通与插件组合 | [产品 UX 与插件系统设计](explanation/product-ux-and-plugin-system.md) |
 | 改界面、对齐交互 | [议题工作台](explanation/issue-workspace.md) → [工作区模型](explanation/workspace-model.md) |
 | 改鉴权、成员、一人多工作区 | [身份与授权](explanation/identity-and-authorization.md) → [运行时参考 · 控制台鉴权](reference/runtime.md#控制台鉴权) |
 | 想清楚卖的是什么(共享 SaaS / 专属实例) | [SaaS 交付形态](explanation/saas-delivery.md) → [工作分解 §6](plan/wbs.md) |
