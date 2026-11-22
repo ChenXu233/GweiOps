@@ -124,8 +124,9 @@ flowchart LR
 - **循环从注册表来**:`engine/agent/provider.py` 的 `build_agent()` 按能力 `console.chat`
   向注册表要提供者。没有提供者(插件被关掉)时返回 `event: error`,消息里点名该开
   哪个插件——**不塞一个内置循环**。这与 `get_sensor()` 不兜底是同一条规矩。
-- **浮窗也由插件决定**:布局里只有 `<PluginDock />`(拉 `global.dock` 槽,有卡片才
-  渲染),关掉 `console-agent` 之后右下角就没有那块东西。
+- **浮窗也由插件决定**:布局里只有 `<PluginDock />`。槽位拥有者有 `ui.pages` 时走通用
+  沙箱 iframe;没有页面但声明 `console.chat` 时才复用内置助手。第三方 Dock 不需要
+  修改 Vue 组件映射;清单读取失败只停用浮窗,不影响主页面。
 - **循环与模型都是 bub 的**:`bub.core.Agent` 负责推一版、执行工具、再看结果;模型是
   `bub.builtin.model.BubModel` + provider,凭据仍取 `LLM_API_KEY` / `LLM_BASE_URL`。
   助手不经过 `engine/llm/client.py` 的 litellm 封装,也不自己做消息与补全的翻译。

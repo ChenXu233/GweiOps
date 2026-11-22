@@ -103,6 +103,7 @@ class AlertmanagerAdapter(PluginBase):
 
     # 核心按这个名把 /webhook/<source> 的投递交过来。
     source = "alertmanager"
+    source_label = "Alertmanager"
     # 这类投递产出的是信号,不是"issue/comment/merge"那种事件。
     produces = "signal"
     # 没配密钥时,入口按这个名字告诉人该去填什么。

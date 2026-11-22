@@ -64,15 +64,13 @@ async def _tenant(request: Request, writing: bool):
 @router.get("/api/repos/sources")
 async def list_sources(request: Request) -> list[RepoSourceDTO]:
     """这个部署能接哪些来源。装着的适配器说了算,不是一张写死的清单。"""
-    from engine.projects.connect import known_sources
+    from engine.projects.connect import known_source_catalog
 
     require(request, "settings.read")
-    return [RepoSourceDTO(source=name, label=_label(name)) for name in known_sources()]
-
-
-def _label(source: str) -> str:
-    """来源说给人听的名字。认不出来的就照原样念,不编一个。"""
-    return {"github": "GitHub", "gitlab": "GitLab", "cnb": "CNB"}.get(source, source)
+    return [
+        RepoSourceDTO(source=str(item["source"]), label=str(item["label"]))
+        for item in known_source_catalog()
+    ]
 
 
 @router.put("/api/repos/{source}/{owner}/{name}")

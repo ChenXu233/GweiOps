@@ -13,7 +13,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -59,15 +58,15 @@ def build_task(
     """交给 harness 的任务文本。它自己决定怎么查、怎么改,这里只说清楚边界。"""
     detail = str(signal.get("detail") or "").strip()
     title = signal.get("title") or signal.get("subject") or "(未命名)"
-    from_github = signal.get("source") == "github"
+    is_issue = bool(signal.get("repo") and signal.get("issue_number") is not None)
 
     lines = [
         "有人在这个仓库里提了一个改动需求:改代码并开一个 PR。"
-        if from_github
+        if is_issue
         else "你在处理一次线上事故。",
         "",
         f"事故编号:{incident_id}",
-        f"{'需求' if from_github else '信号'}:{title}",
+        f"{'需求' if is_issue else '信号'}:{title}",
     ]
     if repo:
         lines.append(f"仓库:{repo}" + (f"(基线分支 {branch})" if branch else ""))

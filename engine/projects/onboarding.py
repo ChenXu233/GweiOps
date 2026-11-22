@@ -2,17 +2,16 @@
 """一个工作区走到"第一条工作流跑通"还差什么。
 
 自助开通的门槛不是"有个注册按钮",是**陌生人不看文档、不找人问,也能知道下一步做什么**。
-所以这里不去猜,只如实回答三件事,每件事都带一个"现在就能点的下一步":
+每一步都带"现在就能点的下一步":
 
 | 步骤 | 什么算做到了 | 没做到时给人什么 |
 | --- | --- | --- |
 | 工作区 | 一定成立 —— 注册就建了一个 | — |
-| 接入来源 | 至少有一个来源在跑(GitHub App 装上,或库里存了 CNB / GitLab 的令牌) | 去哪个页面、配哪个环境变量名 |
-| 第一条工作流 | 当前工作区账本里至少一行 `kept` | 先把仓库接进来,再去仓库上跑一次 |
+| 接入来源 | 至少一个已启用适配器报告配置完成 | 来源自己的显示名与配置提示 |
+| 第一条工作流 | 当前工作区账本里至少一行 kept | 先把仓库接进来,再去仓库上跑一次 |
 
 **这里不写任何东西**。它是只读的:状态从来源配置、仓库数与账本现算,
-不落一张"开通进度"表 —— 那种表迟早和事实对不上,而"开通到哪一步了"恰恰是
-最不该对不上的那种数据。
+不落一张"开通进度"表 —— 那种表迟早和事实对不上。
 """
 
 from __future__ import annotations
@@ -24,51 +23,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from engine.db.models import ChangeEvent, Issue, Project
 
-# 每个来源"接进来"看哪几项配置。名字就是插件清单里 `config` 声明的那些 ——
-# 说"去配置来源"等于什么都没说,说 `GITLAB_TOKEN` 才能照着办。
-# 同一份清单也用于读租户级覆盖(`config.get_scope_config(plugin_id, tenant)`)。
-SOURCE_KEYS: dict[str, str] = {
-    "github-app": "GITHUB_APP_APP_ID",
-    "cnb-adapter": "CNB_WEBHOOK_TOKEN",
-    "gitlab-adapter": "GITLAB_WEBHOOK_TOKEN",
-}
-SOURCE_LABELS: dict[str, str] = {
-    "github-app": "GitHub",
-    "cnb-adapter": "CNB",
-    "gitlab-adapter": "GitLab",
-}
 
+def _source_catalog() -> list[dict]:
+    """已启用适配器声明的来源、实时配置状态与缺项提示。"""
+    from engine.projects.connect import known_source_catalog
 
-def _configured_sources(tenant: str) -> set[str]:
-    """这个工作区已经接通了哪些来源。
-
-    两处都看:库里的租户级覆盖优先,其次部署这一层(环境变量)。判据是"那一项
-    必填配置有值" —— 不空就已经能收投递了,再严就会把"用默认值就能跑"的部署
-    判成没接。
-    """
-    from engine.shared.config import config as app_config
-
-    out: set[str] = set()
-    for plugin_id, key in SOURCE_KEYS.items():
-        value = ""
-        try:
-            value = str(app_config.get_scope_config(plugin_id, tenant).get(key) or "")
-        except Exception:  # noqa: BLE001 - 清单没登记这个 scope 时按"没配"算
-            value = ""
-        if not value:
-            value = str(getattr(app_config.settings, key.lower(), "") or "")
-        if value:
-            out.add(plugin_id)
-    return out
+    return known_source_catalog()
 
 
 async def onboarding_status(
     session: AsyncSession, tenant_id: uuid.UUID, *, settings
 ) -> dict:
-    """这个工作区离"第一条工作流"还差什么。只读。
-
-    返回的每一项都带 `done` 与 `next`:`next` 是**人能做的那一步**,不是一句"未完成"。
-    """
+    """这个工作区离"第一条工作流"还差什么。只读。"""
     repos = int(
         await session.scalar(
             select(func.count()).select_from(Project).where(
@@ -86,7 +52,8 @@ async def onboarding_status(
         )
         or 0
     )
-    # 账本按租户字符串存;工作区 slug 是它的用户名
+
+    # 账本按租户字符串存;工作区 slug 是它的用户名。
     from engine.db.models import Tenant
 
     slug = await session.scalar(select(Tenant.slug).where(Tenant.id == tenant_id)) or ""
@@ -105,13 +72,15 @@ async def onboarding_status(
         or 0
     )
 
-    configured = _configured_sources(slug)
+    catalog = _source_catalog()
+    configured = {str(item["source"]) for item in catalog if item.get("configured")}
     sources_ready = bool(configured)
     pending = [
-        f"{SOURCE_LABELS.get(plugin_id, plugin_id)}:{key}"
-        for plugin_id, key in SOURCE_KEYS.items()
-        if plugin_id not in configured
+        f"{item['label']}:{item['config_hint']}"
+        for item in catalog
+        if not item.get("configured")
     ]
+    labels = {str(item["source"]): str(item["label"]) for item in catalog}
 
     steps = [
         {
@@ -125,10 +94,14 @@ async def onboarding_status(
             "key": "source",
             "title": "接入一个来源",
             "done": sources_ready,
-            "detail": "、".join(sorted(SOURCE_LABELS.get(name, name) for name in configured)),
+            "detail": "、".join(sorted(labels.get(name, name) for name in configured)),
             "next": ""
             if sources_ready
-            else "打开「信号源」页填令牌,或在这台机器上装好 GitHub App;缺的是:" + "、".join(pending[:3]),
+            else (
+                "打开「信号源」页查看并配置来源;缺的是:" + "、".join(pending[:3])
+                if pending
+                else "打开「插件」页安装并启用一个来源适配器,再按「信号源」页的提示配置"
+            ),
         },
         {
             "key": "repo",
@@ -154,4 +127,4 @@ async def onboarding_status(
     }
 
 
-__all__ = ["SOURCE_KEYS", "SOURCE_LABELS", "onboarding_status"]
+__all__ = ["onboarding_status"]

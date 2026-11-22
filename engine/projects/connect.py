@@ -69,16 +69,20 @@ def normalize(source: str, full_name: str) -> tuple[str, str]:
     return source, full_name
 
 
-def known_sources() -> list[str]:
-    """能接的来源 —— 由装着的适配器说,不由核心写死一张表。"""
-    from engine.plugin_manager import registry
+def known_source_catalog() -> list[dict]:
+    """能接的来源目录;注册表不可用时如实返回空目录。"""
+    from engine.ingest.source import source_catalog
 
     try:
-        instances = registry.webhook_adapters()
-    except Exception:  # noqa: BLE001 - 注册表没起来 = 一个来源都没有,不是这里该炸的错
+        return source_catalog()
+    except Exception:  # noqa: BLE001 - 注册表没起来 = 一个来源都没有
         logger.info("插件注册表没起来,当前没有可接入的来源")
         return []
-    return sorted({str(getattr(item, "source", "") or "") for item in instances} - {""})
+
+
+def known_sources() -> list[str]:
+    """能接的来源标识 —— 由装着的适配器说,不由核心写死一张表。"""
+    return [str(item["source"]) for item in known_source_catalog()]
 
 
 async def connect(

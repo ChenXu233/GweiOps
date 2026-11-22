@@ -55,6 +55,7 @@ class GitHubAppAdapter(PluginBase):
         self.tenant = ""
         # 来源名:核心按它把 /webhook/<source> 的投递交给这个适配器。
         self.source = "github"
+        self.source_label = "GitHub"
         # 评论里用什么名字叫平台。核心不认识这个字符串,只问适配器。
         self.mentions = ("@gwei",)
         # 没配密钥时,入口按这个名字告诉人该去填什么(核心不维护来源清单)。

@@ -92,6 +92,32 @@ def source_adapter(source: str) -> Any:
     return adapter
 
 
+def source_catalog() -> list[dict[str, Any]]:
+    """已启用来源的实时目录:标识、显示名、配置状态与缺项提示。"""
+    from engine.plugin_manager import registry
+
+    out: list[dict[str, Any]] = []
+    for adapter in registry.webhook_adapters():
+        source = str(getattr(adapter, "source", "") or "")
+        if not source:
+            continue
+        try:
+            configured = bool(adapter.webhook_configured())
+        except Exception:  # noqa: BLE001 - 配置读不出来按未配置,不假报已接通
+            configured = False
+        out.append(
+            {
+                "source": source,
+                "label": str(getattr(adapter, "source_label", "") or source),
+                "configured": configured,
+                "config_hint": str(
+                    getattr(adapter, "config_hint", "") or f"{source.upper()}_WEBHOOK_SECRET"
+                ),
+            }
+        )
+    return sorted(out, key=lambda item: item["source"])
+
+
 def mentions_of(adapter: Any) -> tuple[str, ...]:
     """适配器声明的触发词。没声明就是"这个来源不接评论触发",不继承别人的名字。"""
     raw = getattr(adapter, "mentions", DEFAULT_MENTIONS) or ()
@@ -127,5 +153,6 @@ __all__ = [
     "mentions_of",
     "mentions_prompt",
     "source_adapter",
+    "source_catalog",
     "workspace_source_of",
 ]

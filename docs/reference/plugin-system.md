@@ -81,8 +81,8 @@ ui:
 - **生命周期**:`launch()` 逐个调用 `on_startup`,失败隔离;`shutdown()` 逆序;`health_check_all()` 汇总。
 - **能力调用**:`registry.run_capability(capability, params)` 选优先级最高的提供者,按 `tasks` 映射任务名;无提供者抛 `LookupError`。
 - **按目标解析**:传 `tenant=` / `binding=` 时改走 `registry.resolve()`,只做精确匹配,不跨目标回退;实例以 `tenant` / `binding` 属性声明自己服务谁,控制面能力用空值解析。诊断用 `registry.capability_bindings(capability)`。
-- **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 是核心与"有哪些来源"的唯一接触面;取不到一律抛 `LookupError`,不返回默认实现。`engine/shared/runtime.py` 的 `get_adapter(source)` 只是它的转调。
-- **没有直连兜底**:`get_sensor()` / `get_fixer()` 只查注册表。注册表还没跑过发现、或部署未启用目标插件,都抛 `LookupError`,调用方如实报告未执行感知或修复。
+- **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、可选 `source_label`、实时 `webhook_configured()` 与 `config_hint`,仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
+- **没有直连兜底**:`get_sensor()` 按 `issue.llm_analysis`、`get_fixer()` 按 `patch.generate` 解析,插件名不参与选择;租户与 binding 仍走注册表精确匹配。控制台循环按 `console.chat` 选择,缺失时错误也只点能力名。
 - **Webhook 来源**:`registry.webhook_adapter(source)` 按实例的 `source` 属性选适配器;该实例必须声明 `webhook.receive`。来源重复直接报错。
 
 ## 运行期启停
@@ -290,7 +290,7 @@ triggers:
 
 - **槽位是核心声明的清单**([slots.py](../../engine/plugin_manager/slots.py)):`issue-board.bento`(首页议题板的卡片列)、`issue-detail.sidebar`(议题详情右栏)、`settings.plugins`(设置页底部)、`global.dock`(右下角悬浮区)。插件在清单里写了别的槽位,加载期直接拒绝。
 - **`global.dock` 是单占槽**:同一时刻只渲染一张卡片,由 `SINGLE_OCCUPANCY` 声明。两个插件抢同一个位置不会报错,只会叠成一团——看起来像样式坏了,而不是配置错了,所以这个约束由核心持有。
-- **助手浮窗就挂在这个槽上**:布局文件里没有 `<AgentDock />`,只有 `<PluginDock />`(拉槽,有卡片才渲染)。认领这个槽的插件是内置的 [console-agent](../../plugins/builtin/agents/console-agent/plugin.yaml);关掉它,窗口就不存在——不是渲染一个空窗口。
+- **Dock 内容由清单决定**:布局文件里只有 `<PluginDock />`。槽位拥有者有 `ui.pages` 时用与插件详情页共用的沙箱 iframe;没有页面但声明 `console.chat` 时复用内置助手窗口。插件名不参与组件选择,第三方 Dock 不需要修改 Vue 映射;清单读取失败只停用浮窗,不影响主页面。
 - **widgets**:核心前端按 schema 渲染,插件不注入代码;当前 kind 为 metric / list(以及 `global.dock` 上的 `dock`),variant 为 default / green / yellow / red。页面侧统一用 `<PluginSlot slot="...">` 渲染,拉不到卡片时留一句提示,不把页面撑成空白。
 - **pages**:前端动态路由 `/plugins/<name>` 用 `<iframe sandbox="allow-scripts">` 加载;`GET /api/plugins/{name}/ui/{path}` 由 engine 提供资产,resolve 后必须仍在插件 ui 目录内。
 - 相关端点:`GET /api/plugins`、`GET /api/plugins/widgets`、`GET /api/metrics`。

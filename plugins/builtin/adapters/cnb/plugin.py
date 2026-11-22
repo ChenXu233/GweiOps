@@ -38,6 +38,7 @@ class CNBAdapter(PluginBase):
         self.binding = "cnb"
         self.tenant = ""
         self.source = SOURCE
+        self.source_label = "CNB"
         # 触发词由来源自己定:核心不认识 `@gwei` 这个名字。
         self.mentions = DEFAULT_MENTIONS
         # 没配密钥时,入口按这个名字告诉人该去填什么(核心不维护来源清单)。

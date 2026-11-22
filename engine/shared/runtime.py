@@ -28,33 +28,24 @@ def get_adapter(source: str):
     return source_adapter(source)
 
 
-def get_sensor():
-    """取 sense 能力的提供者;没有直连兜底,未启用就没有感知步骤。"""
+def _provider(capability: str, *, tenant: str = "", binding: str = ""):
+    """按能力与 (租户, 目标) 解析提供者,不按插件名。"""
     registry = _registry()
-    instance = registry.get("sensor-agent")
-    if instance is not None:
-        return instance
     if not registry.is_loaded():
+        raise LookupError(f"插件注册表还没发现过任何插件:先 registry.discover() 再取 {capability}")
+    try:
+        return registry.resolve(capability, tenant=tenant, binding=binding)
+    except LookupError as exc:
         raise LookupError(
-            "插件注册表还没发现过任何插件:先 registry.discover() 再取 sensor-agent"
-        )
-    raise LookupError(
-        "部署没有启用 sensor-agent:检查 PLUGINS_ENABLED / PLUGINS_DISABLED "
-        "与清单里的 default_enabled,或在控制台的插件页把它打开"
-    )
+            f"能力 {capability} 没有可用提供者:检查插件启停、租户授权与 binding"
+        ) from exc
 
 
-def get_fixer():
-    """取修复智能体。与 `get_sensor` 同一规矩:取不到就是 fixer 能力缺失。"""
-    registry = _registry()
-    instance = registry.get("fixer-agent")
-    if instance is not None:
-        return instance
-    if not registry.is_loaded():
-        raise LookupError(
-            "插件注册表还没发现过任何插件:先 registry.discover() 再取 fixer-agent"
-        )
-    raise LookupError(
-        "部署没有启用 fixer-agent:补丁生成没有提供者,"
-        "检查 PLUGINS_ENABLED / PLUGINS_DISABLED,或在控制台的插件页把它打开"
-    )
+def get_sensor(*, tenant: str = ""):
+    """取议题感知能力的提供者。"""
+    return _provider("issue.llm_analysis", tenant=tenant)
+
+
+def get_fixer(*, tenant: str = "", binding: str = ""):
+    """取补丁生成能力的提供者。"""
+    return _provider("patch.generate", tenant=tenant, binding=binding)

@@ -1,30 +1,21 @@
 <script setup lang="ts">
-// 插件沙箱页面:资产由 engine 提供,iframe opaque origin 隔离。
-// 沙箱内直接 fetch engine API 属跨域,所以走下面这条只读 postMessage 桥。
+// 插件沙箱页面：iframe 与只读消息桥和 global.dock 共用同一实现。
 import { scopePath } from '@gwei/core/api/typed'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
+import type { PluginManifestDTO } from '@gwei/core/types/plugin'
+import { pluginAssetUrl } from '~/components/pluginFrameUtils'
 import { useRouteParam } from '~/composables/useRouteParam'
 
 const name = useRouteParam('name')
 const { hrefFor: scopedTo } = useWorkspaces()
 
-interface PluginManifestPage {
-  title: string
-  entry: string
-}
-interface PluginManifest {
-  name: string
-  description: string
-  pages: PluginManifestPage[]
-}
-
-const manifest = ref<PluginManifest | null>(null)
+const manifest = ref<PluginManifestDTO | null>(null)
 const notFound = ref(false)
 
 onMounted(async () => {
   try {
-    const plugins = await $fetch<PluginManifest[]>(scopePath('/api/plugins'))
-    manifest.value = plugins.find(p => p.name === name.value) || null
+    const plugins = await $fetch<PluginManifestDTO[]>(scopePath('/api/plugins'))
+    manifest.value = plugins.find(plugin => plugin.name === name.value) || null
     if (!manifest.value?.pages?.length) notFound.value = true
   } catch {
     notFound.value = true
@@ -33,46 +24,9 @@ onMounted(async () => {
 
 const page = computed(() => manifest.value?.pages?.[0] || null)
 const assetUrl = computed(() =>
-  manifest.value && page.value ? '/api/plugins/' + manifest.value.name + '/ui/' + page.value.entry : '',
+  manifest.value && page.value ? pluginAssetUrl(manifest.value.name, page.value.entry) : '',
 )
-
-// ---------------------------------------------------------------------------
-// 只读 postMessage 桥:白名单外的路径一律拒绝。
-// ---------------------------------------------------------------------------
-const BRIDGE_REPLY = 'gwei:bridge:response'
-const ALLOWED_PREFIXES = ['/api/plugins', '/api/metrics', '/api/health']
-const iframeRef = ref<HTMLIFrameElement | null>(null)
-
-function bridgeAllowed(path: string): boolean {
-  const pathname = path.split('?')[0] ?? ''
-  return ALLOWED_PREFIXES.some(prefix => pathname.startsWith(prefix))
-}
-
-async function onBridgeMessage(ev: MessageEvent) {
-  if (ev.source !== iframeRef.value?.contentWindow) return
-  const msg = ev.data as { type: 'gwei:bridge:fetch'; id: number; path: string } | undefined
-  if (!msg || msg.type !== 'gwei:bridge:fetch') return
-
-  let payload: Record<string, unknown>
-  if (typeof msg.path !== 'string' || !bridgeAllowed(msg.path)) {
-    payload = { id: msg.id, ok: false, status: 403, body: { error: 'forbidden' } }
-  } else {
-    try {
-      // 沙箱要读的也是"当前这道账":桥只放行白名单路径,工作区段由这里补。
-      const body = await $fetch(scopePath(msg.path))
-      payload = { id: msg.id, ok: true, status: 200, body }
-    } catch (e: any) {
-      payload = { id: msg.id, ok: false, status: e?.statusCode || 502, body: null }
-    }
-  }
-  iframeRef.value?.contentWindow?.postMessage(
-    { type: BRIDGE_REPLY, ...payload },
-    window.location.origin,
-  )
-}
-
-onMounted(() => window.addEventListener('message', onBridgeMessage))
-onUnmounted(() => window.removeEventListener('message', onBridgeMessage))
+const unavailable = computed(() => notFound.value || Boolean(page.value && !assetUrl.value))
 </script>
 
 <template>
@@ -85,11 +39,11 @@ onUnmounted(() => window.removeEventListener('message', onBridgeMessage))
       回到插件
     </NuxtLink>
 
-    <div v-if="notFound" class="panel">
-      <EmptyState icon="plugins" title="这个插件没有页面" hint="它可能只提供了能力,没有声明 UI。" />
+    <div v-if="unavailable" class="panel">
+      <EmptyState icon="plugins" title="这个插件没有可用页面" hint="它可能只提供了能力、没有声明 UI，或页面入口无效。" />
     </div>
 
-    <template v-else-if="manifest && page">
+    <template v-else-if="manifest && page && assetUrl">
       <header class="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div class="mono-label">{{ manifest.name }}</div>
@@ -102,13 +56,11 @@ onUnmounted(() => window.removeEventListener('message', onBridgeMessage))
       </header>
 
       <div class="panel overflow-hidden">
-        <iframe
-          ref="iframeRef"
-          :src="assetUrl"
-          class="block h-[calc(100vh-220px)] w-full"
-          sandbox="allow-scripts"
-          referrerpolicy="no-referrer"
+        <PluginFrame
+          :plugin="manifest.name"
+          :entry="page.entry"
           :title="page.title"
+          class="block h-[calc(100vh-220px)] w-full"
         />
       </div>
     </template>

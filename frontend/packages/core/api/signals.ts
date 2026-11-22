@@ -14,4 +14,5 @@ import type { Repo } from '../types/repos'
 export const SignalsApi = {
   repos: (): Promise<Repo[]> => api.get('/api/repos'),
   manifests: (): Promise<PluginManifestDTO[]> => api.get('/api/plugins'),
+  sources: (): Promise<Array<{ source: string, label: string }>> => api.get('/api/repos/sources'),
 }

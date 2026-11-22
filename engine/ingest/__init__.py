@@ -5,11 +5,12 @@
 (例如 `plugins/builtin/adapters/alertmanager`)。核心只保留信号这一种说法。
 """
 
-from .signal import SEVERITIES, SignalError, from_github, normalize
+from .signal import SEVERITIES, SignalError, from_github, from_issue, normalize
 
 __all__ = [
     "SEVERITIES",
     "SignalError",
     "normalize",
     "from_github",
+    "from_issue",
 ]

@@ -311,7 +311,6 @@ def test_the_console_dock_is_a_plugin_not_a_hardcoded_component():
     ]
     assert len(dock_owners) == 1
     owner = dock_owners[0].manifest
-    assert owner.name == "console-agent"
     assert "console.chat" in owner.capabilities
 
 
@@ -340,7 +339,7 @@ def test_turning_the_console_plugin_off_leaves_no_dock_and_no_loop(tmp_path, mon
         # AttributeError
         with pytest.raises(AgentUnavailable) as exc:
             build_agent(session=object(), registry=real_registry)
-        assert "console-agent" in str(exc.value)
+        assert "console.chat" in str(exc.value)
         # 槽里没有卡片:`/api/plugins/widgets` 只取 enabled 的清单,这里按同一条
         # 判据核一遍——清单还在 `available()` 里(发现 ≠ 启用),但它不该被渲染
         assert not [

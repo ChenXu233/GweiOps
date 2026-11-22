@@ -145,9 +145,8 @@ function formatSync(value: string): string {
       </div>
 
       <p class="max-w-[72ch] text-[12.5px] leading-relaxed text-ink-soft">
-        GitHub 把动静送到下面这两个路径。两个入口都校验
-        <span class="font-mono text-[12px]">X-Hub-Signature-256</span>,
-        密钥在 GitHub 与引擎两侧各配一份,不经过这个页面。
+        每个已启用来源对应一个通用路径。验签方式、事件名与评论触发词都由来源适配器声明;
+        代码仓库按来源与仓库全名进入唯一接入工作区,不使用默认工作区兜底。
       </p>
 
       <div class="grid gap-4 md:grid-cols-2">
@@ -219,7 +218,7 @@ function formatSync(value: string): string {
         <EmptyState
           icon="repos"
           title="还没有订阅仓库"
-          hint="在 GitHub 侧把 webhook 指向上面的接入口,并把仓库绑到当前租户;引擎认领之后,订阅关系会出现在这里。"
+          hint="在来源侧把 webhook 指向上面的接入口,再去「仓库」页接入仓库;引擎认领之后,订阅关系会出现在这里。"
         />
       </div>
 

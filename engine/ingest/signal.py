@@ -61,19 +61,19 @@ def normalize(
     return signal
 
 
-def from_github(payload: dict[str, Any]) -> dict[str, Any]:
-    """GitHub issue / 评论载荷 → 信号。
+def from_issue(payload: dict[str, Any]) -> dict[str, Any]:
+    """代码托管议题 / 评论载荷 → 信号。
 
     repo 与 issue_number 留在信号里:回评这种效果需要它们。
     trigger 记的是触发方式(issue 还是评论),不是来源。
     """
     repo = payload.get("repo_full_name")
     number = payload.get("issue_number")
-    if not repo or number is None:
-        raise SignalError("GitHub 载荷缺少 repo_full_name / issue_number")
+    if not repo or number is None or not payload.get("source_adapter"):
+        raise SignalError("议题载荷缺少 repo_full_name / issue_number 或 source_adapter")
 
     return normalize(
-        source="github",
+        source=str(payload.get("source_adapter") or ""),
         subject=f"{repo}#{number}",
         title=payload.get("title") or "",
         detail=payload.get("body") or "",
@@ -86,3 +86,8 @@ def from_github(payload: dict[str, Any]) -> dict[str, Any]:
             "topic": payload.get("topic") or f"{repo}#{number}",
         },
     )
+
+
+def from_github(payload: dict[str, Any]) -> dict[str, Any]:
+    """兼容显式 GitHub 调用方;新代码请使用来源无关的 from_issue。"""
+    return from_issue({**payload, "source_adapter": payload.get("source_adapter") or "github"})

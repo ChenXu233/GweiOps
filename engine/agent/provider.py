@@ -39,15 +39,15 @@ class AgentUnavailable(LookupError):
 def build_agent(*, session: Any, registry: Any, actor: Any = None) -> Any:
     """向注册表要一个 agent。
 
-    找不到提供者就抛 `AgentUnavailable`,并把"该开哪个插件"写进错误信息。
+    找不到提供者就抛 `AgentUnavailable`,并点明缺失的能力。
     这不是防御性代码:控制台助手浮窗本身就挂在一个插件上,插件关掉之后
     这条路径仍然可能被直接调用(比如前端缓存了会话),那时要说得清为什么没有。
     """
     provider = registry.best_capability_provider(CAPABILITY)
     if provider is None:
         raise AgentUnavailable(
-            f"没有 agent 提供者:控制台助手由插件提供(能力 {CAPABILITY}),"
-            "请启用 console-agent 插件"
+            f"没有 agent 提供者:控制台助手需要能力 {CAPABILITY},"
+            "请启用声明该能力的插件"
         )
     builder = getattr(provider, "build", None)
     if builder is None:

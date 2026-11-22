@@ -23,11 +23,11 @@ from sqlalchemy import select
 from dbos import DBOS
 
 from engine.db import async_session_factory
-from engine.db.models import AgentSession, Issue, Project, Tenant
+from engine.db.models import AgentSession, Issue, Tenant
 from engine.plugin_manager import hooks, registry
 from engine.shared.cache import LLM_ANALYSIS_TTL_S, cached_json, cache_key
 from engine.change_unit import ChangeUnit, apply as apply_change_unit, create_ledger
-from engine.ingest import from_github
+from engine.ingest import from_issue
 from engine.shared.config import config
 from engine.shared.render import format_suggestion_reply as _format_suggestion_reply
 from engine.ingest.source import source_adapter, workspace_source_of
@@ -46,7 +46,7 @@ WORKFLOW_QUEUE = "gwei-agents"
 async def _analyze_via_sensor(payload: dict) -> dict:
     """调用 Sensor 智能体做感知分析(规则 + LLM);没有提供者时返回"没做感知"。"""
     try:
-        sensor = get_sensor()
+        sensor = get_sensor(tenant=str(payload.get("tenant_slug") or ""))
     except LookupError as e:
         logger.warning("感知步骤没有提供者:%s", e)
         return {
@@ -111,9 +111,9 @@ async def _ingested_repo(session, tenant_id, payload: dict):
     """
     from engine.projects.connect import resolve
 
-    source = str(payload.get("source_adapter") or "") or "github"
+    source = str(payload.get("source_adapter") or "")
     full_name = str(payload.get("repo_full_name") or "")
-    if not full_name:
+    if not source or not full_name:
         return None
     return await resolve(session, tenant_id, source, full_name)
 
@@ -381,11 +381,11 @@ async def _generate_patches_impl(payload: dict) -> list[dict]:
 
 
 def signal_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """监控载荷本身已经是一条归一化信号;GitHub 载荷是内联字段,现场翻译。"""
+    """监控载荷本身已经是一条归一化信号;议题载荷由内联字段现场翻译。"""
     inline = payload.get("signal")
     if isinstance(inline, dict) and inline.get("title"):
         return inline
-    return from_github(payload)
+    return from_issue(payload)
 
 
 async def _recent_conclusions(tenant: str, limit: int = 20) -> list[dict[str, Any]]:
