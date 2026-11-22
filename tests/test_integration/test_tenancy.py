@@ -9,7 +9,6 @@ import os
 
 import pytest
 import sqlalchemy as sa
-from unittest.mock import AsyncMock, patch
 
 
 # ============================================================================
@@ -32,10 +31,9 @@ class TestTenantPayloadAndKeys:
             title="T",
             body="B",
         )
-        payload = _payload_from_event(event)
+        payload = _payload_from_event(event, "acme")
 
-        slug = payload["tenant_slug"]
-        assert isinstance(slug, str) and slug
+        assert payload["tenant_slug"] == "acme"
 
     def test_llm_cache_key_differs_by_tenant(self):
         from engine.shared.cache import cache_key

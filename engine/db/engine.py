@@ -112,8 +112,8 @@ async_session_factory = async_sessionmaker(
 async def connecting(tenant: str = NO_TENANT) -> AsyncIterator[AsyncSession]:
     """一条知道自己在哪个工作区里的会话。
 
-    `tenant` 给一个工作区 slug 或 `"*"`。`"*"` 写进会话变量的是空串 ——
-    策略那边"空 = 什么都不是",对核心来说就是"这次别按工作区筛",由 SQL 自己决定读哪些行。
+    `tenant` 给一个工作区 slug 或 `"*"`。`"*"` 原样写进会话变量,
+    策略把它识别为"这次明确跨工作区";空串则是"什么都看不见",两者不能混用。
     """
     token = _current_tenant.set(_tenant_value(tenant))
     try:

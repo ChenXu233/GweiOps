@@ -1,7 +1,7 @@
 # engine/api/routes/webhook.py
 """Webhook 入口 —— 各来源的投递归一化后入队。
 
-核心只做四件事:按来源找适配器 → 验签 → 取归一化事件 → 去重入队。
+核心只负责:按来源找适配器 → 验签 → 取归一化事件 → 解析唯一接入工作区 → 去重入队。
 GitHub / GitLab / CNB 的字段名、事件名与签名方式都留在各自适配器里,
 工作流只认 `engine/ingest/events.py` 那一种说法。
 
@@ -12,17 +12,15 @@ GitHub / GitLab / CNB 的字段名、事件名与签名方式都留在各自适�
 import hashlib
 import logging
 import re
-import uuid
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import select
 
+from engine.db import connecting
 from engine.ingest.events import header_value
 from engine.ingest.source import mentions_prompt, source_adapter
 from engine.shared.cache import WEBHOOK_DEDUP_TTL_S, dedup_once
 from engine.shared.config import config
 from engine.workflows.pipeline import (
-    WORKFLOW_QUEUE,
     alert_triage_workflow,
     fix_suggestion_workflow,
     issue_triage_workflow,
@@ -34,12 +32,12 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-def _payload_from_event(event: dict) -> dict:
-    """归一化事件 → 工作流入参。字段名与来源无关。"""
+def _payload_from_event(event: dict, tenant_slug: str) -> dict:
+    """归一化事件与已解析的接入工作区 → 工作流入参。"""
     repo = event["repo"]
     number = event["number"]
     return {
-        "tenant_slug": config.settings.default_tenant_slug,
+        "tenant_slug": tenant_slug,
         "repo_full_name": repo,
         "topic": f"{repo}#{number}",
         "source": event.get("kind", ""),
@@ -111,17 +109,21 @@ async def _handle_source_event(source: str, request: Request) -> dict:
     if event.get("kind") == "ping":
         return {"status": "ok", "message": "pong"}
 
-    payload = _payload_from_event(event)
-    delivery = _delivery_id(headers, body)
-
-    # 仓库是人在仓库页接入的,不由投递自己长出来:没接入就是"这个工作区不管它",
-    # 连工作流都不起 —— 一次公网可达的 webhook 不该能让引擎替陌生人拉代码。
-    if not await _connects_here(payload):
+    # 先由仓库真实身份解析唯一接入方,再构造载荷、去重和入队。
+    # 未接入、归属歧义或查询失败都关闭这条路径,绝不回落到默认工作区。
+    route = await _route_delivery(str(event.get("source") or ""), str(event.get("repo") or ""))
+    if route is None:
         return {
             "status": "unconnected",
-            "message": f"{source} 的 {payload['repo_full_name']} 还没接入工作区 "
-            f"{payload['tenant_slug']}:去仓库页接入它,投递才会被处理",
+            "message": (
+                f"{source} 的 {event.get('repo', '')} 还没接入可唯一确定的工作区,"
+                "请在仓库页检查接入;本次未起工作流"
+            ),
         }
+    tenant_slug, normalized_source, normalized_repo = route
+    event = {**event, "source": normalized_source, "repo": normalized_repo}
+    payload = _payload_from_event(event, tenant_slug)
+    delivery = _delivery_id(headers, body)
 
     # 投递去重(键带租户段):来源会重试投递,防止重复触发工作流
     if not await dedup_once(
@@ -141,30 +143,32 @@ async def _handle_source_event(source: str, request: Request) -> dict:
     return await _enqueue_workflow("gwei-triage", issue_triage_workflow, delivery, payload)
 
 
-async def _connects_here(payload: dict) -> bool:
-    """这个仓库接入过本工作区吗。读不到库时按"没接入"处理 —— 那一侧不会起工作流。"""
-    from engine.db import async_session_factory
-    from engine.db.models import Tenant
-    from engine.projects.connect import resolve
+async def _route_delivery(source: str, full_name: str) -> tuple[str, str, str] | None:
+    """返回 (工作区, 来源, 仓库全名);没有唯一接入方时失败关闭。"""
+    from engine.projects.connect import ConnectError, connected_tenant_slugs, normalize
 
     try:
-        async with async_session_factory() as session:
-            tenant_id = await session.scalar(
-                select(Tenant.id).where(Tenant.slug == payload["tenant_slug"])
+        source, full_name = normalize(source, full_name)
+    except ConnectError:
+        logger.warning("投递的仓库身份无效,拒绝路由:source=%r repo=%r", source, full_name)
+        return None
+    try:
+        # 这里尚不知道工作区,只能显式跨租户查接入关系;RLS 只认明确的 "*".
+        async with connecting("*") as session:
+            tenants = await connected_tenant_slugs(session, source, full_name)
+    except Exception:  # noqa: BLE001 - 查询失败不能替陌生人选择默认工作区
+        logger.warning("查询仓库接入方失败,按未接入处理", exc_info=True)
+        return None
+    if len(tenants) != 1:
+        if len(tenants) > 1:
+            logger.error(
+                "仓库接入归属不唯一,拒绝路由:source=%s repo=%s tenants=%s",
+                source,
+                full_name,
+                tenants,
             )
-            if tenant_id is None:
-                return False
-            return (
-                await resolve(
-                    session,
-                    tenant_id,
-                    str(payload.get("source_adapter") or "") or "github",
-                    str(payload.get("repo_full_name") or ""),
-                )
-            ) is not None
-    except Exception:  # noqa: BLE001 - 库出问题不能顺势去替陌生人起工作流
-        logger.warning("判定仓库接入状态失败,按未接入处理", exc_info=True)
-        return False
+        return None
+    return tenants[0], source, full_name
 
 
 async def _enqueue_workflow(prefix: str, workflow, delivery_id: str, payload: dict) -> dict:

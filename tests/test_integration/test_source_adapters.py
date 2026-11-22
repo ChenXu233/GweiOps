@@ -153,8 +153,8 @@ class TestReplyGoesBackToTheSameSource:
             reply_binding({"repo_full_name": "acme/api"})
 
 
-async def _always_connected(payload: dict) -> bool:
-    return True
+async def _always_route(source: str, full_name: str) -> tuple[str, str, str]:
+    return "acme", source, full_name
 
 
 class TestCommentTriggerAtTheEntry:
@@ -177,7 +177,7 @@ class TestCommentTriggerAtTheEntry:
         monkeypatch.setattr(webhook_mod, "dedup_once", dedup)
         monkeypatch.setattr(webhook_mod, "_enqueue_workflow", enqueue)
         # 触发词是否认得出来,与"仓库接入了没有"是两件事,这里只测前者
-        monkeypatch.setattr(webhook_mod, "_connects_here", _always_connected)
+        monkeypatch.setattr(webhook_mod, "_route_delivery", _always_route)
 
         app = FastAPI()
         app.include_router(webhook_mod.router)

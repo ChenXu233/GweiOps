@@ -3,7 +3,6 @@
 
 import asyncio
 import json
-from types import SimpleNamespace
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -208,8 +207,8 @@ def test_workflow_does_not_apply_when_configuration_is_missing(monkeypatch):
     assert "mode=off" in report["summary"]
 
 
-async def _always_connected(payload: dict) -> bool:
-    return True
+async def _always_route(source: str, full_name: str) -> tuple[str, str, str]:
+    return "acme", source, full_name
 
 
 class TestPullRequestWebhook:
@@ -252,7 +251,7 @@ class TestPullRequestWebhook:
         monkeypatch.setattr(webhook_mod, "dedup_once", dedup)
         monkeypatch.setattr(webhook_mod, "_enqueue_workflow", enqueue)
         # 这条路径测的是"合并事件会入发布队列",前提当然包括仓库已接入
-        monkeypatch.setattr(webhook_mod, "_connects_here", _always_connected)
+        monkeypatch.setattr(webhook_mod, "_route_delivery", _always_route)
 
         app = FastAPI()
         app.include_router(webhook_mod.router)

@@ -101,8 +101,8 @@ class TestCNBEvent:
         assert cnb_mod.normalize_pull_request_event({"type": "PushEvent"}) is None
 
 
-async def _always_connected(payload: dict) -> bool:
-    return True
+async def _always_route(source: str, full_name: str) -> tuple[str, str, str]:
+    return "acme", source, full_name
 
 
 class TestSourceWebhookRoute:
@@ -142,7 +142,7 @@ class TestSourceWebhookRoute:
         monkeypatch.setattr(webhook_mod, "_enqueue_workflow", enqueue)
         # 仓库是人在仓库页接入的:这条路径只测"已接入的仓库投递会入队",
         # 接入与否本身由 test_repo_connect 盯着。
-        monkeypatch.setattr(webhook_mod, "_connects_here", _always_connected)
+        monkeypatch.setattr(webhook_mod, "_route_delivery", _always_route)
 
         app = FastAPI()
         app.include_router(webhook_mod.router)

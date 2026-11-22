@@ -8,7 +8,7 @@
    把某个地址认领进来(见 `adopt`);
 2. 投递到达时只认已接入的仓库,未接入的来源一律不落库、不开工作流。
 
-这条边界的判据是"这个工作区里有没有这一行",不是一个过滤器:接到没接入的
+这条边界的判据是"哪个工作区接入了这一行",不是一个默认租户过滤器:接到没接入的
 仓库时,工作流连启动的机会都不该有 —— 否则一次公网可达的 webhook 就能让引擎
 替陌生人拉代码、跑模型。
 
@@ -155,6 +155,23 @@ async def resolve(session: AsyncSession, tenant_id: uuid.UUID, source: str, full
     )
 
 
+async def connected_tenant_slugs(
+    session: AsyncSession, source: str, full_name: str
+) -> list[str]:
+    """按仓库的真实身份找接入方;最多读两行,由调用方拒绝歧义。"""
+    from engine.db.models import Project, Tenant
+
+    source, full_name = normalize(source, full_name)
+    rows = await session.execute(
+        select(Tenant.slug)
+        .join(Project, Project.tenant_id == Tenant.id)
+        .where(Project.source == source, Project.name == full_name)
+        .order_by(Tenant.slug)
+        .limit(2)
+    )
+    return list(rows.scalars().all())
+
+
 async def attach(session: AsyncSession, tenant_id: uuid.UUID, source: str, full_name: str,
                  project: str) -> object:
     """把一个已接入的仓库挂到另一个项目。空项目 = 挂回默认归属。"""
@@ -173,8 +190,6 @@ async def disconnect(session: AsyncSession, tenant_id: uuid.UUID, source: str, f
 
     只把仓库这一行删掉,投递就不再认它 —— 这是"不再管它",不是"忘了它"。
     """
-    from engine.db.models import Project
-
     row = await resolve(session, tenant_id, source, full_name)
     if row is None:
         return False

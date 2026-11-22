@@ -116,7 +116,6 @@ class TestConnectWritesOneRow:
         from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
         from sqlalchemy.pool import NullPool
 
-        from engine.db.models import Project
         from engine.projects.connect import connect
 
         tenant_id, sync_engine = db
@@ -150,7 +149,6 @@ class TestConnectWritesOneRow:
     def test_disconnecting_leaves_the_ledger_alone(self, db):
         import asyncio
 
-        import sqlalchemy as sa
         from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
         from sqlalchemy.pool import NullPool
 
@@ -179,7 +177,6 @@ class TestConnectWritesOneRow:
         assert asyncio.run(run()) is True
 
 
-@requires_postgres
 class TestUnconnectedDelivery:
     def test_delivery_to_an_unconnected_repo_starts_nothing(self, monkeypatch):
         """没接入的仓库:200 + unconnected,不入队。公网 webhook 不能替陌生人跑工作流。"""
@@ -219,13 +216,13 @@ class TestUnconnectedDelivery:
             captured.append(prefix)
             return {"status": "queued"}
 
-        async def unconnected(payload):
-            return False
+        async def unconnected(source, full_name):
+            return None
 
         monkeypatch.setattr(webhook_mod, "source_adapter", lambda name: Adapter())
         monkeypatch.setattr(webhook_mod, "dedup_once", dedup)
         monkeypatch.setattr(webhook_mod, "_enqueue_workflow", enqueue)
-        monkeypatch.setattr(webhook_mod, "_connects_here", unconnected)
+        monkeypatch.setattr(webhook_mod, "_route_delivery", unconnected)
 
         app = FastAPI()
         app.include_router(webhook_mod.router)

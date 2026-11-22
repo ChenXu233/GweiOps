@@ -28,7 +28,7 @@
 - 事件与 Hook 调用放在 DBOS step 内,恢复重放不会重复执行。
 - 周期巡检走 DBOS 自己的调度器,不在 `gwei-agents` 队列上:入队的定时执行不带分区键,调度与幂等由系统库里的 `sched-<调度名>-<点火时刻>` 保证。发现与校验规则见[插件系统](plugin-system.md#周期巡检)。
 - 所有来源走同一个入口 `/webhook/<source>`,由各自的适配器验签并翻译:代码托管产事件,监控与巡检产信号。没有一家专用入口,也没有"默认来源"——没装适配器就是 503。
-- **投递只喂已接入的仓库**:仓库是人在仓库页接入的(`PUT /api/repos/{source}/{owner}/{name}`),投递到达时先判「这个仓库接入了没有」。没接入返回 `unconnected` 并说清去哪接,不起工作流——一次公网可达的 webhook 不该能让引擎替陌生人拉代码、跑模型。规则与判据见[工作区模型](../explanation/workspace-model.md#21-仓库怎么进工作区)。
+- **投递只喂已接入的仓库**:仓库是人在仓库页接入的(`PUT /api/repos/{source}/{owner}/{name}`)。代码仓库投递按 `source + 仓库全名` 在显式跨租户只读会话里找唯一接入方;未接入、归属歧义或查询失败都返回 `unconnected`,不起工作流,也不回落到默认工作区。规则与判据见[工作区模型](../explanation/workspace-model.md#21-仓库怎么进工作区)。
 - **接进来时读一次已有议题**:「这道账从此管这份代码」如果只对以后的投递成立,人接完看到的是空板子,而出问题的那条议题通常早在接之前就开了。所以接入会调适配器的 `list_issues` 把已有的议题补进来(身份是仓库 + 议题号,与投递那条路径同一个键),再让每一条回到 `issue_triage_workflow`。这一下是**读**:补进来的是议题事实,判据是答复里的 `issue_sync.added`,不是「起了几个工作流」。来源不实现 `list_issues` 时 `listed=false` 并给出原因——那不等于「没有议题」。
 - 信号只说"哪里出了什么事",动作归 `intent.propose`;没有提供者时 effects 为空,不编动作。
 - 回评往哪回、工作区里的代码从哪来,都按投递自身的 `source_adapter` 解析:CNB 的议题进来就回 CNB、拉 CNB 的仓库。载荷缺来源直接报错,不拿 GitHub 顶上。
@@ -365,7 +365,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 ## 租户
 
-- webhook payload 顶层携带 `tenant_slug`;当前取 `settings.default_tenant_slug`(默认 `default`)。
+- 代码仓库 webhook payload 顶层携带 `tenant_slug`,由 `source + 仓库全名` 的唯一接入关系解析。信号型投递当前使用 `settings.default_tenant_slug`(默认 `default`)。
 - `projects` 唯一约束 `(tenant_id, slug)`(`slug` 是 `来源-仓库全名`,`/` 也压成 `-`);`issues` 唯一约束 `(project_id, github_id)`。
 - 工作区在路径里(`/api/workspaces/{slug}/…`),见[工作区怎么带](#工作区怎么带);查询串的 `tenant` 不再生效。
 - 每租户的凭据、队列分区、模型用量都按 `tenant_slug` 归属。
@@ -505,7 +505,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/console/tools` | 调用者身份能给助手用的工具全集(开面板时从里面挑) |
 | POST | `/api/keys` | 签发密钥,明文只在签发响应里出现一次,需 `keys.manage` |
 | DELETE | `/api/keys/{key_id}` | 吊销:记录留着,之后每个请求都是 401 |
-| POST | `/webhook/{source}` | 任何来源的投递:按 `source` 找声明了 `webhook.receive` 的适配器,由它验签并翻译;没装适配器或适配器没配密钥返回 503;仓库没接入返回 `unconnected` 且不入队 |
+| POST | `/webhook/{source}` | 任何来源的投递:按 `source` 找声明了 `webhook.receive` 的适配器,由它验签并翻译;没装适配器或适配器没配密钥返回 503;代码仓库没有唯一接入方、归属歧义或路由查询失败返回 `unconnected` 且不入队 |
 | POST | `/webhook/github/comment` | GitHub 评论事件的专用别名 |
 
 ### 议题时间线
