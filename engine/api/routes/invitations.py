@@ -1,7 +1,7 @@
 """邀请的接口 —— 管理员发,被邀请人接。
 
 发、看、撤要走当前工作区(`/api/workspaces/{slug}/invitations`);接不用 ——
-链接里那枚令牌就是凭据,被邀请的人那时还没有账号,不该为了接一条邀请先有权限。
+链接里那枚令牌就是凭据,新邮箱那时还没有账号,可以匿名设密码;已有账号仍由路由校验登录人。
 
 于是接的两条口在 `/api/invitations/{token}` 上:它们和 `/api/auth/*` 一样
 不走鉴权中间件。令牌只存哈希,一次有效,状态各自说清。
@@ -14,7 +14,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from engine.api.auth import by_of, identity_of, require, set_auth_required
+from engine.api.auth import identity_of, require, set_auth_required
 from engine.auth import Identity, audit
 from engine.auth import invitations as invite_store
 
@@ -104,11 +104,22 @@ async def preview_invitation(token: str) -> dict:
 async def accept_invitation(
     token: str, payload: InviteAcceptDTO, request: Request, response: Response
 ) -> dict:
-    """接邀请。成功之后这个人就已经登录了 —— 顺手发一个会话,少一步。"""
+    """接邀请。成功之后这个人就已经登录了 —— 顺手发一个会话,少一步。
+
+    中间件在这条豁免路径上也会解析会话。新邮箱允许匿名;已有账号必须由同一个
+    person 登录后认领,不能让一枚泄露的邀请链接直接换成别人的会话。
+    """
     try:
         person, identity = await invite_store.accept(
-            token, password=payload.password, display_name=payload.display_name
+            token,
+            password=payload.password,
+            display_name=payload.display_name,
+            current_identity=identity_of(request),
         )
+    except invite_store.InviteAuthenticationError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from None
+    except invite_store.InvitePermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from None
     except invite_store.InviteError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 

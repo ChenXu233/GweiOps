@@ -64,11 +64,11 @@ export function flattenNav(groups: NavGroup[] = navGroups): NavItem[] {
 
 /**
  * 侧边徽标计数:只有"等我"这一条。
- * 拉不到就保持 0——徽标只是提示,不该因为后端不在就让整页报错。
+ * 拉不到或为 403 时是 null:数量未知不能伪装成 0,也不显示徽标。
  */
 export function useNavCounts() {
   const useMock = useRuntimeConfig().public.useMock === true
-  const waiting = ref(0)
+  const waiting = ref<number | null>(null)
   // 徽标是**当前工作区**的数:换工作区要跟着换,别拿上一道账的数字挂在那里。
   const { picked } = useWorkspaces()
 
@@ -78,20 +78,23 @@ export function useNavCounts() {
         ? mockIssueBoard.counts.waiting ?? 0
         : (await IssuesApi.board({ limit: 200 })).counts.waiting ?? 0
     } catch {
-      waiting.value = 0
+      waiting.value = null
     }
   }
 
   if (import.meta.client) {
     fetch()
     // 换工作区立刻换数,别等下一轮轮询(徽标会挂 30 秒的旧值)。
-    watch(picked, () => fetch())
+    watch(picked, () => {
+      waiting.value = null
+      fetch()
+    })
     const timer = setInterval(fetch, 30_000)
     onUnmounted(() => clearInterval(timer))
   }
 
-  function countFor(badge?: NavItem['badge']) {
-    return badge === 'waiting' ? waiting.value : 0
+  function countFor(badge?: NavItem['badge']): number | null {
+    return badge === 'waiting' ? waiting.value : null
   }
 
   return { waiting, countFor, refresh: fetch }

@@ -33,9 +33,9 @@ from engine.shared.config import config
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-# OIDC 的一次性状态。state → (verifier, nonce, 过期时间)。
+# OIDC 的一次性状态。state → (verifier, nonce, 过期时间, 站内回跳路径)。
 # 放进程内存:一次登录几十秒,重启丢掉重来一次即可。
-_OIDC_STATE: dict[str, tuple[str, str, float]] = {}
+_OIDC_STATE: dict[str, tuple[str, str, float, str]] = {}
 _OIDC_TTL = 600
 
 
@@ -308,12 +308,27 @@ def _oidc_redirect(request: Request) -> str:
     return f"{_frontend_base(request)}/api/auth/oidc/callback"
 
 
+def _safe_return_to(value: str | None) -> str:
+    """OIDC 成功后只能去站内路径,不能借我们的回跳跳到站外。"""
+    if not value:
+        return "/issues"
+    if (
+        not value.startswith("/")
+        or value.startswith("//")
+        or "\\" in value
+        or any(ord(char) < 32 or ord(char) == 127 for char in value)
+    ):
+        raise HTTPException(status_code=400, detail="return_to 必须是站内绝对路径")
+    return value
+
+
 @router.get("/api/auth/oidc/authorize")
-async def oidc_authorize(request: Request) -> Response:
-    """把人送去身份提供方。state 与 nonce 存在进程里,回来对一次就删。"""
+async def oidc_authorize(request: Request, return_to: str | None = None) -> Response:
+    """把人送去身份提供方。state、nonce 与安全回跳路径回来对一次就删。"""
     p = policy_mod.policy_for("")
     if not p.allows("oidc"):
         raise HTTPException(status_code=403, detail="这台实例没有开启统一身份登录")
+    return_to = _safe_return_to(return_to)
     try:
         cfg = oidc_client.OidcConfig.from_settings(_oidc_redirect(request))
         verifier, challenge = oidc_client.pkce_pair()
@@ -324,7 +339,7 @@ async def oidc_authorize(request: Request) -> Response:
         )
     except oidc_client.OidcError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from None
-    _OIDC_STATE[state] = (verifier, nonce, time.time() + _OIDC_TTL)
+    _OIDC_STATE[state] = (verifier, nonce, time.time() + _OIDC_TTL, return_to)
     from fastapi.responses import RedirectResponse
 
     return RedirectResponse(url)
@@ -343,7 +358,7 @@ async def oidc_callback(
     entry = _OIDC_STATE.pop(state, None)
     if entry is None or entry[2] <= time.time():
         return RedirectResponse(f"{back}?oauth_error={quote('状态过期,重试一次')}")
-    verifier, nonce, _ = entry
+    verifier, nonce, _, return_to = entry
 
     p = policy_mod.policy_for("")
     try:
@@ -364,7 +379,7 @@ async def oidc_callback(
     token = await auth_store.start_session(
         user.id, ip=_ip(request), user_agent=request.headers.get("user-agent", "")
     )
-    redirect = RedirectResponse(f"{_frontend_base(request)}/issues")
+    redirect = RedirectResponse(f"{_frontend_base(request)}{return_to}")
     redirect.set_cookie(
         SESSION_COOKIE,
         token,

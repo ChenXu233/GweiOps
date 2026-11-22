@@ -119,21 +119,21 @@ function formatSync(value: string): string {
       </template>
     </PageHeader>
 
-    <div
+    <ApiRequestError
       v-if="error"
-      class="rounded-panel border border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral"
-    >
-      拉不到接入口数据。确认引擎在跑,或开启 mock 模式。
-    </div>
+      :error="error"
+      title="拉不到接入口数据"
+      fallback="确认引擎在跑，或开启 mock 模式。"
+    />
 
     <!-- 一眼看完的四个数 -->
     <StatBand
       :columns="4"
       :stats="[
-        { label: '接入口', value: entries.length, hint: '引擎收信的 webhook 路径' },
-        { label: '订阅仓库', value: repos.length, hint: '当前租户绑定、引擎会接的仓库' },
-        { label: '插件', value: plugins.length, hint: '注册表里已发现的插件' },
-        { label: '可用能力', value: capabilities.length, hint: '插件声明、引擎可调度的能力' },
+        { label: '接入口', value: error || (loading && !entries.length) ? '—' : entries.length, hint: '引擎收信的 webhook 路径' },
+        { label: '订阅仓库', value: error || (loading && !repos.length) ? '—' : repos.length, hint: '当前租户绑定、引擎会接的仓库' },
+        { label: '插件', value: error || (loading && !plugins.length) ? '—' : plugins.length, hint: '注册表里已发现的插件' },
+        { label: '可用能力', value: error || (loading && !capabilities.length) ? '—' : capabilities.length, hint: '插件声明、引擎可调度的能力' },
       ]"
     />
 
@@ -215,7 +215,7 @@ function formatSync(value: string): string {
         <div v-for="i in 3" :key="i" class="skeleton h-[168px] rounded-panel" />
       </div>
 
-      <div v-else-if="!repos.length" class="panel">
+      <div v-else-if="!error && !repos.length" class="panel">
         <EmptyState
           icon="repos"
           title="还没有订阅仓库"
@@ -223,7 +223,7 @@ function formatSync(value: string): string {
         />
       </div>
 
-      <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div v-else-if="!error" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <article
           v-for="repo in repos"
           :key="repo.id"
@@ -282,7 +282,7 @@ function formatSync(value: string): string {
           />
         </div>
         <span class="mono-label">
-          <span class="num">{{ visibleCapabilities.length }}</span> / {{ capabilities.length }} 项能力
+          <span class="num">{{ error ? '—' : visibleCapabilities.length }}</span> / {{ error ? '—' : capabilities.length }} 项能力
         </span>
       </div>
 
@@ -290,7 +290,7 @@ function formatSync(value: string): string {
         <div v-for="i in 6" :key="i" class="skeleton h-[112px] rounded-panel" />
       </div>
 
-      <div v-else-if="!capabilities.length" class="panel">
+      <div v-else-if="!error && !capabilities.length" class="panel">
         <EmptyState
           icon="plugins"
           title="还没有插件声明能力"
@@ -298,7 +298,7 @@ function formatSync(value: string): string {
         />
       </div>
 
-      <div v-else-if="!visibleCapabilities.length" class="panel">
+      <div v-else-if="!error && !visibleCapabilities.length" class="panel">
         <EmptyState
           icon="search"
           title="没有匹配的能力"
@@ -306,7 +306,7 @@ function formatSync(value: string): string {
         />
       </div>
 
-      <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div v-else-if="!error" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <article
           v-for="group in visibleCapabilities"
           :key="group.name"

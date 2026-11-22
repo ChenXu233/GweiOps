@@ -76,8 +76,19 @@ const footer = computed(() => {
   return '会话存在 HttpOnly cookie 里,退出即失效。'
 })
 
-/** 登录、首启、注册之后:直接落到这个人的工作区,别让地址先裸一次再被接管。 */
+function requestedPath(): string | null {
+  const raw = Array.isArray(route.query.redirect) ? route.query.redirect[0] : route.query.redirect
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return null
+  return raw
+}
+
+/** 登录、首启、注册之后:优先回到被门禁保存的站内链接。 */
 async function gotoConsole() {
+  const redirect = requestedPath()
+  if (redirect) {
+    await navigateTo(redirect, { replace: true })
+    return
+  }
   const me = await $fetch<{ workspace?: string }>('/api/auth/me').catch(() => null)
   const slug = me?.workspace || ''
   await navigateTo(slug ? `/workspaces/${encodeURIComponent(slug)}/issues` : '/issues', { replace: true })
@@ -228,7 +239,10 @@ async function submitReset() {
 }
 
 function oidcLogin() {
-  window.location.href = '/api/auth/oidc/authorize'
+  const redirect = requestedPath()
+  window.location.href = redirect
+    ? `/api/auth/oidc/authorize?return_to=${encodeURIComponent(redirect)}`
+    : '/api/auth/oidc/authorize'
 }
 
 onMounted(loadStatus)

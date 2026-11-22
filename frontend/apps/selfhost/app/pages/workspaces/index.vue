@@ -24,7 +24,7 @@ interface Onboarding {
 }
 
 const onboarding = ref<Onboarding | null>(null)
-const onboardingError = ref('')
+const onboardingError = ref<unknown>(null)
 const onboardingLoading = ref(false)
 
 const membership = computed(() =>
@@ -57,7 +57,7 @@ async function loadOnboarding(): Promise<void> {
   if (!slug) return
   if (onboardingFlight?.slug === slug) return onboardingFlight.promise
   onboardingLoading.value = true
-  onboardingError.value = ''
+  onboardingError.value = null
   // 换工作区时先把上一道账的进度清掉。留着旧数字会让人以为新工作区已经跑通。
   onboarding.value = null
   const run = (async () => {
@@ -76,8 +76,7 @@ async function loadOnboarding(): Promise<void> {
     } catch (e) {
       if (current.value?.slug !== slug) return
       onboarding.value = null
-      const err = e as { data?: { detail?: string } }
-      onboardingError.value = err.data?.detail || '读不到开通进度'
+      onboardingError.value = e
     } finally {
       // 被新工作区顶替的那一次不能关掉新请求的 loading。
       if (current.value?.slug === slug) onboardingLoading.value = false
@@ -125,15 +124,18 @@ watch(() => current.value?.slug, () => loadOnboarding())
       </template>
     </PageHeader>
 
-    <div v-if="error || onboardingError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-      {{ error ? '拉不到工作区列表。确认引擎在跑,或开启 mock 模式。' : onboardingError }}
-    </div>
+    <ApiRequestError
+      v-if="error || onboardingError"
+      :error="error || onboardingError"
+      :title="error ? '拉不到工作区列表' : '读不到开通进度'"
+      :fallback="error ? '确认引擎在跑，或开启 mock 模式。' : '请稍后重试。'"
+    />
 
     <!-- 我进得去的工作区:这里是导航,不是汇总面板。切过去就是换一整套账。 -->
     <section class="space-y-3">
       <div class="flex items-baseline gap-2">
         <h2 class="text-[13px] font-semibold">我能进的工作区</h2>
-        <span class="text-[11.5px] text-ink-faint">{{ items.length }} 个</span>
+        <span class="text-[11.5px] text-ink-faint">{{ error || (loading && !items.length) ? '数量未知' : items.length + ' 个' }}</span>
       </div>
 
       <div v-if="loading && !items.length" class="grid gap-3 sm:grid-cols-2">
@@ -141,13 +143,13 @@ watch(() => current.value?.slug, () => loadOnboarding())
       </div>
 
       <EmptyState
-        v-else-if="!items.length"
+        v-else-if="!error && !items.length"
         icon="layers"
         title="还没有工作区"
         hint="注册会给你建一个自己的工作区;别人邀请你时,你会多一条成员关系。"
       />
 
-      <div v-else class="grid gap-3 sm:grid-cols-2">
+      <div v-else-if="!error" class="grid gap-3 sm:grid-cols-2">
         <NuxtLink
           v-for="w in items"
           :key="w.slug"
@@ -183,13 +185,13 @@ watch(() => current.value?.slug, () => loadOnboarding())
         </div>
         <div class="panel p-4">
           <p class="mono-label">仓库</p>
-          <p class="num mt-2 text-[22px] font-semibold leading-none">{{ current.repos ?? 0 }}</p>
+          <p class="num mt-2 text-[22px] font-semibold leading-none">{{ error ? '—' : (current.repos ?? '—') }}</p>
           <p class="mt-1 text-[11.5px] text-ink-faint">接进这道账的那几份代码</p>
         </div>
         <div class="panel p-4">
           <p class="mono-label">开通</p>
           <p class="mt-2 text-[13px] font-medium">
-            {{ onboardingLoading && !onboarding ? '读进度…' : onboarding?.complete ? '已经跑通' : '还差几步' }}
+            {{ onboardingLoading && !onboarding ? '读进度…' : onboardingError ? '进度未知' : onboarding?.complete ? '已经跑通' : onboarding ? '还差几步' : '进度未知' }}
           </p>
           <p class="mt-1 text-[11.5px] text-ink-faint">从来源到第一条工作流</p>
         </div>
@@ -198,7 +200,7 @@ watch(() => current.value?.slug, () => loadOnboarding())
       <section class="panel overflow-hidden">
         <div class="flex items-center justify-between border-b border-line/70 px-5 py-3.5">
           <h2 class="text-[13px] font-semibold">开通进度</h2>
-          <span class="eyebrow">{{ onboarding?.steps?.filter((s) => s.done).length ?? 0 }} / {{ onboarding?.steps?.length ?? 4 }}</span>
+          <span class="eyebrow">{{ onboardingError || !onboarding ? '—' : onboarding.steps.filter((s) => s.done).length + ' / ' + onboarding.steps.length }}</span>
         </div>
 
         <ol v-if="onboarding?.steps?.length" class="divide-y divide-line/60">

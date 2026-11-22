@@ -4,7 +4,7 @@ import { ReposApi } from '@gwei/core/api/client'
 import { useRepoList } from '@gwei/core/composables/useRepoList'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
-const { repos, loading, error, refresh } = useRepoList()
+const { repos, loading, repoError, refresh } = useRepoList()
 // 仓库属于一个工作区:同一个仓库名在别的平台上不是同一份代码,所以列表上带来源。
 const { current, hrefFor: scopedTo } = useWorkspaces()
 
@@ -157,9 +157,12 @@ onMounted(loadSources)
       </template>
     </PageHeader>
 
-    <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-      拉不到仓库列表。确认引擎在跑，或开启 mock 模式。
-    </div>
+    <ApiRequestError
+      v-if="repoError"
+      :error="repoError"
+      title="拉不到仓库列表"
+      fallback="确认引擎在跑，或开启 mock 模式。"
+    />
 
     <!-- 接入:这一步之前投递一律不处理,所以它排在最上面 -->
     <section class="panel space-y-3 p-5">
@@ -197,14 +200,14 @@ onMounted(loadSources)
     </div>
 
     <EmptyState
-      v-else-if="!repos.length"
+      v-else-if="!repoError && !repos.length"
       icon="repos"
       title="还没有接入仓库"
       hint="在上面填一个仓库全名接入它。装一个来源适配器，那一家的仓库才接得进来。"
     />
 
     <!-- 按项目分组:项目是范围不是目的地,所以是分组标题,不是一级导航 -->
-    <template v-else>
+    <template v-else-if="!repoError">
       <section v-for="group in grouped" :key="group.slug" class="space-y-3">
         <div class="flex items-baseline gap-2">
           <h2 class="text-[13px] font-semibold">{{ group.name }}</h2>

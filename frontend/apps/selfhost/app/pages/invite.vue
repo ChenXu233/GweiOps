@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 接一条邀请。被邀请的人这时还没有账号,所以这一页不走登录,也不带工作区段 ——
+// 接一条邀请。新邮箱可匿名设密码;已有账号登录后回到本页认领,不带工作区段 ——
 // 链接里那枚令牌就是凭据,工作区由引擎按它回答。
 //
 // 三种情形各自说清下一步:
@@ -30,6 +30,8 @@ const password = ref('')
 const displayName = ref('')
 const error = ref('')
 const busy = ref(false)
+const authenticated = ref(false)
+const loginTarget = computed(() => ({ path: '/login', query: { redirect: route.fullPath } }))
 
 async function load() {
   if (!token) {
@@ -37,6 +39,8 @@ async function load() {
     error.value = '这个链接里没有邀请令牌,回去问一下邀请你的人'
     return
   }
+  const status = await $fetch<{ authenticated: boolean }>('/api/auth/status').catch(() => null)
+  authenticated.value = !!status?.authenticated
   try {
     const seen = await $fetch<Preview>(`/api/invitations/${encodeURIComponent(token)}`)
     invite.value = seen
@@ -54,6 +58,10 @@ function fail(err: unknown) {
 }
 
 async function accept() {
+  if (invite.value?.existing_account && !authenticated.value) {
+    await navigateTo(loginTarget.value)
+    return
+  }
   if (busy.value) return
   busy.value = true
   error.value = ''
@@ -87,7 +95,7 @@ onMounted(load)
 
     <p v-if="state === 'loading'" class="text-[12.5px] text-ink-soft">正在打开这条邀请…</p>
 
-    <form v-else-if="state === 'pending' && invite" class="panel flex flex-col gap-3 p-4" @submit.prevent="accept">
+    <form v-else-if="state === 'pending' && invite && (!invite.existing_account || authenticated)" class="panel flex flex-col gap-3 p-4" @submit.prevent="accept">
       <p class="text-[12.5px] text-ink-soft">
         接完你就是这个工作区的成员<template v-if="invite.roles.length">
           ,角色:
@@ -105,7 +113,7 @@ onMounted(load)
         >
       </label>
       <p v-else class="rounded-card border border-line/70 bg-well/50 px-3 py-2 text-[12px] text-ink-soft">
-        这个邮箱已经有账号了 —— 接完之后用你自己的密码登录就行,别人的工作区不改你的密码。
+        这个邮箱已经有账号了 —— 将使用当前登录账号接受邀请,不会修改你的密码。
       </p>
       <label class="block">
         <span class="mb-1 block text-[11.5px] text-ink-soft">在这个工作区里的名字(可留空)</span>
@@ -121,13 +129,22 @@ onMounted(load)
       </button>
     </form>
 
+    <div v-else-if="state === 'pending' && invite?.existing_account && !authenticated" class="panel flex flex-col gap-3 p-4">
+      <p class="text-[12.5px] text-ink-soft">
+        这个邮箱已经有账号。请登录该账号,回到这条邀请后再接受;不能匿名认领别人的账号。
+      </p>
+      <NuxtLink :to="loginTarget" class="btn-solid inline-flex h-9 items-center justify-center text-[12.5px]">
+        登录并返回邀请
+      </NuxtLink>
+    </div>
+
     <div v-else-if="state === 'done'" class="panel p-4 text-[12.5px]">
       已经加入,正在带你进去…
     </div>
 
     <div v-else class="panel flex flex-col gap-2 p-4">
       <p class="text-[12.5px] text-coral">{{ error || '这条邀请不能用了' }}</p>
-      <NuxtLink to="/login" class="text-[12px] text-ink-soft underline">去登录</NuxtLink>
+      <NuxtLink :to="loginTarget" class="text-[12px] text-ink-soft underline">去登录</NuxtLink>
     </div>
   </main>
 </template>

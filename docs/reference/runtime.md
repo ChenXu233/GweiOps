@@ -234,7 +234,7 @@ changes.approve@github-acme-api     只在这一个仓库上能放行
 | `POST /api/workspaces/{slug}/invitations` | 发一条。响应里的 `token` 只出现这一次,拼成 `/invite?token=…` 交给对方。要 `users.manage` |
 | `DELETE /api/workspaces/{slug}/invitations/{id}` | 撤销一条还没接的。已经接过 / 过期 / 已撤销的当场拒绝并说清 |
 | `GET /api/invitations/{token}` | 这条链接现在什么情况。**不要登录**:链接里那枚令牌就是凭据 |
-| `POST /api/invitations/{token}` | 接它。接完顺手发一个会话,少一步登录 |
+| `POST /api/invitations/{token}` | 接它。新邮箱可匿名设密码;已有账号必须登录同一 person,匿名返回 401、账号不符返回 403。接完发一个会话 |
 
 `invitations` 一行只装**工作区**与**被邀请的邮箱**,不装密码。令牌只存哈希(`token_hash`,列上有唯一索引,不是主键)。
 
@@ -277,6 +277,8 @@ changes.approve@github-acme-api     只在这一个仓库上能放行
 2. `POST /api/auth/register/verify` 验码建号。要核验时先落 `user_activations`(带密码哈希),验过才进 `users`;不要核验时直接建。
 3. 建号后自动发会话 cookie,与登录同一个会话表。
 
+前台的 `/` 营销页只有在 SaaS 且当前注册策略 `enabled=true` 时允许匿名访问;策略读取失败按不公开处理。登录页与邀请页可匿名打开,其他受保护页面未登录时保存完整 `redirect`,密码或 OIDC 登录后回到原链接。
+
 几条不写会出事的口径:
 
 - 验证码与重置令牌在库里**只有哈希**,哈希绑了收件人与用途,一个码挪不了去干别的事。
@@ -287,7 +289,7 @@ changes.approve@github-acme-api     只在这一个仓库上能放行
 
 OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES` / `OIDC_BUTTON_LABEL` / `OIDC_AUTO_CREATE` / `OIDC_DEFAULT_ROLE`):
 
-- 走授权码 + PKCE,`GET /api/auth/oidc/authorize` → 提供方 → `GET /api/auth/oidc/callback`。
+- 走授权码 + PKCE,`GET /api/auth/oidc/authorize` → 提供方 → `GET /api/auth/oidc/callback`。授权开始可带 `return_to`,只接受单个 `/` 开头的站内路径并随一次性 state 保存,成功后回到原链接;缺省落 `/issues`。
 - 认人先认 `issuer + sub`:同一个人在提供方改了邮箱也不会变成两个人;没绑过就按邮箱对上,再没有就看 `OIDC_AUTO_CREATE`。
 - `id_token` 的 claims 直接解析、不验签:它是后台从提供方直连换回来的,链路可信。**不要**扩展成"前端把 id_token 递进来"的用法,那种场景没有验签就是漏洞。
 ## 密钥
@@ -442,7 +444,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 健康检查 |
+| GET | `/api/health` | 存活探测。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
 | GET | `/api/board` | 议题板:三段(等我 / 在跑 / 落了)与三个数,首页就是它。`?project=<slug>` / `?repo=<slug>` 是范围闸的两档(项目 / 仓库),仓库档优先。工作区在路径里,查询串的 `tenant` 不再生效 — 见上面的「工作区怎么带」 |
 | GET | `/api/issues/{id}/timeline` | 议题时间线:三个状态 + 各轮次的分段证据(见下) |
 | POST | `/api/issues/{id}/continue` | 接着该议题再改一轮:与 `@gwei` 评论同一条工作流,分支沿用、PR 不新开 |
@@ -470,7 +472,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/invitations` | 发一条邀请,响应里的 `token` 只出现一次,需 `users.manage` |
 | DELETE | `/api/invitations/{invite_id}` | 撤销一条还没接的邀请 |
 | GET | `/api/invitations/{token}` | 这条邀请现在什么情况。**不要求登录**(链接本身就是凭据) |
-| POST | `/api/invitations/{token}` | 接邀请:邮箱已经有人就认领他,没有就现场设密码;接完顺手发会话 |
+| POST | `/api/invitations/{token}` | 接邀请:新邮箱可匿名设密码;已有账号必须登录同一 person,接完发会话 |
 | GET | `/api/quota` | 租户各资源在窗口内的用量与上限 |
 | GET | `/api/quota/parse` | 把 `2000/30d` 拆开看看 |
 | GET | `/api/settings/scopes` | 系统域与插件声明的配置项:要填什么、填了没有、缺什么、出厂默认;`owner` 分系统与插件两组。值只按字段自己的 `expose` 回显 |

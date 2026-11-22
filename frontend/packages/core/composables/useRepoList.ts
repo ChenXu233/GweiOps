@@ -32,25 +32,28 @@ export function useRepoList() {
   const repos = ref<Repo[]>([])
   const plugins = ref<Plugin[]>([])
   const loading = ref(true)
-  const error = ref<unknown>(null)
+  const repoError = ref<unknown>(null)
+  const pluginError = ref<unknown>(null)
 
   async function fetch() {
     loading.value = true
-    error.value = null
+    repoError.value = null
+    pluginError.value = null
     try {
       if (useMock) {
         repos.value = mockRepos
         plugins.value = mockPlugins
       } else {
-        const [r, manifests] = await Promise.all([
+        // 两类清单各自结算:插件 403 不能把已经读到的仓库也变成失败/空态。
+        const [repoResult, pluginResult] = await Promise.allSettled([
           ReposApi.list(),
-          PluginsApi.manifests(),
+          PluginsApi.manifests().then((manifests) => manifests.map(toPlugin)),
         ])
-        repos.value = r
-        plugins.value = manifests.map(toPlugin)
+        if (repoResult.status === 'fulfilled') repos.value = repoResult.value
+        else repoError.value = repoResult.reason
+        if (pluginResult.status === 'fulfilled') plugins.value = pluginResult.value
+        else pluginError.value = pluginResult.reason
       }
-    } catch (e) {
-      error.value = e
     } finally {
       loading.value = false
     }
@@ -95,7 +98,8 @@ export function useRepoList() {
     plugins,
     enabledCount,
     loading,
-    error,
+    repoError,
+    pluginError,
     actionError,
     toggling,
     setEnabled,

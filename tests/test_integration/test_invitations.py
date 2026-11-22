@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from engine.auth import Identity
 from engine.auth import invitations as invite_store
@@ -172,7 +172,21 @@ def test_the_second_workspace_claims_the_person_instead_of_making_a_new_one():
         # 这个邮箱已经有账号了:他不用再设密码,登录一次就能接
         assert seen["existing_account"] is True
 
-        claimed, in_beta = await invite_store.accept(token2)
+        # 链接本身不能认领既有账号;登录成别人也不行,而且失败不会消耗邀请。
+        with pytest.raises(invite_store.InviteAuthenticationError):
+            await invite_store.accept(token2)
+        wrong_person = Identity(
+            user_id=str(uuid.uuid4()),
+            name="别人",
+            tenant="acme",
+            permissions=frozenset(),
+            person_id=str(uuid.uuid4()),
+        )
+        with pytest.raises(invite_store.InvitePermissionError):
+            await invite_store.accept(token2, current_identity=wrong_person)
+        assert (await invite_store.preview(token2))["state"] == "pending"
+
+        claimed, in_beta = await invite_store.accept(token2, current_identity=acme)
         assert claimed.id == person.id
         assert in_beta.tenant == "beta"
         assert in_beta.person_id == str(person.id)

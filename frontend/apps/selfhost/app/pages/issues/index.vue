@@ -67,7 +67,7 @@ const counts = computed(() => data.value?.counts ?? {})
       description="一个议题一条时间线。这里只按「要不要你」分成三段。"
     >
       <template #actions>
-        <span class="eyebrow">{{ data?.total ?? 0 }} 个</span>
+        <span class="eyebrow">{{ error || !data ? '数量未知' : data.total + ' 个' }}</span>
         <button class="btn-outline btn-sm" :disabled="loading" @click="refresh">
           <AppIcon name="refresh" :size="13" :class="loading ? 'animate-spin' : ''" />
           刷新
@@ -86,7 +86,7 @@ const counts = computed(() => data.value?.counts ?? {})
         <span class="dot" :class="s.dot" />
         <span class="text-[12px] text-ink-soft">{{ s.label }}</span>
         <span class="num font-mono text-[17px] font-semibold leading-none">
-          {{ counts[s.key] ?? 0 }}
+          {{ error || !data ? '—' : (counts[s.key] ?? 0) }}
         </span>
       </a>
 
@@ -99,15 +99,13 @@ const counts = computed(() => data.value?.counts ?? {})
     <!-- 范围闸:整张板子收窄到某个项目或某个仓库。板子只有一个,档是筛上去的 -->
     <ScopePicker />
 
-    <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-      拉不到议题板。{{ error }}
-    </div>
+    <ApiRequestError v-if="error" :error="error" title="拉不到议题板" />
 
     <div v-if="loading && !data" class="panel space-y-px overflow-hidden">
       <div v-for="i in 6" :key="i" class="h-[64px] animate-pulse bg-well/50" />
     </div>
 
-    <div v-else-if="!total" class="panel p-6">
+    <div v-else-if="data && !error && !total" class="panel p-6">
       <p class="text-[13px] font-medium">{{ q ? '没有匹配的议题' : '还没有议题' }}</p>
       <p class="mt-1 text-[12px] leading-relaxed text-ink-soft">
         {{
@@ -118,7 +116,7 @@ const counts = computed(() => data.value?.counts ?? {})
       </p>
     </div>
 
-    <template v-else>
+    <template v-else-if="data && !error">
       <section
         v-for="s in grouped"
         :id="s.key"

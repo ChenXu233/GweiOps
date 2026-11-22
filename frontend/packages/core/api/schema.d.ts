@@ -123,7 +123,7 @@ export interface paths {
         };
         /**
          * Oidc Authorize
-         * @description 把人送去身份提供方。state 与 nonce 存在进程里,回来对一次就删。
+         * @description 把人送去身份提供方。state、nonce 与安全回跳路径回来对一次就删。
          */
         get: operations["oidc_authorize_api_auth_oidc_authorize_get"];
         put?: never;
@@ -770,6 +770,9 @@ export interface paths {
         /**
          * Accept Invitation
          * @description 接邀请。成功之后这个人就已经登录了 —— 顺手发一个会话,少一步。
+         *
+         *     中间件在这条豁免路径上也会解析会话。新邮箱允许匿名;已有账号必须由同一个
+         *     person 登录后认领,不能让一枚泄露的邀请链接直接换成别人的会话。
          */
         post: operations["accept_invitation_api_invitations__token__post"];
         delete?: never;
@@ -3462,7 +3465,9 @@ export interface operations {
     };
     oidc_authorize_api_auth_oidc_authorize_get: {
         parameters: {
-            query?: never;
+            query?: {
+                return_to?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3476,6 +3481,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -20,9 +20,10 @@ const members = ref<Member[]>([])
 const audit = ref<AuditEntry[]>([])
 const invites = ref<Invite[]>([])
 const loading = ref(true)
-const error = ref('')
+const error = ref<unknown>(null)
 
 const canManageUsers = computed(() => can('users.manage'))
+const canReadAudit = computed(() => can('audit.read'))
 
 // 能只授给某几个仓库的权限。判据在引擎侧(engine/auth/__init__.py 的
 // SCOPED_PERMISSIONS),这里只决定勾选框旁边给不给仓库选择 —— 界面不给的话,
@@ -51,7 +52,7 @@ const canManageRoles = computed(() => can('roles.manage'))
 
 async function loadAll() {
   loading.value = true
-  error.value = ''
+  error.value = null
   try {
     const [p, r, u, repoList, projectList] = await Promise.all([
       $fetch<{ permissions: Permission[] }>(scopePath('/api/permissions')),
@@ -72,8 +73,7 @@ async function loadAll() {
       audit.value = (await $fetch<{ entries: AuditEntry[] }>(scopePath('/api/audit'))).entries
     }
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    error.value = err.data?.detail || '读不到成员与角色'
+    error.value = e
   } finally {
     loading.value = false
   }
@@ -349,7 +349,7 @@ onMounted(loadAll)
       </button>
     </div>
 
-    <p v-if="error" class="rounded-card border border-coral/40 bg-coral/5 px-3 py-2 text-[12px] text-coral">{{ error }}</p>
+    <ApiRequestError v-if="error" :error="error" title="读不到成员与角色" />
 
     <!-- 成员 -->
     <section v-if="tab === 'members'" class="flex flex-col gap-3">
@@ -478,13 +478,19 @@ onMounted(loadAll)
 
     <!-- 审计 -->
     <section v-else class="flex flex-col gap-1.5">
-      <div v-for="a in audit" :key="a.id" class="panel flex items-center gap-3 px-3.5 py-2.5 text-[12px]">
-        <span class="mono-label w-32 shrink-0">{{ when(a.created_at) }}</span>
-        <span class="w-28 shrink-0 truncate font-medium">{{ a.actor_name || '—' }}</span>
-        <span class="chip font-mono text-[10.5px]">{{ a.action }}</span>
-        <span class="truncate text-ink-soft">{{ a.target }}</span>
+      <div v-if="!canReadAudit" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
+        <p class="font-medium">没有审计查看权限</p>
+        <p class="mt-1 leading-relaxed">当前账号缺少 audit.read 权限，请联系工作区管理员开通。</p>
       </div>
-      <p v-if="!audit.length" class="text-[12px] text-ink-faint">还没有审计记录。</p>
+      <template v-else>
+        <div v-for="a in audit" :key="a.id" class="panel flex items-center gap-3 px-3.5 py-2.5 text-[12px]">
+          <span class="mono-label w-32 shrink-0">{{ when(a.created_at) }}</span>
+          <span class="w-28 shrink-0 truncate font-medium">{{ a.actor_name || '—' }}</span>
+          <span class="chip font-mono text-[10.5px]">{{ a.action }}</span>
+          <span class="truncate text-ink-soft">{{ a.target }}</span>
+        </div>
+        <p v-if="!loading && !error && !audit.length" class="text-[12px] text-ink-faint">还没有审计记录。</p>
+      </template>
     </section>
 
     <!-- 成员角色弹层 -->

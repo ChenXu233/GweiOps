@@ -171,7 +171,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
                 <AppIcon :name="item.icon" :size="16" />
                 <!-- 图标轨:只用一个小点表示"有事等你",数字放不下 -->
                 <span
-                  v-if="rail && mounted && countFor(item.badge)"
+                  v-if="rail && mounted && (countFor(item.badge) ?? 0) > 0"
                   class="absolute -right-1 -top-0.5 h-[6px] w-[6px] rounded-full ring-2"
                   :class="isActive(item) ? 'bg-amber ring-ink' : 'bg-amber ring-paper'"
                 />
@@ -179,7 +179,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
               <template v-if="!rail">
                 <span class="flex-1 truncate">{{ item.label }}</span>
                 <span
-                  v-if="mounted && countFor(item.badge)"
+                  v-if="mounted && (countFor(item.badge) ?? 0) > 0"
                   class="num shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none"
                   :class="isActive(item) ? 'bg-paper/20 text-paper' : 'bg-amber/15 text-amber'"
                 >

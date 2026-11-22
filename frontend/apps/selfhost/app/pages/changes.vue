@@ -109,7 +109,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       description="每一次改变都是一条可回滚的事件，不是一个被覆盖的字段。"
     >
       <template #actions>
-        <span class="eyebrow">{{ total }} 条记录</span>
+        <span class="eyebrow">{{ error || (loading && !items.length) ? '数量未知' : total + ' 条记录' }}</span>
         <button class="btn-outline btn-sm" :disabled="loading" @click="refresh()">
           <AppIcon name="refresh" :size="13" :class="loading ? 'animate-spin' : ''" />
           刷新
@@ -120,7 +120,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <div class="no-scrollbar flex items-center gap-1 overflow-x-auto pb-1">
       <button class="tab" :class="filter === 'all' ? 'tab-active' : ''" @click="filter = 'all'">
         全部
-        <span class="num font-mono text-[11px] opacity-60">{{ items.length }}</span>
+        <span class="num font-mono text-[11px] opacity-60">{{ error || (loading && !items.length) ? '—' : items.length }}</span>
       </button>
       <button
         v-for="v in order"
@@ -130,20 +130,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         @click="filter = v"
       >
         {{ verdictMeta[v].label }}
-        <span class="num font-mono text-[11px] opacity-60">{{ counts[v] ?? 0 }}</span>
+        <span class="num font-mono text-[11px] opacity-60">{{ error || (loading && !items.length) ? '—' : (counts[v] ?? 0) }}</span>
       </button>
     </div>
 
-    <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-      {{ error }}
-    </div>
+    <ApiRequestError v-if="error" :error="error" title="拉不到变更账本" />
 
     <div class="panel overflow-hidden">
       <div v-if="loading && !items.length" class="space-y-px">
         <div v-for="i in 5" :key="i" class="h-[62px] animate-pulse bg-well/60" />
       </div>
 
-      <div v-else-if="!visible.length">
+      <div v-else-if="!error && !visible.length">
         <EmptyState
           icon="scroll-text"
           title="账本还是空的"
@@ -151,7 +149,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         />
       </div>
 
-      <div v-else class="overflow-x-auto">
+      <div v-else-if="!error" class="overflow-x-auto">
         <table class="w-full min-w-[720px] border-collapse text-left">
           <thead>
             <tr class="border-b border-line bg-well/40">

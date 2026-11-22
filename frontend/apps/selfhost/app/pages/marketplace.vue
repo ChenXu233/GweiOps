@@ -2,7 +2,7 @@
 import { useRepoList } from '@gwei/core/composables/useRepoList'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
-const { plugins, enabledCount, loading, error, actionError, toggling, setEnabled, rescan } =
+const { plugins, enabledCount, loading, pluginError, actionError, toggling, setEnabled, rescan } =
   useRepoList()
 // 插件页面也在工作区之内:链接带上那一段,刷新与转发才落回同一道账。
 const { hrefFor: scopedTo } = useWorkspaces()
@@ -24,7 +24,7 @@ function forgot(reason: string): string {
     >
       <template #actions>
         <div class="flex items-center gap-3">
-          <span class="eyebrow">{{ enabledCount }} / {{ plugins.length }} 已启用</span>
+          <span class="eyebrow">{{ pluginError || (loading && !plugins.length) ? '数量未知' : enabledCount + ' / ' + plugins.length + ' 已启用' }}</span>
           <button
             class="btn-ghost inline-flex items-center gap-1.5 text-[12px]"
             :disabled="!canManage || toggling === '*'"
@@ -47,9 +47,12 @@ function forgot(reason: string): string {
       </p>
     </div>
 
-    <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-      拉不到插件清单。确认引擎在跑，或开启 mock 模式。
-    </div>
+    <ApiRequestError
+      v-if="pluginError"
+      :error="pluginError"
+      title="拉不到插件清单"
+      fallback="确认引擎在跑，或开启 mock 模式。"
+    />
 
     <div
       v-if="actionError"
@@ -63,13 +66,13 @@ function forgot(reason: string): string {
     </div>
 
     <EmptyState
-      v-else-if="!plugins.length"
+      v-else-if="!pluginError && !plugins.length"
       icon="plugins"
       title="插件目录是空的"
       hint="把 manifest v2 插件放进 plugins/ 目录，重启后即可被发现。"
     />
 
-    <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div v-else-if="!pluginError" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <article
         v-for="plugin in plugins"
         :key="plugin.id"

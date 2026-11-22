@@ -8,6 +8,8 @@
 // 一个只属于一个工作区的人不必每条链接都带那一段:不带也能打开,引擎按他最早的
 // 那条成员关系回答。
 import { flattenNav, navGroups, usePalette } from '~/composables/useNavigation'
+import { HealthApi } from '@gwei/core/api/client'
+import type { Tone } from '@gwei/core/utils/tone'
 import { useTheme } from '@gwei/core/composables/useTheme'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
@@ -24,6 +26,33 @@ const mobileNavOpen = ref(false)
 const collapsed = useState<boolean>('gwei-nav-collapsed', () => false)
 
 const modeLabel = computed(() => (config.public.mode === 'saas' ? 'SaaS' : '单租户自部署'))
+const engineState = ref<'unknown' | 'online' | 'offline' | 'mock'>('unknown')
+const engineLabel = computed(() => ({
+  unknown: '引擎状态未知',
+  online: '引擎在线',
+  offline: '引擎离线',
+  mock: '演示模式',
+}[engineState.value]))
+const engineTone = computed<Tone>(() => {
+  if (engineState.value === 'online') return 'ok'
+  if (engineState.value === 'offline') return 'bad'
+  if (engineState.value === 'mock') return 'info'
+  return 'idle'
+})
+let healthTimer: ReturnType<typeof setInterval> | undefined
+
+async function checkEngineHealth() {
+  if (config.public.useMock) {
+    engineState.value = 'mock'
+    return
+  }
+  try {
+    const health = await HealthApi.get()
+    engineState.value = health.status === 'healthy' ? 'online' : 'offline'
+  } catch {
+    engineState.value = 'offline'
+  }
+}
 
 // 不属于某一道账的页面(工作区管理):地址就是它自己,补上工作区段反而成了
 // "/workspaces/{slug}/workspaces" 这种念不通的地址。
@@ -44,7 +73,11 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => init())
+onMounted(() => {
+  init()
+  checkEngineHealth()
+  healthTimer = setInterval(checkEngineHealth, 15_000)
+})
 
 // 地址里没有工作区段时,等列表回来再把它补进地址:刷新、收藏、分享都是同一道账。
 // 挂载那一刻列表通常还没回来,所以不能在 onMounted 里做。
@@ -73,7 +106,10 @@ function onHotkey(e: KeyboardEvent) {
 }
 
 onMounted(() => window.addEventListener('keydown', onHotkey))
-onUnmounted(() => window.removeEventListener('keydown', onHotkey))
+onUnmounted(() => {
+  window.removeEventListener('keydown', onHotkey)
+  if (healthTimer) clearInterval(healthTimer)
+})
 </script>
 
 <template>
@@ -123,7 +159,7 @@ onUnmounted(() => window.removeEventListener('keydown', onHotkey))
             <button class="btn-icon sm:hidden" aria-label="搜索页面" @click="showPalette()">
               <AppIcon name="search" :size="16" />
             </button>
-            <StatusPip tone="ok" pulse label="引擎在线" />
+            <StatusPip :tone="engineTone" :pulse="engineState === 'online'" :label="engineLabel" />
           </div>
         </div>
       </header>

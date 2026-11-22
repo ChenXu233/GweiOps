@@ -31,7 +31,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from engine.auth import ALL_PERMISSIONS, Identity, hash_password
-from engine.auth import admin as admin_store
 from engine.auth.registration import new_link_token
 from engine.db import async_session_factory
 from engine.db.models import Invitation, Membership, Person, Role, Tenant, UserRole
@@ -50,6 +49,14 @@ STATE_TEXT = {
 
 class InviteError(ValueError):
     """邀请走不下去。message 直接给人看。"""
+
+
+class InviteAuthenticationError(InviteError):
+    """已有账号必须先登录,不能仅凭邀请链接换到别人的会话。"""
+
+
+class InvitePermissionError(InviteError):
+    """登录的人不是这条邀请要认领的那个 person。"""
 
 
 def _now() -> datetime:
@@ -242,7 +249,7 @@ async def preview(token: str) -> dict:
             "expires_at": (_aware(invite.expires_at) or _now()).isoformat(),
             # 这个邮箱已经有账号了:他不用再设密码,登录一次就能接。
             # 这一点要在页面上说出来,不然他会在"设密码"那里卡住。
-            "existing_account": person is not None and bool(person.password_hash),
+            "existing_account": person is not None,
         }
 
 
@@ -261,14 +268,23 @@ async def _by_token(session: AsyncSession, token: str) -> Invitation | None:
 # ---------------------------------------------------------------------------
 
 
-async def accept(token: str, *, password: str = "", display_name: str = "") -> tuple[Person, Identity]:
+async def accept(
+    token: str,
+    *,
+    password: str = "",
+    display_name: str = "",
+    current_identity: Identity | None = None,
+) -> tuple[Person, Identity]:
     """接一条邀请。返回 (人, 他在这个工作区里的身份)。
+
+    新邮箱可以匿名设密码;已有账号必须带着同一个 person 的已登录身份来认领。
+    邀请令牌证明持有链接,不证明持有既有账号,两种凭据缺一不可。
 
     三条路,判据只有一条:**这个邮箱在部署里是不是已经有人**。
 
     | 情形 | 做法 |
     | --- | --- |
-    | 认识这个人 | 认领:只加成员关系,他的密码不动。给了密码也按"不改"处理,不静默改别人的登录凭据 |
+    | 认识这个人 | 同一 person 登录后认领:只加成员关系,他的密码不动。给了密码也按"不改"处理 |
     | 不认识 | 用他设的密码建这个人,同一刻加成员关系 |
     | 已经在这个工作区里 | 拒绝,并说清他直接登录就行 |
     """
@@ -284,6 +300,10 @@ async def accept(token: str, *, password: str = "", display_name: str = "") -> t
         person = await session.scalar(select(Person).where(Person.email == invite.email))
         claimed = person is not None
         if person is not None:
+            if current_identity is None:
+                raise InviteAuthenticationError("这个邮箱已有账号,请先登录再认领邀请")
+            if str(current_identity.person_id) != str(person.id):
+                raise InvitePermissionError("当前登录账号与邀请邮箱不一致,请切换账号")
             already = await session.scalar(
                 select(Membership.user_id).where(
                     Membership.tenant_id == tenant_id, Membership.person_id == person.id
@@ -342,7 +362,9 @@ async def accept(token: str, *, password: str = "", display_name: str = "") -> t
 
 __all__ = [
     "INVITE_TTL_DAYS",
+    "InviteAuthenticationError",
     "InviteError",
+    "InvitePermissionError",
     "accept",
     "create_invitation",
     "list_invitations",

@@ -1,20 +1,32 @@
-// 没有会话就回登录页。首启(库里还没有用户)也走这里——登录页会显示"创建管理员"。
+// 匿名入口只放行明确公开的页面;其他受保护路由登录后回到原链接。
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (to.path === '/login') return
-  // 演示模式没有引擎,/api/auth/status 一定失败;照实处理会把整站踢回登录页,
-  // 而登录页也连不上引擎。演示模式就是"没有后端",门禁让它整条不生效。
-  if (useRuntimeConfig().public.useMock) return
+  if (to.path === '/login' || to.path === '/invite') return
+  const config = useRuntimeConfig()
+  // 演示模式没有引擎,门禁整条不生效;顶栏会明确显示“演示模式”。
+  if (config.public.useMock) return
 
-  // SSR 时也要带上浏览器的 cookie,否则首屏就会被错误地踢回登录页
   const requestFetch = useRequestFetch()
+  // 营销页不是 SaaS 的同义词:只有自助注册公开时才允许匿名访问。
+  if (to.path === '/' && config.public.mode === 'saas') {
+    try {
+      const policy = await requestFetch<{ enabled: boolean }>('/api/auth/registration/policy')
+      if (policy.enabled) return
+    } catch {
+      // 策略读不到时失败关闭,继续要求会话。
+    }
+  }
+
+  const login = () => navigateTo({
+    path: '/login',
+    query: { redirect: to.fullPath },
+  }, { replace: true })
+
   try {
     const status = await requestFetch<{ needs_setup: boolean; authenticated: boolean }>(
       '/api/auth/status',
     )
-    if (status.needs_setup || !status.authenticated) {
-      return navigateTo('/login', { replace: true })
-    }
+    if (status.needs_setup || !status.authenticated) return login()
   } catch {
-    return navigateTo('/login', { replace: true })
+    return login()
   }
 })

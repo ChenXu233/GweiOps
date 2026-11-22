@@ -31,7 +31,9 @@ def _registration_off(monkeypatch):
     monkeypatch.setattr(config.settings, "registration_test_code", "")
     config.apply_stored({})
     policy_mod.rate_forget("new@example.com")
+    reg_routes._OIDC_STATE.clear()
     yield
+    reg_routes._OIDC_STATE.clear()
     config.apply_stored({})
 
 
@@ -146,6 +148,89 @@ def test_reset_does_not_leak_whether_the_account_exists(client, monkeypatch):
 def test_oidc_authorize_is_refused_when_not_enabled(client):
     resp = client.get("/api/auth/oidc/authorize", follow_redirects=False)
     assert resp.status_code == 403
+
+
+
+
+def _enable_oidc(monkeypatch):
+    monkeypatch.setattr(config.settings, "registration_enabled", True)
+    monkeypatch.setattr(config.settings, "registration_methods", "email,oidc")
+    monkeypatch.setattr(config.settings, "oidc_issuer", "https://id.example.com")
+    monkeypatch.setattr(config.settings, "oidc_client_id", "client")
+    monkeypatch.setattr(config.settings, "oidc_client_secret", "secret")
+
+    def _authorize_url(cfg, *, state, nonce, code_challenge):
+        return f"https://id.example.com/authorize?state={state}"
+
+    monkeypatch.setattr(reg_routes.oidc_client, "authorize_url", _authorize_url)
+
+
+@pytest.mark.parametrize(
+    ("return_to", "expected"),
+    [(None, "/issues"), ("/projects/one?tab=changes", "/projects/one?tab=changes")],
+)
+def test_oidc_authorize_saves_the_return_path_with_state(
+    client, monkeypatch, return_to, expected
+):
+    _enable_oidc(monkeypatch)
+    params = {} if return_to is None else {"return_to": return_to}
+    resp = client.get("/api/auth/oidc/authorize", params=params, follow_redirects=False)
+    assert resp.status_code == 307
+    state = resp.headers["location"].rsplit("state=", 1)[1]
+    assert reg_routes._OIDC_STATE[state][3] == expected
+
+
+@pytest.mark.parametrize(
+    "return_to",
+    ["//evil.example/path", "/issues\\next", "https://evil.example/path", "issues"],
+)
+def test_oidc_authorize_rejects_unsafe_return_paths(client, monkeypatch, return_to):
+    _enable_oidc(monkeypatch)
+    resp = client.get(
+        "/api/auth/oidc/authorize", params={"return_to": return_to}, follow_redirects=False
+    )
+    assert resp.status_code == 400
+    assert not reg_routes._OIDC_STATE
+
+
+@pytest.mark.parametrize("return_to", ["/issues", "/projects/one?tab=changes"])
+def test_oidc_callback_returns_to_the_path_from_one_time_state(
+    client, monkeypatch, return_to
+):
+    import time
+    import uuid
+    from types import SimpleNamespace
+
+    _enable_oidc(monkeypatch)
+    reg_routes._OIDC_STATE["state"] = ("verifier", "nonce", time.time() + 60, return_to)
+    monkeypatch.setattr(
+        reg_routes.oidc_client,
+        "exchange_code",
+        lambda cfg, *, code, code_verifier: {"sub": "subject", "email": "oidc@example.com"},
+    )
+
+    async def _resolve(*args):
+        return SimpleNamespace(id=uuid.uuid4(), email="oidc@example.com"), False
+
+    async def _session(*args, **kwargs):
+        return "session-token"
+
+    async def _audit(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(reg_routes.reg, "resolve_oidc_user", _resolve)
+    monkeypatch.setattr(reg_routes.auth_store, "start_session", _session)
+    monkeypatch.setattr(reg_routes.audit, "record", _audit)
+
+    resp = client.get(
+        "/api/auth/oidc/callback",
+        params={"code": "code", "state": "state"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 307
+    assert resp.headers["location"] == f"http://testserver{return_to}"
+    assert "gwei_session=session-token" in resp.headers["set-cookie"]
+    assert "state" not in reg_routes._OIDC_STATE
 
 
 def _async_true():

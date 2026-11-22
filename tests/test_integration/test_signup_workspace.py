@@ -190,3 +190,63 @@ def test_onboarding_says_what_the_next_step_is(open_signup):
         assert after == before
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "verdict",
+    [None, "pending", "blocked", "failed", "kept"],
+    ids=["issue-only", "pending", "blocked", "failed", "kept"],
+)
+def test_only_a_kept_change_in_this_workspace_completes_the_first_workflow(verdict):
+    """同步来的 Issue 和未跑通的账都不是首次工作流;别家的 kept 也不是。"""
+
+    async def run():
+        from engine.db import async_session_factory
+        from engine.db.models import ChangeEvent, Issue, Project, Tenant
+        from engine.projects.onboarding import onboarding_status
+
+        async with async_session_factory() as session:
+            tenant = Tenant(slug="acme", name="Acme")
+            other = Tenant(slug="other", name="Other")
+            session.add_all([tenant, other])
+            await session.flush()
+            project = Project(tenant_id=tenant.id, slug="website", name="website")
+            session.add(project)
+            await session.flush()
+            session.add(
+                Issue(github_id=1, project_id=project.id, number=1, title="只同步来的议题")
+            )
+            if verdict is not None:
+                session.add(
+                    ChangeEvent(
+                        unit_id=f"unit-{verdict}",
+                        tenant="acme",
+                        binding="local",
+                        verdict=verdict,
+                        idempotency_key=f"key-{verdict}",
+                        created_at="2026-01-01T00:00:00Z",
+                        payload={},
+                    )
+                )
+            session.add(
+                ChangeEvent(
+                    unit_id="other-kept",
+                    tenant="other",
+                    binding="local",
+                    verdict="kept",
+                    idempotency_key="other-kept",
+                    created_at="2026-01-01T00:00:00Z",
+                    payload={},
+                )
+            )
+            await session.commit()
+
+            status = await onboarding_status(
+                session, tenant.id, settings=app_config.settings
+            )
+
+        workflow = next(step for step in status["steps"] if step["key"] == "first-workflow")
+        assert workflow["done"] is (verdict == "kept")
+        assert bool(workflow["next"]) is (verdict != "kept")
+
+    asyncio.run(run())

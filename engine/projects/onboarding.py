@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | 工作区 | 一定成立 —— 注册就建了一个 | — |
 | 接入来源 | 至少有一个来源在跑(GitHub App 装上,或库里存了 CNB / GitLab 的令牌) | 去哪个页面、配哪个环境变量名 |
-| 第一条工作流 | 账本里第一行,或议题板上第一条议题 | 先把仓库接进来,再去仓库上跑一次 |
+| 第一条工作流 | 当前工作区账本里至少一行 `kept` | 先把仓库接进来,再去仓库上跑一次 |
 
-**这里不写任何东西**。它是只读的:状态从来源配置、仓库数、议题与账本现算,
+**这里不写任何东西**。它是只读的:状态从来源配置、仓库数与账本现算,
 不落一张"开通进度"表 —— 那种表迟早和事实对不上,而"开通到哪一步了"恰恰是
 最不该对不上的那种数据。
 """
@@ -96,6 +96,14 @@ async def onboarding_status(
         )
         or 0
     )
+    kept_changes = int(
+        await session.scalar(
+            select(func.count())
+            .select_from(ChangeEvent)
+            .where(ChangeEvent.tenant == slug, ChangeEvent.verdict == "kept")
+        )
+        or 0
+    )
 
     configured = _configured_sources(slug)
     sources_ready = bool(configured)
@@ -132,10 +140,10 @@ async def onboarding_status(
         {
             "key": "first-workflow",
             "title": "跑通第一条工作流",
-            "done": changes > 0 or issues > 0,
+            "done": kept_changes > 0,
             "detail": f"{issues} 条议题 / {changes} 条账",
             "next": ""
-            if (changes > 0 or issues > 0)
+            if kept_changes > 0
             else "仓库接进来之后,它已有的议题会被读一次并排进议题板;新议题随投递进来",
         },
     ]

@@ -2943,8 +2943,26 @@
     },
     "/api/auth/oidc/authorize": {
       "get": {
-        "description": "把人送去身份提供方。state 与 nonce 存在进程里,回来对一次就删。",
+        "description": "把人送去身份提供方。state、nonce 与安全回跳路径回来对一次就删。",
         "operationId": "oidc_authorize_api_auth_oidc_authorize_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "return_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Return To"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2953,6 +2971,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Oidc Authorize"
@@ -4422,7 +4450,7 @@
         "summary": "Preview Invitation"
       },
       "post": {
-        "description": "接邀请。成功之后这个人就已经登录了 —— 顺手发一个会话,少一步。",
+        "description": "接邀请。成功之后这个人就已经登录了 —— 顺手发一个会话,少一步。\n\n中间件在这条豁免路径上也会解析会话。新邮箱允许匿名;已有账号必须由同一个\nperson 登录后认领,不能让一枚泄露的邀请链接直接换成别人的会话。",
         "operationId": "accept_invitation_api_invitations__token__post",
         "parameters": [
           {
