@@ -56,6 +56,13 @@ async def lifespan(app: FastAPI):
     from engine.harness import build_env  # noqa: F401 — 导入即注册 harness-env scope
     from engine.shared.settings_store import create_settings_store, ensure_schema as ensure_settings_schema
 
+    # 配置表先建/升级,隔离检查读到的才是当前结构;旧库不需要先手工删表。
+    if config.settings.change_ledger_backend != "file":
+        try:
+            await ensure_settings_schema()
+        except Exception:  # noqa: BLE001 - 建不出来就退回环境变量,不因此起不来
+            logger.warning("建不出配置表,这次只用环境变量", exc_info=True)
+
     # 隔离这件事先问一遍:清单里的表在库里都得有策略。saas 档缺一张就不启动 ——
     # 一个不知道隔离有没有生效的共享部署,比一个起不来的部署更贵。
     from engine.db.engine import enforce_isolation
@@ -66,12 +73,6 @@ async def lifespan(app: FastAPI):
         raise
     except Exception:  # noqa: BLE001 - 库还没起来/还没迁移:交给下面的迁移去说
         logger.warning("隔离策略这一遍没查成", exc_info=True)
-
-    if config.settings.change_ledger_backend != "file":
-        try:
-            await ensure_settings_schema()
-        except Exception:  # noqa: BLE001 - 建不出来就退回环境变量,不因此起不来
-            logger.warning("建不出配置表,这次只用环境变量", exc_info=True)
 
     # 存进库里的配置值:启动时装一次,之后写入时原地更新(所以取值仍然是同步的)
     try:

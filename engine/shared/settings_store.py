@@ -171,12 +171,130 @@ def create_settings_store() -> SettingsStore:
     return DbSettingsStore()
 
 
+async def _ensure_settings_index(connection) -> None:
+    """索引也必须是 (tenant, scope);旧版只有 scope。"""
+    from sqlalchemy import inspect, text
+
+    expected = ["tenant", "scope"]
+    indexes = await connection.run_sync(
+        lambda sync: inspect(sync).get_indexes("plugin_settings")
+    )
+    for index in indexes:
+        if index.get("name") == "ix_plugin_settings_scope" and index.get("column_names") == expected:
+            return
+    await connection.execute(text("DROP INDEX IF EXISTS ix_plugin_settings_scope"))
+    await connection.execute(
+        text("CREATE INDEX ix_plugin_settings_scope ON plugin_settings (tenant, scope)")
+    )
+
+
+async def _legacy_policy_exists(connection) -> bool:
+    if connection.dialect.name != "postgresql":
+        return False
+    from sqlalchemy import text
+
+    result = await connection.execute(
+        text(
+            "SELECT EXISTS(SELECT 1 FROM pg_policies "
+            "WHERE schemaname = 'public' AND tablename = 'plugin_settings' "
+            "AND policyname = 'tenant_isolation')"
+        )
+    )
+    return bool(result.scalar_one())
+
+
+async def _restore_settings_policy(connection) -> None:
+    """只有旧表本来就有策略时才恢复,不能给未迁移的库提前加一道锁。"""
+    from sqlalchemy import text
+
+    from engine.db.tenancy import isolated_tables, visible
+
+    expression = visible(isolated_tables()["plugin_settings"])
+    await connection.execute(text("ALTER TABLE plugin_settings ENABLE ROW LEVEL SECURITY"))
+    await connection.execute(text("ALTER TABLE plugin_settings FORCE ROW LEVEL SECURITY"))
+    await connection.execute(
+        text(
+            "CREATE POLICY tenant_isolation ON plugin_settings "
+            f"USING ({expression}) WITH CHECK ({expression})"
+        )
+    )
+
+
 async def ensure_schema() -> None:
-    from engine.db.engine import engine
+    """建表,并把 (scope,key) 旧表原地升级为 (tenant,scope,key)。
+
+    旧配置全部归到公共租户空串。重建在一个事务内完成,重复启动只检查形状,
+    不要求管理员先删表,也不改变任何已有配置的含义。
+    """
+    from sqlalchemy import Column, MetaData, PrimaryKeyConstraint, String, Table, Text, inspect, text
+
+    from engine.db.engine import engine, reset_tenant, use_tenant
     from engine.db.models.plugin_setting import PluginSetting
 
-    async with engine.begin() as conn:
-        await conn.run_sync(lambda c: PluginSetting.__table__.create(c, checkfirst=True))
+    # 如果旧表已经有 RLS,读取与搬迁必须显式声明跨工作区。
+    tenant_token = use_tenant("*")
+    try:
+        async with engine.begin() as conn:
+            has_table = await conn.run_sync(
+                lambda sync: inspect(sync).has_table("plugin_settings")
+            )
+            if not has_table:
+                await conn.run_sync(
+                    lambda sync: PluginSetting.__table__.create(sync, checkfirst=True)
+                )
+                return
+
+            columns = {
+                column["name"]
+                for column in await conn.run_sync(
+                    lambda sync: inspect(sync).get_columns("plugin_settings")
+                )
+            }
+            primary_key = list(
+                (
+                    await conn.run_sync(
+                        lambda sync: inspect(sync).get_pk_constraint("plugin_settings")
+                    )
+                ).get("constrained_columns")
+                or []
+            )
+            expected = ["tenant", "scope", "key"]
+            if "tenant" in columns and primary_key == expected:
+                await _ensure_settings_index(conn)
+                return
+
+            had_policy = await _legacy_policy_exists(conn)
+            temporary = Table(
+                "_gwei_plugin_settings_upgrade",
+                MetaData(),
+                Column("tenant", String(64), nullable=False, default=""),
+                Column("scope", String(64), nullable=False),
+                Column("key", String(64), nullable=False),
+                Column("value", Text, nullable=False, default=""),
+                Column("updated_at", String(40), nullable=False, default=""),
+                Column("updated_by", String(64), nullable=False, default=""),
+                PrimaryKeyConstraint("tenant", "scope", "key", name="pk_plugin_settings"),
+            )
+            await conn.run_sync(lambda sync: temporary.drop(sync, checkfirst=True))
+            await conn.run_sync(lambda sync: temporary.create(sync))
+            tenant_value = "COALESCE(tenant, '')" if "tenant" in columns else "''"
+            await conn.execute(
+                text(
+                    "INSERT INTO _gwei_plugin_settings_upgrade "
+                    "(tenant, scope, key, value, updated_at, updated_by) "
+                    f"SELECT {tenant_value}, scope, key, value, updated_at, updated_by "
+                    "FROM plugin_settings"
+                )
+            )
+            await conn.execute(text("DROP TABLE plugin_settings"))
+            await conn.execute(
+                text("ALTER TABLE _gwei_plugin_settings_upgrade RENAME TO plugin_settings")
+            )
+            await _ensure_settings_index(conn)
+            if had_policy:
+                await _restore_settings_policy(conn)
+    finally:
+        reset_tenant(tenant_token)
 
 
 __all__ = [
