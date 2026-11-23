@@ -534,6 +534,7 @@ class Settings(BaseSettings):
     sandbox_object_storage_url_expiry_s: int = 900
     sandbox_cache_enabled: bool = False
     sandbox_cache_ttl_s: int = 3600
+    sandbox_artifact_retention_s: int = 604800
     sandbox_ssh_target: str = ""  # user@host 或 ~/.ssh/config 里的别名
     sandbox_ssh_key_file: str = ""
     sandbox_ssh_root: str = "/tmp/gwei"

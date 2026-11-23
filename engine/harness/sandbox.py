@@ -56,6 +56,8 @@ class Entry:
     id: str = ""  # 会话编号 / 构建号 / 进程号,有什么给什么
     url: str = ""  # 人能点开看的地方(构建页、容器名)
     home: str = ""  # 这一场在沙箱里的目录
+    expired: bool = False
+    expires_at: str = ""
     extra: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -65,6 +67,10 @@ class Entry:
             value = getattr(self, name)
             if value:
                 data[name] = value
+        if self.expired:
+            data["expired"] = True
+        if self.expires_at:
+            data["expires_at"] = self.expires_at
         if self.extra:
             data["extra"] = dict(self.extra)
         return data

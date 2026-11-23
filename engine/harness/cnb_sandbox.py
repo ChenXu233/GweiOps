@@ -68,6 +68,8 @@ class CnbHandles:
     sn: str
     artifact_id: str = ""
     cache_hit: bool = False
+    created_at: float = 0
+    retention_s: int = 0
     pipeline_id: str = ""
     branch: str = ""
     repo: str = ""
@@ -222,6 +224,7 @@ class CnbSandbox:
         object_storage: CnbObjectStorage | None = None,
         cache_enabled: bool = False,
         cache_ttl_s: int = 3600,
+        artifact_retention_s: int = 604800,
     ) -> None:
         if not token.strip():
             raise SandboxError("cnb 沙箱缺令牌:填 CNB_TOKEN(需要 repo-cnb-trigger:rw)")
@@ -242,6 +245,9 @@ class CnbSandbox:
         self.cache_ttl_s = cache_ttl_s
         if cache_ttl_s < 0:
             raise SandboxError("sandbox_cache_ttl_s 不能为负数")
+        if artifact_retention_s < 0:
+            raise SandboxError("sandbox_artifact_retention_s 不能为负数")
+        self.artifact_retention_s = artifact_retention_s
 
     # -- 构造 ---------------------------------------------------------
 
@@ -289,6 +295,7 @@ class CnbSandbox:
             object_storage=storage,
             cache_enabled=settings.sandbox_cache_enabled,
             cache_ttl_s=settings.sandbox_cache_ttl_s,
+            artifact_retention_s=settings.sandbox_artifact_retention_s,
         )
 
     def _headers(self) -> dict[str, str]:
@@ -412,6 +419,8 @@ class CnbSandbox:
             sn=sn,
             artifact_id=artifact_id,
             cache_hit=cache_hit,
+            created_at=time.time(),
+            retention_s=self.artifact_retention_s,
             branch=self.branch,
             repo=self.repo,
         )
@@ -477,7 +486,33 @@ class CnbSandbox:
             out[CHANGES_ARCHIVE] = archive
         return out
 
+    @staticmethod
+    def _expiry(handle: CnbHandles) -> float | None:
+        if handle.created_at and handle.retention_s > 0:
+            return handle.created_at + handle.retention_s
+        return None
+
     async def entries(self, handle: CnbHandles) -> Entry:
+        expiry = self._expiry(handle)
+        if expiry is not None:
+            expires_at = datetime.fromtimestamp(expiry, timezone.utc).isoformat()
+            if time.time() > expiry:
+                return Entry(
+                    provider=self.name,
+                    id=handle.sn,
+                    home=f"{self.home}/workspace",
+                    expired=True,
+                    expires_at=expires_at,
+                    extra={"event": self.event, "repo": self.repo, "reason": "artifact_expired"},
+                )
+            return Entry(
+                provider=self.name,
+                id=handle.sn,
+                url=f"https://cnb.cool/{self.repo}/-/build/logs/{handle.sn}",
+                home=f"{self.home}/workspace",
+                expires_at=expires_at,
+                extra={"event": self.event, "repo": self.repo},
+            )
         return Entry(
             provider=self.name,
             id=handle.sn,
@@ -485,6 +520,7 @@ class CnbSandbox:
             home=f"{self.home}/workspace",
             extra={"event": self.event, "repo": self.repo},
         )
+
 
     # -- 与 CNB 说话 ---------------------------------------------------
 
@@ -532,6 +568,10 @@ class CnbSandbox:
         没配的时候如实返回空 —— 不假装取到了,也不悄悄把"没交报告"说成"跑完了"。
         """
 
+        expiry = self._expiry(handle)
+        if expiry is not None and time.time() > expiry:
+            logger.info("cnb %s: %s 已过保留期,不再取回", handle.sn, name)
+            return None
         if self.object_storage is None:
             logger.info("cnb %s: 没配 object_storage,%s 取不回来", handle.sn, name)
             return None
