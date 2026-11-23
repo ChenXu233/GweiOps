@@ -78,6 +78,7 @@ def clean(monkeypatch):
     async def no_record(*args, **kwargs):
         return None
     monkeypatch.setattr("engine.ai.runs.record", no_record)
+    monkeypatch.setattr("engine.agent.console.record", no_record)
 
 
 async def _create(registry, store, raw_steps=None):
@@ -108,7 +109,9 @@ def test_ai_generates_plan_and_high_risk_never_executes():
     assert finished.steps[1].status == "awaiting_human"
     assert [name for name, _ in registry.calls] == ["ai.plan", "changes.read"]
     evidence = finished.events[-1]
-    assert evidence["kind"] == "step.awaiting_human"
+    assert evidence["kind"] == "step.risk_checkpoint"
+    assert finished.steps[1].risk_assessment["decision"] == "human"
+    assert finished.steps[1].risk_assessment["retry"] == "never"
     assert any(event["kind"] == "step.finished" for event in finished.events)
     assert finished.usage["tool_calls"] == 1
     assert asyncio.run(store.get("beta", run.id)) is None
@@ -207,6 +210,59 @@ def test_pause_arriving_during_a_tool_prevents_the_next_step(monkeypatch):
     assert paused.status == "paused"
     assert paused.steps[0].status == "done"
     assert paused.steps[1].status == "pending"
+    assert calls == ["changes.read"]
+
+
+def test_required_resource_policy_blocks_before_any_write(monkeypatch):
+    class RestartRegistry(Registry):
+        def resolve(self, capability, *, tenant="", binding=""):
+            if capability == "service.restart":
+                return self.provider
+            return super().resolve(capability, tenant=tenant, binding=binding)
+
+        def effect_decl(self, capability, **kwargs):
+            return self.provider, SimpleNamespace(
+                undo_task="undo", window_read="window", verify=({"query": "q", "expect": "ok"},)
+            )
+
+        async def run_capability(self, capability, params, **kwargs):
+            if capability == "service.restart":
+                self.calls.append((capability, params))
+                return {"ok": True}
+            return await super().run_capability(capability, params, **kwargs)
+
+    registry, memory = RestartRegistry(), MemoryStore()
+    store = AIRunStore(memory)
+    steps = [{"id": "restart", "capability": "service.restart", "risk": "reversible"}]
+    run = asyncio.run(_create(registry, store, steps))
+
+    async def required_policy(step, tenant):
+        return {"required_risk_plugin": "mandatory-policy"}, True, ""
+
+    monkeypatch.setattr("engine.ai.runs._resource_policy", required_policy)
+    blocked = asyncio.run(execute_run(run, actor=Role(), store=store, registry=registry))
+    assert blocked.status == "failed"
+    assert blocked.steps[0].status == "failed"
+    assert blocked.steps[0].risk_assessment["decision"] == "block"
+    assert registry.calls == []
+
+
+def test_unknown_downstream_result_waits_without_retry(monkeypatch):
+    registry, memory = Registry(), MemoryStore()
+    store = AIRunStore(memory)
+    steps = [{"id": "inspect", "capability": "changes.read", "risk": "read"}]
+    run = asyncio.run(_create(registry, store, steps))
+    calls = []
+
+    async def unknown(*args, **kwargs):
+        calls.append(args[2])
+        return {"ok": False, "verdict": "unknown", "reason": "timeout after send"}
+
+    monkeypatch.setattr("engine.ai.runs.call_tool", unknown)
+    result = asyncio.run(execute_run(run, actor=Role(), store=store, registry=registry))
+    assert result.status == "waiting_human"
+    assert result.steps[0].status == "awaiting_human"
+    assert result.steps[0].risk_assessment["retry"] == "never"
     assert calls == ["changes.read"]
 
 

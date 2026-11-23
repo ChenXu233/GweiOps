@@ -493,7 +493,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/metrics` | 指标快照 |
 | GET/POST | `/api/ai/runs` | 列出当前工作区 AI Run / 由结构化 steps 或 `ai.plan` 创建 Run;有效权限、工具与资源在创建时求交 |
 | GET | `/api/ai/runs/{id}` | Run 状态、模型、实际插件版本、逐步用量、结果与完整控制事件 |
-| POST | `/api/ai/runs/{id}/execute` | 顺序执行后续步骤;只走控制台工具出口,高风险或 blocked 进入 `waiting_human` |
+| POST | `/api/ai/runs/{id}/execute` | 顺序执行后续步骤;每步先落 RiskAssessment 来源,只走控制台工具出口;高风险、分类未知或 blocked 进入 `waiting_human`,必需策略失效 block;下游 unknown 不重试 |
 | POST | `/api/ai/runs/{id}/pause`、`/resume`、`/stop` | 合作式暂停、恢复、停止;每次控制都持久化事件,不能由恢复绕过人工检查点 |
 | GET | `/api/goals/{goal}/plan` | 从启用插件 setup 声明生成步骤、表单、检查与唯一推荐动作;过期只标 `stale` |
 | POST | `/api/goals/{goal}/steps/{step}/recheck` | 重新执行事实检查并返回新 SetupPlan |

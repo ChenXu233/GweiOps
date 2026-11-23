@@ -234,6 +234,11 @@
             "title": "Args",
             "type": "object"
           },
+          "bundle_ceiling": {
+            "default": "",
+            "title": "Bundle Ceiling",
+            "type": "string"
+          },
           "capability": {
             "minLength": 1,
             "title": "Capability",
@@ -242,6 +247,11 @@
           "id": {
             "default": "",
             "title": "Id",
+            "type": "string"
+          },
+          "resource_id": {
+            "default": "",
+            "title": "Resource Id",
             "type": "string"
           },
           "risk": {
@@ -263,6 +273,11 @@
             "default": {},
             "title": "Args",
             "type": "object"
+          },
+          "bundle_ceiling": {
+            "default": "",
+            "title": "Bundle Ceiling",
+            "type": "string"
           },
           "capability": {
             "title": "Capability",
@@ -287,6 +302,11 @@
             "title": "Plugin Version",
             "type": "string"
           },
+          "resource_id": {
+            "default": "",
+            "title": "Resource Id",
+            "type": "string"
+          },
           "result": {
             "additionalProperties": true,
             "default": {},
@@ -296,6 +316,12 @@
           "risk": {
             "title": "Risk",
             "type": "string"
+          },
+          "risk_assessment": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Risk Assessment",
+            "type": "object"
           },
           "started_at": {
             "default": "",

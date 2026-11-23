@@ -349,6 +349,8 @@ class AIStepCreateDTO(BaseModel):
     capability: str = Field(..., min_length=1)
     args: dict[str, Any] = {}
     risk: str = "reversible"
+    resource_id: str = ""
+    bundle_ceiling: str = ""
 
 
 class AIStepDTO(BaseModel):
@@ -363,6 +365,9 @@ class AIStepDTO(BaseModel):
     plugin_version: str = ""
     started_at: str = ""
     finished_at: str = ""
+    resource_id: str = ""
+    bundle_ceiling: str = ""
+    risk_assessment: dict[str, Any] = {}
 
 
 class AIRunEventDTO(BaseModel):

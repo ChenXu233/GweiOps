@@ -41,6 +41,9 @@ class AIStep:
     plugin_version: str = ""
     started_at: str = ""
     finished_at: str = ""
+    resource_id: str = ""
+    bundle_ceiling: str = ""
+    risk_assessment: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -126,7 +129,16 @@ def parse_steps(raw_steps: list[dict[str, Any]]) -> list[AIStep]:
         if risk == "read" and not capability.endswith(".read"):
             raise ValueError("read 风险只能用于 .read 能力")
         seen.add(step_id)
-        steps.append(AIStep(id=step_id, capability=capability, args=dict(args), risk=risk))
+        steps.append(
+            AIStep(
+                id=step_id,
+                capability=capability,
+                args=dict(args),
+                risk=risk,
+                resource_id=str(raw.get("resource_id") or ""),
+                bundle_ceiling=str(raw.get("bundle_ceiling") or ""),
+            )
+        )
     return steps
 
 
@@ -252,6 +264,31 @@ async def control_run(run: AIRun, action: str, store: AIRunStore) -> AIRun:
     return run
 
 
+async def _resource_policy(step: AIStep, tenant: str) -> tuple[dict[str, Any], bool, str]:
+    if not step.resource_id:
+        return {}, True, step.bundle_ceiling
+    import uuid
+    from sqlalchemy import select
+    from engine.db import async_session_factory
+    from engine.db.models import Resource, Tenant
+
+    try:
+        resource_id = uuid.UUID(step.resource_id)
+    except ValueError:
+        return {}, False, step.bundle_ceiling
+    async with async_session_factory() as session:
+        attributes = await session.scalar(
+            select(Resource.attributes)
+            .join(Tenant, Tenant.id == Resource.tenant_id)
+            .where(Tenant.slug == tenant, Resource.id == resource_id)
+        )
+    if attributes is None:
+        return {}, False, step.bundle_ceiling
+    policy = dict(attributes.get("risk_policy") or {})
+    ceiling = str(policy.get("bundle_ceiling") or step.bundle_ceiling or "")
+    return policy, True, ceiling
+
+
 async def execute_run(
     run: AIRun, *, actor: Any, store: AIRunStore, registry: Any
 ) -> AIRun:
@@ -272,18 +309,48 @@ async def execute_run(
             run.event(f"run.{run.status}", {"before_step": step.id})
             await store.save(run)
             return run
-        if step.risk == "high":
-            step.status = "awaiting_human"
-            run.status = "waiting_human"
+        from engine.change_unit.risk import BLOCK, EXECUTE, RiskContext, assess_risk
+
+        plugin, version = provider_release(registry, step.capability, run.tenant, session.binding)
+        resource_policy, resource_known, bundle_ceiling = await _resource_policy(step, run.tenant)
+        undo_known = verify_known = True
+        if not step.capability.endswith(".read") and step.risk not in ("high", "draft", "propose"):
+            try:
+                _provider, declaration = registry.effect_decl(
+                    step.capability, tenant=run.tenant, binding=session.binding
+                )
+                undo_known = bool(declaration.undo_task and declaration.window_read)
+                verify_known = bool(declaration.verify)
+            except (LookupError, AttributeError):
+                undo_known = verify_known = False
+        assessment = await assess_risk(
+            RiskContext(
+                capability=step.capability,
+                args=dict(step.args),
+                declared_risk=step.risk,
+                tenant=run.tenant,
+                binding=session.binding,
+                target_known=bool(plugin) and resource_known,
+                undo_known=undo_known,
+                verify_known=verify_known,
+                resource_policy=resource_policy,
+                bundle_ceiling=bundle_ceiling,
+            ),
+            registry,
+        )
+        step.risk_assessment = assessment.to_dict()
+        if assessment.decision != EXECUTE:
+            step.status = "failed" if assessment.decision == BLOCK else "awaiting_human"
+            run.status = "failed" if assessment.decision == BLOCK else "waiting_human"
+            step.result = {"ok": False, "reason": assessment.reason, "retry": "never"}
             step.finished_at = _now()
             run.event(
-                "step.awaiting_human",
-                {"step": step.id, "capability": step.capability, "risk": step.risk},
+                "step.risk_checkpoint",
+                {"step": step.id, "assessment": step.risk_assessment},
             )
             await store.save(run)
             await record(session, "ai_run", run.id, run.events[-1])
             return run
-        plugin, version = provider_release(registry, step.capability, run.tenant, session.binding)
         if not plugin or not session_allows(
             session, step.capability, getattr(registry, "tool_bindings", None), actor
         ):
@@ -312,7 +379,7 @@ async def execute_run(
         run.usage["duration_ms"] = float(run.usage.get("duration_ms") or 0) + step.usage["duration_ms"]
         if result.get("ok"):
             step.status = "done"
-        elif result.get("verdict") == "blocked":
+        elif result.get("verdict") in ("blocked", "unknown"):
             step.status = "awaiting_human"
             run.status = "waiting_human"
         else:

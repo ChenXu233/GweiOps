@@ -913,19 +913,14 @@ Run 与事件以 JSON 存在租户隔离的 `ai-runs` settings scope,并追加�
 
 ```text
 RiskAssessment
-  decision: allow | require_approval | block
-  source: core | resource_policy | plugin | heuristic | fallback
-  reasons[]
-  target + environment
-  reversibility: reversible | irreversible | unknown
-  verification: available | missing | unknown
-  blast_radius: single | resource_group | workspace | instance | unknown
-  required_facts[]
-  policy_plugin + version
-  assessed_at
+  decision: execute | human | block
+  level: read | draft | propose | reversible | high | unknown
+  sources[]: {origin, decision, reason, plugin?, version?}
+  retry: never
+  allow_write: boolean
 ```
 
-每个动作独立评估,决策与当时使用的策略版本一起进入证据。自然语言中的“很安全”“低风险”和模型自报置信度都不能作为 allow 的依据。
+每个动作独立评估,决策与当时使用的策略版本一起进入证据。自然语言中的“很安全”“低风险”和模型自报置信度都不能作为 execute 的依据。`engine/change_unit/risk.py` 先阻断未知目标、撤销、验证、执行状态或下游结果;通用资源在 `attributes.risk_policy` 中声明 `required_risk_plugin / level / requires_human / bundle_ceiling / reason`。必需插件缺失或不匹配直接 block;可选插件异常、启发式仍未知则回退 human。插件和 Bundle 只能提高风险或增加检查点,不能放宽已有决定。AI Step 持久化完整 `risk_assessment`,下游 unknown 与 blocked 一样等待人工且不重试。
 
 ### 12.6 插件如何声明重点
 

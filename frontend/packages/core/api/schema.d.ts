@@ -2048,6 +2048,11 @@ export interface components {
             args: {
                 [key: string]: unknown;
             };
+            /**
+             * Bundle Ceiling
+             * @default
+             */
+            bundle_ceiling: string;
             /** Capability */
             capability: string;
             /**
@@ -2055,6 +2060,11 @@ export interface components {
              * @default
              */
             id: string;
+            /**
+             * Resource Id
+             * @default
+             */
+            resource_id: string;
             /**
              * Risk
              * @default reversible
@@ -2070,6 +2080,11 @@ export interface components {
             args: {
                 [key: string]: unknown;
             };
+            /**
+             * Bundle Ceiling
+             * @default
+             */
+            bundle_ceiling: string;
             /** Capability */
             capability: string;
             /**
@@ -2090,6 +2105,11 @@ export interface components {
              */
             plugin_version: string;
             /**
+             * Resource Id
+             * @default
+             */
+            resource_id: string;
+            /**
              * Result
              * @default {}
              */
@@ -2098,6 +2118,13 @@ export interface components {
             };
             /** Risk */
             risk: string;
+            /**
+             * Risk Assessment
+             * @default {}
+             */
+            risk_assessment: {
+                [key: string]: unknown;
+            };
             /**
              * Started At
              * @default
