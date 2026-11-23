@@ -25,6 +25,12 @@ from .policy import (
     window_label,
 )
 from .record import DEFAULT_LOOKBACK, TrackRecord, summarize, track_record
+from .recommendation import (
+    SWITCH_BINDING,
+    SWITCH_FORM,
+    HistoryRecommendation,
+    recommend_from_history,
+)
 from .runner import apply, approve, block, rollback, veto
 from .undo import UndoState, undo_state
 from .ledger import JsonlLedger, Ledger, create_ledger
@@ -49,6 +55,10 @@ __all__ = [
     "TrackRecord",
     "summarize",
     "track_record",
+    "SWITCH_BINDING",
+    "SWITCH_FORM",
+    "HistoryRecommendation",
+    "recommend_from_history",
     "DEFAULT_LOOKBACK",
     "EXECUTE",
     "BLOCK",
