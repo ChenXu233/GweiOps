@@ -30,6 +30,7 @@ import json
 import logging
 import re
 import shlex
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -66,6 +67,7 @@ class CnbHandles:
 
     sn: str
     artifact_id: str = ""
+    cache_hit: bool = False
     pipeline_id: str = ""
     branch: str = ""
     repo: str = ""
@@ -106,6 +108,8 @@ def script(
         'print("staged", len(data))',
         "GWEI_STAGE0",
         'rm -f "$GWEI_HOME/.stage0.json"',
+        'if [ -n "${GWEI_CODE_GET_URL:-}" ]; then '
+        'curl -fsSL "$GWEI_CODE_GET_URL" -o "$GWEI_HOME/code.tar.gz"; fi',
         'chmod 600 "$GWEI_HOME/.harness-env" 2>/dev/null || true',
     ]
     if upload:
@@ -216,6 +220,8 @@ class CnbSandbox:
         env_names: list[str] | None = None,
         handoff: Any = None,
         object_storage: CnbObjectStorage | None = None,
+        cache_enabled: bool = False,
+        cache_ttl_s: int = 3600,
     ) -> None:
         if not token.strip():
             raise SandboxError("cnb 沙箱缺令牌:填 CNB_TOKEN(需要 repo-cnb-trigger:rw)")
@@ -232,6 +238,10 @@ class CnbSandbox:
         self.env_names = list(env_names or [])
         self.handoff = handoff
         self.object_storage = object_storage
+        self.cache_enabled = cache_enabled
+        self.cache_ttl_s = cache_ttl_s
+        if cache_ttl_s < 0:
+            raise SandboxError("sandbox_cache_ttl_s 不能为负数")
 
     # -- 构造 ---------------------------------------------------------
 
@@ -277,12 +287,46 @@ class CnbSandbox:
             base_url=settings.sandbox_cnb_base_url,
             poll_s=settings.sandbox_cnb_poll_s,
             object_storage=storage,
+            cache_enabled=settings.sandbox_cache_enabled,
+            cache_ttl_s=settings.sandbox_cache_ttl_s,
         )
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
 
     # -- 接口 ---------------------------------------------------------
+
+    async def _code_url(self, archive: bytes, artifact_id: str) -> tuple[str, bool]:
+        """内容相同才可复用;元数据过期或不可读都重新上传当前包。"""
+        if self.object_storage is None:
+            if self.cache_enabled:
+                raise SandboxError("远程代码缓存需要 object_storage,不能用进程内内存代替")
+            raise SandboxError("对象存储未配置")
+        if not self.cache_enabled:
+            return await self.object_storage.put(f"{artifact_id}/code.tar.gz", archive), False
+        digest = hashlib.sha256(archive).hexdigest()
+        key = f"cache/{digest}/code.tar.gz"
+        meta_key = f"cache/{digest}/meta.json"
+        now = time.time()
+        cached = await self.object_storage.get(meta_key)
+        if cached:
+            try:
+                meta = json.loads(cached.decode("utf-8"))
+                created = float(meta["created_at"])
+                if (
+                    meta.get("sha256") == digest
+                    and 0 <= now - created <= self.cache_ttl_s
+                ):
+                    return self.object_storage.download_url(key), True
+            except (ValueError, KeyError, TypeError, UnicodeDecodeError):
+                pass
+        await self.object_storage.put(key, archive)
+        await self.object_storage.put(
+            meta_key,
+            json.dumps({"sha256": digest, "created_at": now}).encode("utf-8"),
+        )
+        return self.object_storage.download_url(key), False
+
 
     async def prepare(self, *, workspace: Path, files: dict[str, bytes]) -> CnbHandles:
         """把这一场送上去:一份构建配置 + 一份代码包 + 几份要落进去的文件。
@@ -295,11 +339,15 @@ class CnbSandbox:
         if not self.repo:
             raise SandboxError("cnb 沙箱缺仓库:填 GWEI_SANDBOX_CNB_REPO(形如 org/repo)")
 
+        if self.cache_enabled and self.object_storage is None:
+            raise SandboxError("远程代码缓存需要 object_storage,请先配置对象存储")
         artifact_id = uuid.uuid4().hex
+        archive = blobs.pack(workspace)
         stage: dict[str, str] = {}
         for name, data in files.items():
             stage[name] = base64.b64encode(data).decode("ascii")
-        stage[f"{INBOX}/{CODE_ARCHIVE}"] = base64.b64encode(blobs.pack(workspace)).decode("ascii")
+        if self.object_storage is None:
+            stage[f"{INBOX}/{CODE_ARCHIVE}"] = base64.b64encode(archive).decode("ascii")
 
         if (
             self.object_storage is None
@@ -312,7 +360,10 @@ class CnbSandbox:
             )
 
         env: dict[str, str] = {}
+        cache_hit = False
         if self.object_storage is not None:
+            code_url, cache_hit = await self._code_url(archive, artifact_id)
+            env["GWEI_CODE_GET_URL"] = code_url
             env["STAGE0"] = await self.object_storage.put(
                 f"{artifact_id}/stage0.json", json.dumps(stage).encode("utf-8")
             )
@@ -342,7 +393,7 @@ class CnbSandbox:
                 image=self.image,
                 event=self.event,
                 extra_env_names=(
-                    ["GWEI_REPORT_PUT_URL", "GWEI_CHANGES_PUT_URL"]
+                    ["GWEI_CODE_GET_URL", "GWEI_REPORT_PUT_URL", "GWEI_CHANGES_PUT_URL"]
                     if self.object_storage is not None
                     else []
                 ),
@@ -357,7 +408,13 @@ class CnbSandbox:
         if not sn:
             raise SandboxError(f"CNB 没给出构建号:{data}")
         logger.info("cnb sandbox %s: %s", sn, data.get("buildLogUrl") or "")
-        return CnbHandles(sn=sn, artifact_id=artifact_id, branch=self.branch, repo=self.repo)
+        return CnbHandles(
+            sn=sn,
+            artifact_id=artifact_id,
+            cache_hit=cache_hit,
+            branch=self.branch,
+            repo=self.repo,
+        )
 
 
     async def handshake(self, handle: CnbHandles) -> bool:

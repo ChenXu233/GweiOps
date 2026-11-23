@@ -26,6 +26,9 @@ class _MemoryStorage:
         self.objects[key] = data
         return f"https://memory.example/{key}"
 
+    def download_url(self, key):
+        return f"https://memory.example/{key}"
+
     def upload_url(self, key):
         return f"https://memory.example/put/{key}"
 
