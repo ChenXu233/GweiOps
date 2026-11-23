@@ -14,6 +14,7 @@ from engine.api.routes.bootstrap import router as bootstrap_router
 from engine.api.routes.registration import router as registration_router
 from engine.api.routes.health import router as health_router
 from engine.api.routes.goals import router as goals_router
+from engine.api.routes.ai_runs import router as ai_runs_router
 from engine.api.routes.plugins import router as plugins_router
 from engine.api.routes.quota import router as quota_router
 from engine.api.routes.agent import router as agent_router
@@ -261,6 +262,7 @@ app.include_router(quota_router)
 app.include_router(console_router)
 app.include_router(resources_router)
 app.include_router(goals_router)
+app.include_router(ai_runs_router)
 app.include_router(repos_router)
 app.include_router(changes_router)
 app.include_router(agent_router)

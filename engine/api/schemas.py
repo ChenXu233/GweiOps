@@ -344,6 +344,66 @@ class ChangeListDTO(BaseModel):
     total: int
 
 
+class AIStepCreateDTO(BaseModel):
+    id: str = ""
+    capability: str = Field(..., min_length=1)
+    args: dict[str, Any] = {}
+    risk: str = "reversible"
+
+
+class AIStepDTO(BaseModel):
+    id: str
+    capability: str
+    args: dict[str, Any] = {}
+    risk: str
+    status: str
+    result: dict[str, Any] = {}
+    usage: dict[str, Any] = {}
+    plugin: str = ""
+    plugin_version: str = ""
+    started_at: str = ""
+    finished_at: str = ""
+
+
+class AIRunEventDTO(BaseModel):
+    at: str
+    kind: str
+    detail: dict[str, Any] = {}
+
+
+class AIRunDTO(BaseModel):
+    id: str
+    tenant: str
+    actor: str
+    goal: str
+    session_id: str
+    steps: list[AIStepDTO]
+    status: str
+    model: str
+    permissions: list[str] = []
+    bindings: list[str] = []
+    tools: list[str] = []
+    events: list[AIRunEventDTO] = []
+    usage: dict[str, Any] = {}
+    created_at: str
+    updated_at: str
+
+
+class AIRunCreateDTO(BaseModel):
+    goal: str = Field(..., min_length=1, max_length=1000)
+    steps: list[AIStepCreateDTO] | None = None
+    binding: str = ""
+    permissions: list[str] | None = None
+    bindings: list[str] | None = None
+    tools: list[str] | None = None
+    model: str = ""
+
+
+class AIRunListDTO(BaseModel):
+    items: list[AIRunDTO]
+    total: int
+
+
 class SetupActionDTO(BaseModel):
     key: str
     label: str
