@@ -105,6 +105,11 @@ export const PluginsApi = {
   rescan: () => api.post('/api/plugins/rescan'),
 }
 
+export const BundlesApi = {
+  list: () => api.get('/api/plugins/bundles'),
+  install: (release: string) => api.post('/api/plugins/bundles/install', { body: { release } }),
+}
+
 export const MetricsApi = {
   list: (prefix?: string) => api.get('/api/metrics', { query: { prefix } }),
 }

@@ -22,8 +22,16 @@ from engine.api.auth import (
     require_deployment,
     workspace_access,
 )
-from engine.api.schemas import MetricDTO, PluginDTO, PluginLifecycleDTO, PluginWidgetDTO
+from engine.api.schemas import (
+    BundleInstallDTO,
+    BundlePlanDTO,
+    MetricDTO,
+    PluginDTO,
+    PluginLifecycleDTO,
+    PluginWidgetDTO,
+)
 from engine.plugin_manager import enablement, lifecycle, tenancy
+from engine.plugin_manager.bundle import BundleError
 from engine.plugin_manager.registry import registry
 from engine.shared.metrics import metrics
 
@@ -56,6 +64,8 @@ async def _plugin_dto(state, tenant: str, objects=None) -> PluginDTO:
         reason=state.reason,
         error=state.error,
         lifecycle=lifecycle_model,
+        release=state.release or f"{manifest.name}@{manifest.version}",
+        activation_id=state.activation_id,
     )
 
 
@@ -80,6 +90,28 @@ async def list_plugins(request: Request) -> list[PluginDTO]:
         await _plugin_dto(state, tenant, objects)
         for state in registry.states(tenant=tenant)
     ]
+
+
+@router.get("/api/plugins/bundles")
+async def list_bundles(request: Request) -> list[BundlePlanDTO]:
+    """只列根能力包;子插件通过同一棵树展开。"""
+    require(request, "plugins.read")
+    return [BundlePlanDTO(**plan) for plan in registry.releases.plans()]
+
+
+@router.post("/api/plugins/bundles/install")
+async def install_bundle(body: BundleInstallDTO, request: Request) -> BundlePlanDTO:
+    """全图校验成功后安装并激活;任何声明错误都在副作用前拒绝。"""
+    require_deployment(request, "plugins.deployment.write")
+    try:
+        plan = registry.releases.install(body.release)
+    except BundleError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": exc.code, "release": exc.release, "message": str(exc)},
+        ) from exc
+    await lifecycle.reconcile(registry, by=by_of(request, ""))
+    return BundlePlanDTO(**plan)
 
 
 @router.get("/api/plugins/{name}/lifecycle")

@@ -23,6 +23,7 @@ function toPlugin(m: PluginManifestDTO): Plugin {
     capabilities: m.capabilities ?? [],
     pageTitle: m.pages?.[0]?.title || undefined,
     lifecycle: m.lifecycle ?? undefined,
+    release: m.release || `${m.name}@${m.version}`,
   }
 }
 

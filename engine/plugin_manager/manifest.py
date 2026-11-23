@@ -7,6 +7,7 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import re
 from typing import Any
 
 import yaml
@@ -119,6 +120,9 @@ BUILTIN_PACKAGE_PREFIX = "plugins.builtin."
 
 UI_WIDGET_KINDS = ("metric", "list", "dock")
 UI_VARIANTS = ("default", "green", "yellow", "red")
+PERMISSION_GROUPS = ("data", "effects", "network", "credentials", "runtime")
+SEMVER = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 
 
 @dataclass
@@ -143,12 +147,22 @@ class UiWidget:
         }
 
 
+@dataclass(frozen=True)
+class BundleChild:
+    """一个不可变子插件引用。"""
+    id: str
+    release: str
+    digest: str
+    required: bool = True
+
+
 @dataclass
 class Manifest:
     name: str
     version: str
     type: PluginType
     description: str
+    api_version: int = 2
     # 进程内插件的类名。进程外插件(endpoint 非空)不导入代码,可以省掉。
     class_name: str = ""
     # 进程外插件的 gRPC 地址(host:port)。声明留在清单里:控制台在进程没连上时
@@ -174,6 +188,16 @@ class Manifest:
     scopes: dict[str, ScopeDecl] = field(default_factory=dict)
     # 插件要的库数据级别(`data.scopes`)。空 = 不读库。
     data_scopes: tuple[str, ...] = ()
+    requires_core: str = ""
+    permission_ceiling: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    permissions: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    children: tuple[BundleChild, ...] = ()
+    exports: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    setup: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def release(self) -> str:
+        return f"{self.name}@{self.version}"
 
     @property
     def event_subscriptions(self) -> list[str]:
@@ -203,16 +227,21 @@ class Manifest:
         for key in ("name", "version", "type", "description"):
             if not raw.get(key):
                 raise ManifestError(f"{path}: 缺少必填字段 {key}")
-        # 进程内插件要类名来实例化,进程外插件要地址来连。两个都没有就无从加载,
-        # 两个都给则是自相矛盾的两份实现,同样拒掉。
+        api_raw = str(raw.get("apiVersion") or "v2")
+        if api_raw not in ("v2", "v3"):
+            raise ManifestError(f"{path}: 不支持的 apiVersion {api_raw}")
+        api_version = int(api_raw[1:])
+        is_bundle = raw["type"] == "bundle"
         class_name = str(raw.get("class_name") or "").strip()
         endpoint = str(raw.get("endpoint") or "").strip()
-        if not class_name and not endpoint:
+        if is_bundle and (class_name or endpoint):
+            raise ManifestError(f"{path}: Bundle 只组合子插件,不能声明 class_name/endpoint")
+        if not is_bundle and not class_name and not endpoint:
             raise ManifestError(f"{path}: 缺少必填字段 class_name(或进程外插件的 endpoint)")
         if class_name and endpoint:
-            raise ManifestError(
-                f"{path}: class_name 与 endpoint 只能给一个"
-            )
+            raise ManifestError(f"{path}: class_name 与 endpoint 只能给一个")
+        if not is_bundle and any(key in raw for key in ("children", "permission_ceiling")):
+            raise ManifestError(f"{path}: children/permission_ceiling 只用于 Bundle")
         try:
             plugin_type = PluginType(raw["type"])
         except ValueError:
@@ -293,12 +322,41 @@ class Manifest:
         schedules = _parse_schedules(
             path, list(raw.get("triggers") or []), list(raw.get("capabilities") or [])
         )
+        requires = raw.get("requires") or {}
+        if not isinstance(requires, dict):
+            raise ManifestError(f"{path}: requires 必须是映射")
+        setup = raw.get("setup") or {}
+        if not isinstance(setup, dict):
+            raise ManifestError(f"{path}: setup 必须是映射")
+        children = _parse_children(path, raw.get("children") or [])
+        ceiling = _parse_string_groups(path, raw.get("permission_ceiling"), "permission_ceiling")
+        permissions = _parse_string_groups(path, raw.get("permissions"), "permissions")
+        exports = _parse_string_groups(path, raw.get("exports"), "exports")
+        if is_bundle and (
+            raw.get("capabilities") or raw.get("effects") or raw.get("data") or permissions
+            or raw.get("tasks") or raw.get("hooks") or raw.get("triggers")
+        ):
+            raise ManifestError(f"{path}: Bundle 不直接持有能力、Effect、数据或运行时权限")
+        if is_bundle and not children:
+            raise ManifestError(f"{path}: Bundle 至少需要一个子引用")
+        if not is_bundle and exports:
+            raise ManifestError(f"{path}: exports 只用于 Bundle")
+        if api_version == 3:
+            if not SEMVER.fullmatch(str(raw["version"])):
+                raise ManifestError(f"{path}: v3 version 必须是精确 SemVer")
+            if not requires.get("core"):
+                raise ManifestError(f"{path}: v3 必须声明 requires.core")
+        for field_name, groups in (("permission_ceiling", ceiling), ("permissions", permissions)):
+            unknown = sorted(set(groups) - set(PERMISSION_GROUPS))
+            if unknown:
+                raise ManifestError(f"{path}: {field_name} 含未知权限类别:{', '.join(unknown)}")
 
         return cls(
             name=raw["name"],
             version=str(raw["version"]),
             type=plugin_type,
             description=raw["description"],
+            api_version=api_version,
             class_name=class_name,
             endpoint=endpoint,
             binding=str(raw.get("binding") or ""),
@@ -318,7 +376,55 @@ class Manifest:
             effects=effects,
             scopes=scopes,
             data_scopes=data_scopes,
+            requires_core=str(requires.get("core") or ""),
+            permission_ceiling=ceiling,
+            permissions=permissions,
+            children=children,
+            exports=exports,
+            setup=setup,
         )
+
+
+def _parse_string_groups(path: Path, raw: Any, field_name: str) -> dict[str, tuple[str, ...]]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ManifestError(f"{path}: {field_name} 必须是映射")
+    out: dict[str, tuple[str, ...]] = {}
+    for group, values in raw.items():
+        if not isinstance(values, list) or not all(
+            isinstance(value, str) and value.strip() for value in values
+        ):
+            raise ManifestError(f"{path}: {field_name}.{group} 必须是非空字符串列表")
+        out[str(group)] = tuple(dict.fromkeys(value.strip() for value in values))
+    return out
+
+
+def _parse_children(path: Path, raw: Any) -> tuple[BundleChild, ...]:
+    if not isinstance(raw, list):
+        raise ManifestError(f"{path}: children 必须是列表")
+    out: list[BundleChild] = []
+    seen: set[str] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ManifestError(f"{path}: children 项必须是映射")
+        child_id = str(item.get("id") or "").strip()
+        release = str(item.get("release") or "").strip()
+        digest = str(item.get("digest") or "").strip()
+        required = item.get("required")
+        if not child_id or not release or not digest:
+            raise ManifestError(f"{path}: child 必须声明 id/release/digest")
+        if "@" not in release or not SEMVER.fullmatch(release.rsplit("@", 1)[1]):
+            raise ManifestError(f"{path}: child {child_id} 的 release 必须是 name@精确版本")
+        if not DIGEST.fullmatch(digest):
+            raise ManifestError(f"{path}: child {child_id} 的 digest 必须是 sha256:<64 位十六进制>")
+        if child_id in seen:
+            raise ManifestError(f"{path}: 重复的 child id {child_id}")
+        if not isinstance(required, bool):
+            raise ManifestError(f"{path}: child {child_id} 必须显式声明 required: true/false")
+        seen.add(child_id)
+        out.append(BundleChild(id=child_id, release=release, digest=digest, required=required))
+    return tuple(out)
 
 
 def _parse_every(path: Path, value: Any) -> int:

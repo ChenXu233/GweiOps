@@ -85,6 +85,16 @@ ui:
 - **没有直连兜底**:`get_sensor()` 按 `issue.llm_analysis`、`get_fixer()` 按 `patch.generate` 解析,插件名不参与选择;租户与 binding 仍走注册表精确匹配。控制台循环按 `console.chat` 选择,缺失时错误也只点能力名。
 - **Webhook 来源**:`registry.webhook_adapter(source)` 按实例的 `source` 属性选适配器;该实例必须声明 `webhook.receive`。来源重复直接报错。
 
+## Manifest v3 与递归 Bundle
+
+v2 清单继续走原有名称注册表;v3 进入 `ReleaseCatalog`,身份为 `name@exact-version + digest`,同名不同版本可以共存。Bundle 的 `type: bundle` 只负责组合,不允许代码入口、能力、Effect、数据或运行时权限。
+
+- `requires.core` 是每个节点都必须声明的 SemVer 区间;支持文档中的 `>=0.1.0 <0.2.0` 写法。`permission_ceiling` 使用 `data / effects / network / credentials / runtime` 五类,叶子用 `permissions` 请求,任何祖先上限都不能被突破。
+- `children[]` 必须有唯一 `id`、`name@version`、完整 `sha256:` 摘要和显式 `required`。解析器拒绝循环、超过 8 条边的嵌套、超过 128 个节点、摘要不符、核心不兼容与非法导出。
+- Bundle 的 `exports.capabilities` 只能来自子树公开能力;嵌套包只能再导出它自己的 exports。外部能力调用受激活的 exports 限制,内部能力不会仅因名字可猜而公开。这里的 digest 是规范化清单摘要,OCI 制品验签与文件摘要由分发层负责。
+- `install()` 在全图纯校验通过后才实例化;每个节点按依赖后序激活并生成独立 `activation_id`。能力解析按工作区/资源激活范围、租户授权、导出边界与 `capabilities_priority` 选择;最高优先级并列直接拒绝,不按名称或安装顺序猜。
+- `GET /api/plugins/bundles` 只列根包;`POST /api/plugins/bundles/install` 由 `plugins.deployment.write` 维护身份执行。必需子节点失败使父包异常,可选子节点失败明确降级。
+
 ## 运行期启停
 
 可用性是**两层取交集**:部署提供且运行时活着,并且这个租户已授权。

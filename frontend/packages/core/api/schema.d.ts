@@ -1012,6 +1012,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plugins/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Bundles
+         * @description 只列根能力包;子插件通过同一棵树展开。
+         */
+        get: operations["list_bundles_api_plugins_bundles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugins/bundles/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Bundle
+         * @description 全图校验成功后安装并激活;任何声明错误都在副作用前拒绝。
+         */
+        post: operations["install_bundle_api_plugins_bundles_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plugins/rescan": {
         parameters: {
             query?: never;
@@ -1715,6 +1755,79 @@ export interface components {
             reason: string;
             /** Route */
             route: string;
+        };
+        /** BundleInstallDTO */
+        BundleInstallDTO: {
+            /** Release */
+            release: string;
+        };
+        /** BundleNodeDTO */
+        BundleNodeDTO: {
+            /**
+             * Activations
+             * @default []
+             */
+            activations: string[];
+            /**
+             * Child Id
+             * @default
+             */
+            child_id: string;
+            /**
+             * Children
+             * @default []
+             */
+            children: components["schemas"]["BundleNodeDTO"][];
+            /** Digest */
+            digest: string;
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /**
+             * Exports
+             * @default {}
+             */
+            exports: {
+                [key: string]: string[];
+            };
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /**
+             * Permissions
+             * @default {}
+             */
+            permissions: {
+                [key: string]: string[];
+            };
+            /** Release */
+            release: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** State */
+            state: string;
+            /** Version */
+            version: string;
+        };
+        /** BundlePlanDTO */
+        BundlePlanDTO: {
+            /**
+             * Activation Order
+             * @default []
+             */
+            activation_order: string[];
+            /**
+             * Releases
+             * @default []
+             */
+            releases: string[];
+            root: components["schemas"]["BundleNodeDTO"];
         };
         /** ChangeDetailDTO */
         ChangeDetailDTO: {
@@ -2569,6 +2682,8 @@ export interface components {
          *     一个开关表达不了两件事,所以这里不合并成一个布尔。
          */
         PluginDTO: {
+            /** Activation Id */
+            activation_id?: string | null;
             /**
              * Capabilities
              * @default []
@@ -2609,6 +2724,8 @@ export interface components {
              * @default
              */
             reason: string;
+            /** Release */
+            release?: string | null;
             /**
              * Tenant Enabled
              * @default true
@@ -5071,6 +5188,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginDTO"][];
+                };
+            };
+        };
+    };
+    list_bundles_api_plugins_bundles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundlePlanDTO"][];
+                };
+            };
+        };
+    };
+    install_bundle_api_plugins_bundles_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BundleInstallDTO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BundlePlanDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

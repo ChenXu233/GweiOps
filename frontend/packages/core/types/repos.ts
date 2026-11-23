@@ -33,6 +33,7 @@ export interface Plugin {
   /** 插件声明了 iframe 页面时的页面标题(用于"打开页面"入口) */
   pageTitle?: string
   lifecycle?: S['PluginLifecycleDTO']
+  release?: string
 }
 
 // 工作区:租户在控制台的名字。repo / source 只是列表上要说清的两件事。

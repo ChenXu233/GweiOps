@@ -33,7 +33,8 @@ from typing import Any
 from engine.shared.metrics import metrics
 
 from .base import PluginBase
-from .context import PluginContext, context_for, execute
+from .bundle import ReleaseRegistry
+from .context import context_for, execute
 from .manifest import Manifest, check_data_scopes
 
 logger = logging.getLogger(__name__)
@@ -131,10 +132,14 @@ class PluginState:
     error: str = ""
     platform_available: bool = True
     tenant_enabled: bool = True
+    release: str = ""
+    activation_id: str = ""
+    activation_ids: list[str] = field(default_factory=list)
 
 
 class PluginRegistry:
     def __init__(self) -> None:
+        self.releases = ReleaseRegistry()
         self._manifests: dict[str, Manifest] = {}
         self._instances: dict[str, PluginBase] = {}
         self._instance_names: dict[str, str] = {}  # 实例键 -> 清单名
@@ -184,6 +189,7 @@ class PluginRegistry:
             if self._enabled(self._available[name].manifest):
                 self._activate_quietly(name)
 
+        self._install_v3_defaults()
         self._warn_unmatched_whitelist()
         count = len(self._instances)
         log = logger.info if count else logger.warning
@@ -226,6 +232,14 @@ class PluginRegistry:
                 )
                 logger.error("Failed to load plugin at %s: %s", manifest_path, e)
                 continue
+            if manifest.api_version == 3:
+                previous = self.releases.records.get(manifest.release)
+                self.releases.add_available(manifest, manifest_path.parent, module_name)
+                if previous is None:
+                    added.append(manifest.release)
+                elif previous.manifest != manifest:
+                    changed.append(manifest.release)
+                continue
             if manifest.name in seen:
                 logger.error(
                     "Plugin %s 出现两次(%s 与 %s),只认第一个",
@@ -253,6 +267,7 @@ class PluginRegistry:
             self._disable_now(name)
             removed.append(name)
 
+        self._install_v3_defaults()
         if added or removed or changed:
             logger.info(
                 "Plugin rescan: added=%s removed=%s changed=%s", added, removed, changed
@@ -304,6 +319,9 @@ class PluginRegistry:
         """读清单并登记为"发现到"。同名清单只认第一个,重复是配置错误。"""
         manifest = Manifest.from_yaml(manifest_path)
         _check_data_declaration(manifest_path, manifest, module_name)
+        if manifest.api_version == 3:
+            self.releases.add_available(manifest, manifest_path.parent, module_name)
+            return
         existing = self._available.get(manifest.name)
         if existing is not None:
             raise ValueError(
@@ -312,6 +330,34 @@ class PluginRegistry:
             )
         _register_scopes(manifest)
         self._available[manifest.name] = Discovered(manifest, manifest_path.parent, module_name)
+
+    def _install_v3_defaults(self) -> None:
+        """v3 先做全图校验再激活;多版本未被明确选择时不猜最新版。"""
+        referenced = {
+            child.release
+            for record in self.releases.records.values()
+            for child in record.manifest.children
+        }
+        standalone: dict[str, list[str]] = {}
+        for release, record in self.releases.records.items():
+            if release in referenced or not plugin_enabled(record.manifest.name, record.manifest.default_enabled):
+                continue
+            if record.manifest.type.value == "bundle":
+                try:
+                    self.releases.install(release)
+                except Exception as exc:  # noqa: BLE001 - 无效 Bundle 保留错误但不启用
+                    record.error = str(exc)
+            else:
+                standalone.setdefault(record.manifest.name, []).append(release)
+        for name, releases in standalone.items():
+            if len(releases) != 1:
+                for release in releases:
+                    self.releases.records[release].error = "同名多个版本需要显式激活,未自动选择"
+                continue
+            try:
+                self.releases.activate(releases[0])
+            except Exception as exc:  # noqa: BLE001
+                self.releases.records[releases[0]].error = str(exc)
 
     def _platform_available(self, manifest: Manifest) -> bool:
         """部署级:这个东西这个部署提供不提供。显式决定 > 白名单 > 清单默认。"""
@@ -405,7 +451,8 @@ class PluginRegistry:
         if name in self._available:
             return self._available[name].plugin_dir
         keys = [k for k, n in self._instance_names.items() if n == name]
-        return self._dirs.get(keys[0]) if len(keys) == 1 else None
+        legacy = self._dirs.get(keys[0]) if len(keys) == 1 else None
+        return legacy or self.releases.plugin_dir(name)
 
     def register(
         self,
@@ -415,11 +462,16 @@ class PluginRegistry:
         key: str | None = None,
         source: str = "",
     ) -> None:
-        """注册一个实例。
+        """注册一个实例;v3 进入制品目录,v2 保持原索引。
 
         key 默认取清单名;同一清单要挂多个实例时(每租户/每目标一个)显式给 key。
         同名清单内容必须一致,否则视为配置错误。全部校验在任何写入之前完成。
         """
+        if manifest.api_version == 3:
+            self.releases.register(
+                manifest, instance, plugin_dir=plugin_dir, module_name=source
+            )
+            return
         instance_key = key or manifest.name
         existing = self._manifests.get(manifest.name)
         if existing is not None and existing != manifest:
@@ -510,6 +562,7 @@ class PluginRegistry:
         self._capability_index.clear()
         self._effect_index.clear()
         self._hook_index.clear()
+        self.releases.clear()
         self._available.clear()
         self._launched = False
 
@@ -541,6 +594,7 @@ class PluginRegistry:
         # 直接 register() 进来的(进程外代理、单测手工挂的)也列出来
         for name in sorted(set(self._manifests) - set(self._available)):
             out.append(self._state_of(self._manifests[name], name, tenant))
+        out.extend(self.releases.states(tenant, stopped=self._stopped_for(tenant)))
         return out
 
     def _state_of(self, manifest: Manifest, name: str, tenant: str) -> PluginState:
@@ -644,22 +698,27 @@ class PluginRegistry:
         if key in self._instances:
             return self._instances[key]
         keys = [k for k, n in self._instance_names.items() if n == key]
-        return self._instances[keys[0]] if len(keys) == 1 else None
+        return (
+            self._instances[keys[0]]
+            if len(keys) == 1
+            else self.releases.get(key)
+        )
 
     def manifest(self, name: str) -> Manifest | None:
         """按清单名取清单;**也接受实例键**,这两种名字在调用方眼里常被混用。"""
         if name in self._manifests:
             return self._manifests[name]
         owner = self._instance_names.get(name)
-        return self._manifests.get(owner) if owner else None
+        return (self._manifests.get(owner) if owner else None) or self.releases.manifest(name)
 
     def names(self) -> list[str]:
         """活着的**实例键**。同一清单挂多个实例时,这里会出现多个键。"""
-        return sorted(self._instances)
+        return sorted(set(self._instances) | set(self.releases.instances))
 
     def manifests(self) -> list[Manifest]:
         """已注册的清单,每个清单一次——实例可能有很多个,声明只有一份。"""
-        return [self._manifests[name] for name in sorted(self._manifests)]
+        legacy = [self._manifests[name] for name in sorted(self._manifests)]
+        return legacy + [record.manifest for _, record in sorted(self.releases.records.items())]
 
     def webhook_adapter(self, source: str) -> PluginBase | None:
         """哪个实例负责这个来源的 Webhook。
@@ -718,7 +777,9 @@ class PluginRegistry:
 
     def best_capability_provider(self, capability: str) -> PluginBase | None:
         providers = self._capability_index.get(capability, [])
-        return self._instances.get(providers[0].key) if providers else None
+        matches = self._matching(providers, "", "")
+        matches.extend(self.releases.providers(capability, tenant="", binding="", stopped=set()))
+        return self._choose(matches, capability, "", "") if matches else None
 
     def capability_bindings(self, capability: str) -> list[tuple[str, str, str, int]]:
         """(实例键, tenant, binding, priority) —— 用于诊断"为什么没选到它"。"""
@@ -742,9 +803,9 @@ class PluginRegistry:
         控制面能力(不针对具体环境的)用 tenant="" binding="" 解析。
         """
         providers = self._capability_index.get(capability, [])
-        if not providers:
-            raise LookupError(f"No provider for capability: {capability}")
         matches = self._matching(providers, tenant, binding)
+        matches.extend(self.releases.providers(capability, tenant=tenant, binding=binding, stopped=self._stopped_for(tenant)))
+        matches.sort(key=lambda item: item[1], reverse=True)
         if not matches and tenant:
             # 能说到"是这个租户关掉了它",比一句 "No provider" 有用得多
             stopped = sorted(
@@ -832,7 +893,7 @@ class PluginRegistry:
             self._matching(providers, tenant, binding), capability, tenant, binding
         )
         key = self._key_of(provider) or ""
-        manifest = self._manifests.get(self._instance_names.get(key, ""))
+        manifest = self._manifest_for_instance(provider)
         decl = manifest.effects.get(capability) if manifest else None
         if decl is None:
             raise LookupError(f"{key} 没有声明 effect {capability}")
@@ -892,6 +953,16 @@ class PluginRegistry:
                 break
         return out
 
+    def _manifest_for_instance(self, instance: PluginBase) -> Manifest | None:
+        key = self._key_of(instance)
+        legacy = self._manifests.get(self._instance_names.get(key or "", ""))
+        if legacy is not None:
+            return legacy
+        for release, candidate in self.releases.instances.items():
+            if candidate is instance:
+                return self.releases.manifest(release)
+        return None
+
     def _key_of(self, instance: PluginBase) -> str | None:
         for key, candidate in self._instances.items():
             if candidate is instance:
@@ -920,6 +991,7 @@ class PluginRegistry:
                 self._startup_errors[name] = f"启动失败:{e}"
                 continue
             await self._push_config(key, instance)
+        await self.releases.launch()
         self._launched = True
 
     async def _push_config(self, key: str, instance: PluginBase) -> None:
@@ -976,6 +1048,7 @@ class PluginRegistry:
                 await instance.on_shutdown()
             except Exception as e:
                 logger.error("Plugin %s failed to shut down: %s", key, e)
+        await self.releases.shutdown()
         self._launched = False
 
     async def health_check_all(self) -> dict[str, bool]:
@@ -1009,15 +1082,8 @@ class PluginRegistry:
         以及它清单里声明过的数据级别。`ctx.data` 是一条按租户收口的会话,
         插件不必也不该自己去连接库。
         """
-        if tenant is None and binding is None:
-            provider = self.best_capability_provider(capability)
-            if provider is None:
-                raise LookupError(f"No provider for capability: {capability}")
-        else:
-            provider = self.resolve(capability, tenant=tenant or "", binding=binding or "")
-
-        key = self._key_of(provider)
-        manifest = self._manifests.get(self._instance_names.get(key or "", ""))
+        provider = self.resolve(capability, tenant=tenant or "", binding=binding or "")
+        manifest = self._manifest_for_instance(provider)
         task = (
             manifest.tasks.get(capability, capability.replace(".", "_"))
             if manifest

@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { useRepoList } from '@gwei/core/composables/useRepoList'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
+import { useBundles } from '@gwei/core/composables/useBundles'
 
-const { plugins, enabledCount, loading, pluginError, actionError, toggling, setEnabled, rescan } =
+const { plugins, loading, pluginError, actionError, toggling, setEnabled, rescan, refresh: refreshPlugins } =
   useRepoList()
+const {
+  bundles, error: bundleError, actionError: bundleActionError, installing, install,
+} = useBundles()
 // 插件页面也在工作区之内:链接带上那一段,刷新与转发才落回同一道账。
 const { hrefFor: scopedTo } = useWorkspaces()
 
@@ -30,6 +34,22 @@ function lifecycleClass(status?: string): string {
 function forgot(reason: string): string {
   return reason || '未启用'
 }
+const bundledReleases = computed(() => new Set(bundles.value.flatMap(plan => plan.releases)))
+const visiblePlugins = computed(() => plugins.value.filter(plugin => !plugin.release || !bundledReleases.value.has(plugin.release)))
+const availableVisibleCount = computed(() => visiblePlugins.value.filter(plugin => plugin.enabled).length)
+const canInstall = computed(() => can('plugins.deployment.write'))
+const BUNDLE_LABELS: Record<string, string> = {
+  planned: '待安装', not_installed: '待安装', inactive: '待激活',
+  available: '可用', degraded: '已降级', error: '异常',
+}
+function permissionSummary(node: { permissions?: Record<string, string[]> }): string {
+  return Object.entries(node.permissions ?? {})
+    .flatMap(([group, values]) => values.map(value => `${group}:${value}`))
+    .join('、')
+}
+async function installBundle(release: string) {
+  if (await install(release)) await refreshPlugins()
+}
 </script>
 
 <template>
@@ -41,7 +61,7 @@ function forgot(reason: string): string {
     >
       <template #actions>
         <div class="flex items-center gap-3">
-          <span class="eyebrow">{{ pluginError || (loading && !plugins.length) ? '数量未知' : enabledCount + ' / ' + plugins.length + ' 已启用' }}</span>
+          <span class="eyebrow">{{ pluginError || (loading && !plugins.length) ? '数量未知' : availableVisibleCount + ' / ' + visiblePlugins.length + ' 可用' }}</span>
           <button
             class="btn-ghost inline-flex items-center gap-1.5 text-[12px]"
             :disabled="!canManage || toggling === '*'"
@@ -78,6 +98,52 @@ function forgot(reason: string): string {
       {{ actionError }}
     </div>
 
+    <ApiRequestError
+      v-if="bundleError"
+      :error="bundleError"
+      title="拉不到能力包"
+      fallback="只影响 Bundle 展示，普通插件与仓库仍可独立使用。"
+    />
+    <div v-if="bundleActionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
+      {{ bundleActionError }}
+    </div>
+    <section v-if="bundles.length" class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-[13px] font-semibold">能力包</h2>
+        <span class="eyebrow">递归组合 · 权限收紧</span>
+      </div>
+      <article v-for="plan in bundles" :key="plan.root.release" class="panel p-5">
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-mono text-[13px] font-medium">{{ plan.root.name }}</h2>
+              <span class="font-mono text-[11px] text-ink-faint">v{{ plan.root.version }}</span>
+              <span class="chip" :class="plan.root.state === 'available' ? 'chip-ok' : plan.root.state === 'error' || plan.root.state === 'degraded' ? 'chip-warn' : ''">
+                {{ BUNDLE_LABELS[plan.root.state] || plan.root.state }}
+              </span>
+            </div>
+            <p class="mt-1 break-all font-mono text-[10.5px] text-ink-faint">{{ plan.root.digest }}</p>
+          </div>
+          <button
+            class="btn-solid btn-sm shrink-0"
+            :disabled="!canInstall || installing === plan.root.release || plan.root.state === 'available' || plan.root.state === 'degraded'"
+            :title="canInstall ? '全图验证通过后安装并激活' : '需要部署维护权限 plugins.deployment.write'"
+            @click="installBundle(plan.root.release)"
+          >
+            {{ installing === plan.root.release ? '安装中…' : plan.root.state === 'available' || plan.root.state === 'degraded' ? '已安装' : '安装并启用' }}
+          </button>
+        </div>
+        <p v-if="permissionSummary(plan.root)" class="mt-3 text-[11.5px] text-ink-soft">
+          聚合权限：{{ permissionSummary(plan.root) }}
+        </p>
+        <p v-if="plan.root.error" class="mt-2 text-[11.5px] text-coral">{{ plan.root.error }}</p>
+        <details v-if="plan.root.children?.length" class="mt-4 border-t border-line/70 pt-3">
+          <summary class="cursor-pointer text-[12px] font-medium text-ink-soft">展开子插件、版本与权限</summary>
+          <BundleTree :nodes="plan.root.children" class="mt-3" />
+        </details>
+      </article>
+    </section>
+
     <div v-if="loading && !plugins.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div v-for="i in 6" :key="i" class="h-[210px] skeleton" />
     </div>
@@ -91,7 +157,7 @@ function forgot(reason: string): string {
 
     <div v-else-if="!pluginError" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <article
-        v-for="plugin in plugins"
+        v-for="plugin in visiblePlugins"
         :key="plugin.id"
         class="panel panel-lift flex flex-col p-5"
       >

@@ -144,6 +144,140 @@
         "title": "BootstrapRecommendedActionDTO",
         "type": "object"
       },
+      "BundleInstallDTO": {
+        "properties": {
+          "release": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Release",
+            "type": "string"
+          }
+        },
+        "required": [
+          "release"
+        ],
+        "title": "BundleInstallDTO",
+        "type": "object"
+      },
+      "BundleNodeDTO": {
+        "properties": {
+          "activations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Activations",
+            "type": "array"
+          },
+          "child_id": {
+            "default": "",
+            "title": "Child Id",
+            "type": "string"
+          },
+          "children": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BundleNodeDTO"
+            },
+            "title": "Children",
+            "type": "array"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "exports": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Exports",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permissions": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Permissions",
+            "type": "object"
+          },
+          "release": {
+            "title": "Release",
+            "type": "string"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "release",
+          "name",
+          "version",
+          "kind",
+          "digest",
+          "state"
+        ],
+        "title": "BundleNodeDTO",
+        "type": "object"
+      },
+      "BundlePlanDTO": {
+        "properties": {
+          "activation_order": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Activation Order",
+            "type": "array"
+          },
+          "releases": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "root": {
+            "$ref": "#/components/schemas/BundleNodeDTO"
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "title": "BundlePlanDTO",
+        "type": "object"
+      },
       "ChangeDetailDTO": {
         "properties": {
           "history": {
@@ -1394,6 +1528,17 @@
       "PluginDTO": {
         "description": "一个被发现过的插件。\n\n启停是两层,DTO 也分两层给:`platform_available` 是部署级(这个部署提供不提供),\n`tenant_enabled` 是租户级(调用者所在租户选没选它),`enabled` = 两者都真。\n一个开关表达不了两件事,所以这里不合并成一个布尔。",
         "properties": {
+          "activation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activation Id"
+          },
           "capabilities": {
             "default": [],
             "items": {
@@ -1455,6 +1600,17 @@
             "default": "",
             "title": "Reason",
             "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release"
           },
           "tenant_enabled": {
             "default": true,
@@ -5137,6 +5293,68 @@
           }
         },
         "summary": "List Plugins"
+      }
+    },
+    "/api/plugins/bundles": {
+      "get": {
+        "description": "只列根能力包;子插件通过同一棵树展开。",
+        "operationId": "list_bundles_api_plugins_bundles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BundlePlanDTO"
+                  },
+                  "title": "Response List Bundles Api Plugins Bundles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Bundles"
+      }
+    },
+    "/api/plugins/bundles/install": {
+      "post": {
+        "description": "全图校验成功后安装并激活;任何声明错误都在副作用前拒绝。",
+        "operationId": "install_bundle_api_plugins_bundles_install_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BundleInstallDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BundlePlanDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Bundle"
       }
     },
     "/api/plugins/rescan": {

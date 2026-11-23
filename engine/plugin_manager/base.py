@@ -1,9 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from enum import Enum
-
-from .context import PluginContext
-
 
 class PluginType(str, Enum):
     """插件类型"""
@@ -11,6 +8,7 @@ class PluginType(str, Enum):
     AGENT = "agent"
     ACTION = "action"
     DASHBOARD_COMPONENT = "dashboard_component"
+    BUNDLE = "bundle"
 
 
 class PluginBase(ABC):

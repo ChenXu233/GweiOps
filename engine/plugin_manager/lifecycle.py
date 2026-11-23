@@ -132,6 +132,10 @@ def _digest(manifest) -> str:
     return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def _identity(state) -> str:
+    return state.release or state.manifest.name
+
+
 def live_bindings(state, plugin_registry) -> list[dict[str, Any]]:
     """注册实例声明的 binding;目标只从实例/清单读,不由核心猜。"""
     out: list[dict[str, Any]] = []
@@ -148,7 +152,7 @@ def live_bindings(state, plugin_registry) -> list[dict[str, Any]]:
         out.append(
             _object(
                 "binding",
-                state.manifest.name,
+                _identity(state),
                 "bound",
                 workspace=workspace,
                 resource=resource,
@@ -162,12 +166,14 @@ def _runtime_object(state) -> dict[str, Any]:
     status = "error" if state.error else "ready" if state.enabled else "inactive"
     return _object(
         "runtime",
-        state.manifest.name,
+        _identity(state),
         status,
         attributes={
             "error": state.error,
             "reason": state.reason,
             "instances": list(state.instances),
+            "activation_id": state.activation_id,
+            "activation_ids": list(state.activation_ids),
         },
     )
 
@@ -178,7 +184,7 @@ async def reconcile(plugin_registry, *, by: str = "system") -> None:
 
     objects: list[dict[str, Any]] = []
     for state in plugin_registry.states():
-        name = state.manifest.name
+        name = _identity(state)
         objects.extend(
             [
                 _object(
@@ -192,7 +198,11 @@ async def reconcile(plugin_registry, *, by: str = "system") -> None:
                     "activation",
                     name,
                     "active" if state.platform_available else "inactive",
-                    attributes={"reason": state.reason},
+                    attributes={
+                        "reason": state.reason,
+                        "activation_id": state.activation_id,
+                        "activation_ids": list(state.activation_ids),
+                    },
                 ),
                 _runtime_object(state),
             ]
@@ -242,7 +252,7 @@ def snapshot(
     """持久化对象 + 当前注册表/配置 = 卡片与详情共用的只读状态。"""
     from engine.shared.config import config
 
-    name = state.manifest.name
+    name = _identity(state)
     release = _stored(objects, "release", name)
     installation = _stored(objects, "installation", name)
     activation = _stored(objects, "activation", name)
@@ -260,7 +270,7 @@ def snapshot(
     installation = {**installation, "attributes": dict(installation.get("attributes") or {})}
     missing: list[str] = []
     for scope in config.list_scopes():
-        if scope.owner == name:
+        if scope.owner == state.manifest.name:
             missing.extend(f"{scope.name}.{key}" for key in config.validate_scope(scope.name, workspace))
     installation["attributes"]["configured"] = not missing
     installation["attributes"]["missing"] = missing

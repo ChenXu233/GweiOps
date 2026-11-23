@@ -212,6 +212,32 @@ class PluginWidgetDTO(BaseModel):
     plugin: str | None = None
 
 
+class BundleNodeDTO(BaseModel):
+    release: str
+    name: str
+    version: str
+    kind: str
+    digest: str
+    child_id: str = ""
+    required: bool = True
+    permissions: dict[str, list[str]] = {}
+    exports: dict[str, list[str]] = {}
+    state: str
+    error: str = ""
+    children: list["BundleNodeDTO"] = []
+    activations: list[str] = []
+
+
+class BundlePlanDTO(BaseModel):
+    root: BundleNodeDTO
+    releases: list[str] = []
+    activation_order: list[str] = []
+
+
+class BundleInstallDTO(BaseModel):
+    release: str = Field(..., min_length=3, max_length=255)
+
+
 class PluginLifecycleObjectDTO(BaseModel):
     kind: str
     plugin: str
@@ -257,6 +283,8 @@ class PluginDTO(BaseModel):
     reason: str = ""
     error: str = ""
     lifecycle: PluginLifecycleDTO | None = None
+    release: str | None = None
+    activation_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
