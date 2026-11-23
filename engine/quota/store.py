@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import func, select
 
 from engine.db import async_session_factory
 from engine.db.models import QuotaUsage, Tenant
-from engine.quota import Limit, limits_for
+from engine.quota import Limit, limits_for, limits_for_user
 
 
 class QuotaExceeded(RuntimeError):
@@ -103,7 +103,7 @@ async def usage_for(
 ) -> list[Usage]:
     """一个主体现在的用量。resource 给了就只算那一个。"""
     subject_id = await _subject_id(subject_kind, subject)
-    limits = limits_for(tenant or subject)
+    limits = limits_for_user(subject, tenant) if subject_kind == "user" else limits_for(tenant or subject)
     names = [resource] if resource else list(limits)
     out: list[Usage] = []
     for name in names:

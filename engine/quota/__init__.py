@@ -95,4 +95,23 @@ def limits_for(tenant: str = "") -> dict[str, Limit]:
     return {name: parse_limit(name, raw) for name, raw in merged.items()}
 
 
-__all__ = ["DEFAULT_LIMITS", "Limit", "QuotaError", "limits_for", "parse_limit"]
+def limits_for_user(user_id: str, tenant: str = "") -> dict[str, Limit]:
+    """租户限量 + `user:<person_id>` scope 的个人覆盖,其他用户不变。"""
+    merged = dict(limits_for(tenant))
+    for key, value in config.get_scope_config("quota", f"user:{user_id}").items():
+        if value is None:
+            continue
+        merged[str(key).strip().lower()] = parse_limit(
+            str(key).strip().lower(), str(value)
+        )
+    return merged
+
+
+__all__ = [
+    "DEFAULT_LIMITS",
+    "Limit",
+    "QuotaError",
+    "limits_for",
+    "limits_for_user",
+    "parse_limit",
+]

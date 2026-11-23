@@ -15,7 +15,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import select
 
-from engine.api.auth import by_of, require, workspace_access
+from engine.api.auth import actor_of, by_of, require, workspace_access
 from engine.api.schemas import ChangeDetailDTO, ChangeListDTO
 from engine.db import async_session_factory
 from engine.db.models import Project, Tenant
@@ -28,6 +28,7 @@ from engine.change_unit import (
     veto,
 )
 from engine.plugin_manager import registry
+from engine.quota import store as quota_store
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -37,6 +38,14 @@ ROLLED_BACK = "rolled_back"
 # failed 也在这里:确定没动过,没有可撤的东西。unknown 不在——它可能动过,
 # 只是拿不到句柄,那种情况由下面的"没有句柄"拦下并说清楚。
 NOT_APPLIED = ("blocked", "vetoed", "pending", "failed")
+
+
+async def _check_user_quota(request: Request, tenant: str | None) -> None:
+    """人发起的外部效果按 person 计量;静态机器身份不冒充某个用户。"""
+    actor = actor_of(request)
+    subject = (actor.person_id or actor.user_id) if actor else ""
+    if subject:
+        await quota_store.check("user", subject, "agent_runs", tenant or "")
 
 
 def _ledger():
@@ -188,6 +197,7 @@ async def approve_change(
             detail=f"只有阻断的单元需要放行(当前 {latest.get('verdict')})",
         )
 
+    await _check_user_quota(request, tenant)
     unit = ChangeUnit.from_dict(latest)
     provider = _provider_for(unit)
     try:
@@ -257,6 +267,7 @@ async def rollback_change(
     if not latest.get("handle"):
         raise HTTPException(status_code=409, detail="没有句柄,无法撤销")
 
+    await _check_user_quota(request, tenant)
     unit = ChangeUnit.from_dict(latest)
     provider = _provider_for(unit)
     try:

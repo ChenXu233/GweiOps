@@ -388,7 +388,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 ## 配额
 
-限量按「主体 × 资源 × 窗口」记账,现在落地的只有租户这一层。
+限量按「主体 × 资源 × 窗口」记账,支持租户与人两层。租户 scope 为 `quota`;个人覆盖写在 `user:<person_id>` 租户的 `quota` scope 中,只覆盖该人,不影响同租户其他成员。人工放行与回滚在外呼前按当前 person 检查 `agent_runs`,静态机器身份不冒充用户;超限同样返回 429。
 
 - 写法:`数量/窗口`,`2000/30d`、`500/5h`、`10/2w`。空值 = 不限;写错(缺斜杠、数量不是整数、单位不认识)当场报错,不悄悄当成不限。
 - 三层覆盖:平台默认(`engine/quota/__init__.py` 的 `DEFAULT_LIMITS`)→ 公共配置 scope `quota` → 租户配置 scope `quota`;设置页读写的就是这个 scope。
