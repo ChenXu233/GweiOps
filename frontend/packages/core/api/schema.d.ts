@@ -639,6 +639,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/canary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dashboard Canary */
+        get: operations["dashboard_canary_api_dashboard_canary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1828,6 +1845,46 @@ export interface components {
              */
             releases: string[];
             root: components["schemas"]["BundleNodeDTO"];
+        };
+        /** CanaryItemDTO */
+        CanaryItemDTO: {
+            /**
+             * Binding
+             * @default
+             */
+            binding: string;
+            /** Completed Stages */
+            completed_stages: number;
+            /** Id */
+            id: string;
+            /**
+             * Incident Id
+             * @default
+             */
+            incident_id: string;
+            /** Stage */
+            stage: number;
+            /** Status */
+            status: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Total */
+            total: number;
+            /**
+             * Updated At
+             * @default
+             */
+            updated_at: string;
+        };
+        /** CanaryListDTO */
+        CanaryListDTO: {
+            /** Items */
+            items: components["schemas"]["CanaryItemDTO"][];
+            /** Total */
+            total: number;
         };
         /** ChangeDetailDTO */
         ChangeDetailDTO: {
@@ -4607,6 +4664,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    dashboard_canary_api_dashboard_canary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanaryListDTO"];
                 };
             };
         };

@@ -278,6 +278,80 @@
         "title": "BundlePlanDTO",
         "type": "object"
       },
+      "CanaryItemDTO": {
+        "properties": {
+          "binding": {
+            "default": "",
+            "title": "Binding",
+            "type": "string"
+          },
+          "completed_stages": {
+            "title": "Completed Stages",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "default": "",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated_at": {
+            "default": "",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "stage",
+          "total",
+          "completed_stages"
+        ],
+        "title": "CanaryItemDTO",
+        "type": "object"
+      },
+      "CanaryListDTO": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CanaryItemDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "CanaryListDTO",
+        "type": "object"
+      },
       "ChangeDetailDTO": {
         "properties": {
           "history": {
@@ -4634,6 +4708,24 @@
           }
         },
         "summary": "Available Tools"
+      }
+    },
+    "/api/dashboard/canary": {
+      "get": {
+        "operationId": "dashboard_canary_api_dashboard_canary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanaryListDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dashboard Canary"
       }
     },
     "/api/health": {

@@ -491,6 +491,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/plugins/rescan` | 部署维护身份重扫插件目录:新出现的按决定启用,删掉的停用 |
 | GET | `/api/metrics` | 指标快照 |
 | GET | `/api/changes` | 变更账本当前状态(按单元折叠,可按 verdict / binding / incident 过滤) |
+| GET | `/api/dashboard/canary` | 进行中的金丝雀及阶段进度;完成、回滚、失败或否决后归零 |
 | GET | `/api/changes/{id}` | 单个单元的全部事件(执行与撤销) |
 | POST | `/api/changes/{id}/rollback` | 撤销已执行的单元,并追加一行审计 |
 | POST | `/api/changes/{id}/approve` | 放行一个阻断的单元,执行后照样读窗口与验证 |

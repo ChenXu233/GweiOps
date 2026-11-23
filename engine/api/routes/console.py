@@ -1,12 +1,8 @@
 # engine/api/routes/console.py
-"""控制台的只读小件 —— 工作区、仓库列表与团队设置。
+"""控制台的只读小件 —— 工作区、仓库、团队设置与进行中金丝雀。
 
-议题与变更各有自己的接口([issues.py](issues.py)、[changes.py](changes.py)),
-这里只留三个没有别处可去的读取点。
-
-原来的 `/api/dashboard*`、`/api/runs`、`/api/issues` 已经删掉:控制室与执行记录
-两个页面不在了,聚合数的去处是议题板与议题详情。留着只有一个消费者、而那个消费者
-已经不存在的接口,只会让"平台到底有哪些数据"越来越难答。
+议题与变更各有自己的接口([issues.py](issues.py)、[changes.py](changes.py));这里不复制整份账本,
+只提供页面需要的读取形状。金丝雀由真实阶段单元派生,完成、回滚或失败后不再返回。
 """
 
 from __future__ import annotations
@@ -26,6 +22,8 @@ from engine.api.schemas import (
     WorkspaceListDTO,
 )
 from engine.api.auth import actor_of, identity_of, workspace_access
+from engine.api.schemas import CanaryItemDTO, CanaryListDTO
+from engine.change_unit import create_ledger
 from engine.db.models import Issue, Membership, Project, Tenant
 from engine.shared.config import config
 
@@ -73,6 +71,58 @@ def _read_session_factory():
             expire_on_commit=False,
         )
     return _read_factory
+
+
+def _change_ledger():
+    return create_ledger()
+
+
+def _canary_items(rows: list[dict]) -> list[CanaryItemDTO]:
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        facts = row.get("facts") or {}
+        canary = facts.get("canary") if isinstance(facts, dict) else None
+        if isinstance(canary, dict) and canary.get("id"):
+            groups.setdefault(str(canary["id"]), []).append(row)
+    items: list[CanaryItemDTO] = []
+    for canary_id, group in groups.items():
+        group.sort(key=lambda row: int((row.get("facts") or {}).get("canary", {}).get("stage", 0)))
+        latest = group[-1]
+        canary = latest["facts"]["canary"]
+        total = int(canary.get("total", len(group)))
+        verdicts = [str(row.get("verdict") or "") for row in group]
+        completed = len(group) >= total and all(verdict == "kept" for verdict in verdicts)
+        terminal = any(
+            verdict in {"rolled_back", "failed", "unknown", "irreversible", "vetoed"}
+            for verdict in verdicts
+        )
+        if completed or terminal:
+            continue
+        intent = latest.get("intent") or {}
+        items.append(
+            CanaryItemDTO(
+                id=canary_id,
+                incident_id=str(latest.get("incident_id") or ""),
+                status="blocked" if "blocked" in verdicts else "running",
+                stage=int(canary.get("stage", 0)),
+                total=total,
+                completed_stages=sum(verdict == "kept" for verdict in verdicts),
+                binding=str(latest.get("binding") or ""),
+                summary=str(intent.get("summary") or "") if isinstance(intent, dict) else "",
+                updated_at=max(str(row.get("created_at") or "") for row in group),
+            )
+        )
+    return sorted(items, key=lambda item: item.updated_at, reverse=True)
+
+
+@router.get("/api/dashboard/canary")
+async def dashboard_canary(request: Request) -> CanaryListDTO:
+    from engine.api.auth import require
+
+    require(request, "changes.read")
+    rows = await _change_ledger().latest(tenant=workspace_access(request))
+    items = _canary_items(rows)
+    return CanaryListDTO(items=items, total=len(items))
 
 
 @router.get("/api/workspaces")

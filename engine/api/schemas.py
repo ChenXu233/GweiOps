@@ -344,6 +344,23 @@ class ChangeListDTO(BaseModel):
     total: int
 
 
+class CanaryItemDTO(BaseModel):
+    id: str
+    incident_id: str = ""
+    status: str
+    stage: int
+    total: int
+    completed_stages: int
+    binding: str = ""
+    summary: str = ""
+    updated_at: str = ""
+
+
+class CanaryListDTO(BaseModel):
+    items: list[CanaryItemDTO]
+    total: int
+
+
 class ChangeDetailDTO(BaseModel):
     latest: ChangeRowDTO
     history: list[ChangeRowDTO]
