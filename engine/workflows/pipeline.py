@@ -26,7 +26,12 @@ from engine.db import async_session_factory
 from engine.db.models import AgentSession, Issue, Tenant
 from engine.plugin_manager import hooks, registry
 from engine.shared.cache import LLM_ANALYSIS_TTL_S, cached_json, cache_key
-from engine.change_unit import ChangeUnit, apply as apply_change_unit, create_ledger
+from engine.change_unit import (
+    ChangeUnit,
+    apply as apply_change_unit,
+    block as block_change_unit,
+    create_ledger,
+)
 from engine.ingest import from_issue
 from engine.shared.config import config
 from engine.shared.render import format_suggestion_reply as _format_suggestion_reply
@@ -542,6 +547,19 @@ async def _apply_effects_impl(
             )
             continue
 
+        missing: list[str] = []
+        declaration = registry.binding_declaration(provider, binding)
+        if declaration is not None:
+            # 固定参数由目标声明决定,intent 只能补 required 中尚未固定的项。
+            args = {**args, **declaration.constants}
+            missing = [
+                name
+                for name in declaration.required
+                if name not in args or args[name] is None or args[name] == ""
+            ]
+        if missing:
+            reason = f"binding {binding} 缺少必需常量:{', '.join(missing)}"
+            skipped.append({"capability": capability, "reason": reason})
         plans.append(
             {
                 "index": index,
@@ -549,6 +567,8 @@ async def _apply_effects_impl(
                 "provider": provider,
                 "decl": decl,
                 "args": args,
+                "missing": missing,
+                "reason": reason,
             }
         )
 
@@ -576,7 +596,15 @@ async def _apply_effects_impl(
             incident_id=incident_id,
             idempotency_key=f"{idem_base}:effect:{plan['index']}",
         )
-        outcome = await apply_change_unit(unit, plan["provider"], ledger)
+        if plan.get("missing"):
+            outcome = await block_change_unit(
+                unit,
+                ledger,
+                reason=plan["reason"],
+                facts={"missing_constants": list(plan["missing"])},
+            )
+        else:
+            outcome = await apply_change_unit(unit, plan["provider"], ledger)
         applied.append(
             {
                 "capability": plan["capability"],

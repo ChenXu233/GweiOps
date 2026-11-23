@@ -35,7 +35,7 @@ from engine.shared.metrics import metrics
 from .base import PluginBase
 from .bundle import ReleaseRegistry
 from .context import context_for, execute
-from .manifest import Manifest, check_data_scopes
+from .manifest import BindingDecl, Manifest, check_data_scopes
 
 logger = logging.getLogger(__name__)
 
@@ -963,6 +963,11 @@ class PluginRegistry:
                 out[capability] = {"label": decl.label, "args": list(decl.execute_args)}
                 break
         return out
+
+    def binding_declaration(self, instance: PluginBase, binding: str) -> BindingDecl | None:
+        """返回被选中版本对指定 binding 的常量声明,不能借用另一版本的声明。"""
+        manifest = self._manifest_for_instance(instance)
+        return manifest.bindings.get(binding) if manifest else None
 
     def _manifest_for_instance(self, instance: PluginBase) -> Manifest | None:
         key = self._key_of(instance)

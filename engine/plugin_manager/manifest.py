@@ -150,6 +150,14 @@ class UiWidget:
 
 
 @dataclass(frozen=True)
+class BindingDecl:
+    """一个下游目标的固定参数与必须由意图补足的参数。"""
+
+    constants: dict[str, Any] = field(default_factory=dict)
+    required: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class BundleChild:
     """一个不可变子插件引用。"""
     id: str
@@ -173,6 +181,7 @@ class Manifest:
     # 实例服务哪个下游目标 / 哪个租户。进程内插件通常用实例属性声明,
     # 进程外插件没有实例属性可读,声明只能落在清单里。
     binding: str = ""
+    bindings: dict[str, BindingDecl] = field(default_factory=dict)
     tenant: str = ""
     default_enabled: bool = True  # 部署未显式选择时是否加载;false 表示备选项
     triggers: list[dict[str, Any]] = field(default_factory=list)  # 原样保留,索引见下
@@ -374,8 +383,9 @@ class Manifest:
             api_version=api_version,
             class_name=class_name,
             endpoint=endpoint,
-            binding=str(raw.get("binding") or ""),
-            tenant=str(raw.get("tenant") or ""),
+            binding=str(raw.get("binding") or "").strip(),
+            bindings=_parse_bindings(path, raw.get("bindings")),
+            tenant=str(raw.get("tenant") or "").strip(),
             default_enabled=bool(raw.get("default_enabled", True)),
             triggers=list(raw.get("triggers") or []),
             schedules=schedules,
@@ -440,6 +450,37 @@ def _parse_children(path: Path, raw: Any) -> tuple[BundleChild, ...]:
         seen.add(child_id)
         out.append(BundleChild(id=child_id, release=release, digest=digest, required=required))
     return tuple(out)
+
+
+def _parse_bindings(path: Path, raw: Any) -> dict[str, BindingDecl]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ManifestError(f"{path}: bindings 必须是映射")
+    out: dict[str, BindingDecl] = {}
+    for binding, declaration in raw.items():
+        name = str(binding).strip()
+        if not name or not isinstance(declaration, dict):
+            raise ManifestError(f"{path}: bindings.<name> 必须有映射声明")
+        if set(declaration) - {"constants", "required"}:
+            raise ManifestError(f"{path}: bindings.{name} 只允许 constants/required")
+        constants = declaration.get("constants") or {}
+        required = declaration.get("required") or []
+        if not isinstance(constants, dict) or any(
+            not isinstance(key, str) or not key.strip() for key in constants
+        ):
+            raise ManifestError(f"{path}: bindings.{name}.constants 必须是以非空字符串为键的映射")
+        if (
+            not isinstance(required, list)
+            or any(not isinstance(item, str) or not item.strip() for item in required)
+            or len(set(required)) != len(required)
+        ):
+            raise ManifestError(f"{path}: bindings.{name}.required 必须是不重复的非空字符串列表")
+        out[name] = BindingDecl(
+            constants={key.strip(): value for key, value in constants.items()},
+            required=tuple(item.strip() for item in required),
+        )
+    return out
 
 
 def _parse_every(path: Path, value: Any) -> int:

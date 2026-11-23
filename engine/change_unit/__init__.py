@@ -25,7 +25,7 @@ from .policy import (
     window_label,
 )
 from .record import DEFAULT_LOOKBACK, TrackRecord, summarize, track_record
-from .runner import apply, approve, rollback, veto
+from .runner import apply, approve, block, rollback, veto
 from .undo import UndoState, undo_state
 from .ledger import JsonlLedger, Ledger, create_ledger
 
@@ -41,6 +41,7 @@ __all__ = [
     "window_label",
     "apply",
     "approve",
+    "block",
     "UndoState",
     "undo_state",
     "veto",

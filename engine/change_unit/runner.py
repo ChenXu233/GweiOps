@@ -21,6 +21,7 @@ from .model import (
     VERDICT_FAILED,
     VERDICT_IRREVERSIBLE,
     VERDICT_KEPT,
+    VERDICT_PENDING,
     VERDICT_ROLLED_BACK,
     VERDICT_UNKNOWN,
     VERDICT_VETOED,
@@ -299,6 +300,24 @@ async def apply(
         policy=policy or _default_policy(),
         authorized_by=authorized_by,
     )
+
+
+async def block(
+    unit: ChangeUnit,
+    ledger: Ledger | None = None,
+    *,
+    reason: str,
+    facts: dict[str, Any] | None = None,
+) -> ChangeUnit:
+    """不调用提供者,把确定性阻断连同缺失事实写进账本。"""
+    if unit.verdict not in (VERDICT_PENDING, VERDICT_BLOCKED):
+        raise ValueError(f"只有未执行的单元能记为阻断,当前是 {unit.verdict!r}")
+    unit.verdict = VERDICT_BLOCKED
+    unit.reason = reason
+    if facts:
+        _merge(unit, facts)
+    await _record(ledger, unit)
+    return unit
 
 
 async def approve(

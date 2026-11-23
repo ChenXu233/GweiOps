@@ -47,6 +47,19 @@
 
 提供者的 `tenant` 为空表示它不按租户隔离(例如一个 GitHub 适配器服务所有租户);解析先找精确租户,再退化到这种共享提供者。`binding` 始终精确匹配。
 
+目标的固定参数与意图推导的参数分开声明:
+
+```yaml
+binding: prod
+bindings:
+  prod:
+    constants:
+      project_dir: /srv/acme
+    required: [service]
+```
+
+`constants` 是被选中版本对该 binding 的固定值,覆盖 intent 中的同名字段;`required` 是可以由 intent 补足、但不能为空的参数。合并后仍缺项时,平台创建变更单元并以 `blocked` 落账,reason 指明缺少的键,`facts.missing_constants` 保留列表,不调用下游。`bindings` 的映射、字段与 required 列表在清单加载期严格校验。
+
 单元不持有业务表,也不改写 Issue 或 PR;它只记录"我发起过什么、拿回了什么句柄、结论是什么、作用在哪个目标"。
 
 ## 3. intent 的形状

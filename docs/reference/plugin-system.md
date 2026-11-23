@@ -51,6 +51,7 @@ ui:
 | --- | --- |
 | `class_name` | 进程内插件:`plugin.py` 中要实例化的类名 |
 | `endpoint` | 进程外插件:`host:port`;写了它就不导入任何代码,见[进程外插件](#进程外grpc插件) |
+| `bindings` | 按目标声明 `constants` 固定参数与 `required` 必需参数;常量覆盖 intent,缺项以 blocked 落账,见[变更单元契约](../explanation/change-unit-contract.md) |
 | `binding` / `tenant` | 实例服务哪个下游目标 / 哪个租户。进程内插件通常用实例属性声明;进程外插件没有实例属性可读,只能落在这里 |
 | `triggers` | `type: event` 的 `events` 进入事件索引;`type: schedule` 在启动时装进 DBOS 调度器,见[周期巡检](#周期巡检) |
 | `capabilities` | 本插件提供的能力名 |
