@@ -51,7 +51,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 4.1 | 进程外 gRPC 插件的剩余面:compose 编排里的独立服务示例、插件侧协议的多语言桩 | 4.2 | 一条 `docker compose up` 能同时起引擎与一个进程外插件,插件在编排内网里被解析到;`proto/plugin.proto` 对非 Python 语言同样可用 | S | 进行中(桩、代理、超时隔离、效果四方法、配置下发、demo、e2e 已落) |
 | 4.2 | 远程提供者接线 | — | `registry.resolve(capability, tenant=, binding=)` 返回进程外提供者;单元结果(含 handle 与窗口)与进程内一致;binding 不一致仍拒绝 | M | 已完成(8963489db7601f2426a2a0c93ba09fab18cb3601) |
-| 4.3 | 外部插件只收 `endpoint`:进程内 import 只留给本仓库 builtin | — | `PLUGINS_EXTRA_DIRS` 下的清单写 `class_name` 时加载期拒绝并说明"改用 endpoint";现有外挂进程内插件给出迁移说明 | M | 未开始 |
+| 4.3 | 外部插件只收 `endpoint`:进程内 import 只留给本仓库 builtin | — | `PLUGINS_EXTRA_DIRS` 下的清单写 `class_name` 时加载期拒绝并说明"改用 endpoint";现有外挂进程内插件给出迁移说明 | M | 已完成(b456277cf738551a5776f5ec4c82b478c7370ecf) |
 
 ## 4.5 执行面
 
