@@ -10,12 +10,6 @@ ui:
     span: 2
     title: 观测总览
     metrics:
-    - label: 事件发布
-      value: 0
-      sub: 累计
-      variant: green
-      metric:
-        name: plugin_events_published_total
     - label: LLM 调用
       value: 0
       sub: 累计

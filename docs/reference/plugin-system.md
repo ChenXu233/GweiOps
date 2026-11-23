@@ -273,15 +273,6 @@ triggers:
 - **启动时对账**:每条周期单独装上(一条写坏不拖累其余);清单里已经没人声明的周期按前缀清理,不让一个退役的巡检继续每六小时跑一次。
 - **巡检结果是一个信号**,来源 `scan`;空结果表示本次巡检无命中,不产生事故。形状不对(缺 `subject` / `title`)当场抛出,记成失败的巡检——写坏的巡检记为失败,不当作无异常。
 
-## 事件总线
-
-`events.publish(event, payload)` 是进程内 fan-out,**best-effort**:
-
-- 不持久化、不重试;需要可靠执行的事件链由 DBOS 工作流负责;
-- 单个订阅者 10 秒超时,超时或异常只影响自身;
-- 指标:`plugin_events_published_total{event}`、`plugin_event_handler_errors_total{plugin,kind}`。
-- 现状:核心与内置插件都不 publish 事件,也没有内置订阅者;总线作为插件扩展面保留。
-
 ## Hook 管线
 
 `hooks.apply(point, payload)` 按优先级执行订阅者,返回 `{"allowed": bool, "payload": ...}`:

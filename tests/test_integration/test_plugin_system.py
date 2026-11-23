@@ -231,58 +231,6 @@ class TestRegistryDiscovery:
         assert result == {"task": "task_patch_generate"}
 
 
-# ---------------------------------------------------------------------------
-# 事件总线
-# ---------------------------------------------------------------------------
-
-
-class TestEventBus:
-    def test_fanout_with_isolation_and_metrics(self, plugin_root):
-        from engine.shared.metrics import metrics as collector
-        from engine.plugin_manager.events import EventBus
-        from engine.plugin_manager.registry import PluginRegistry
-
-        make_plugin(plugin_root, "ok", "ok-plugin", events=["e1"])
-        make_plugin(plugin_root, "bad", "bad-plugin", events=["e1"], broken_on_event=True)
-
-        registry = PluginRegistry()
-        registry.discover(builtin_dir=plugin_root)
-        ok_instance = registry.get("ok-plugin")
-
-        bus = EventBus(registry)
-        completed = asyncio.run(bus.publish("e1", {"v": 1}))
-
-        assert completed == 1
-        assert ok_instance.calls == [("e1", {"v": 1})]
-        counters = {
-            (m.name, tuple(sorted(m.labels.items()))): m.value
-            for m in collector.get_metrics()
-            if m.name.startswith("plugin_event")
-        }
-        assert counters[("plugin_events_published_total", (("event", "e1"),))] == 1
-        assert counters[
-            ("plugin_event_handler_errors_total", (("kind", "error"), ("plugin", "BadPlugin")))
-        ] == 1
-
-    def test_handler_timeout_isolated(self, plugin_root):
-        from engine.plugin_manager.events import EventBus
-        from engine.plugin_manager.registry import PluginRegistry
-
-        make_plugin(plugin_root, "slow", "slow-plugin", events=["e1"])
-
-        registry = PluginRegistry()
-        registry.discover(builtin_dir=plugin_root)
-        instance = registry.get("slow-plugin")
-
-        async def hang(self, event, data):
-            await asyncio.sleep(5)
-
-        instance.handle_event = hang.__get__(instance)
-
-        bus = EventBus(registry, timeout_s=0.1)
-        completed = asyncio.run(bus.publish("e1", {}))
-        assert completed == 0
-
 
 # ---------------------------------------------------------------------------
 # Hook 管线
