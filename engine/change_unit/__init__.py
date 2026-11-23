@@ -2,6 +2,7 @@
 """变更单元 —— 平台唯一的状态对象。"""
 
 from .errors import EffectNotApplied
+from .evaluation import HistoryComparison, HistoryOutcome, HistoryRatio, compare_history
 from .model import (
     ChangeUnit,
     Effect,
@@ -59,6 +60,10 @@ __all__ = [
     "SWITCH_FORM",
     "HistoryRecommendation",
     "recommend_from_history",
+    "HistoryComparison",
+    "HistoryOutcome",
+    "HistoryRatio",
+    "compare_history",
     "DEFAULT_LOOKBACK",
     "EXECUTE",
     "BLOCK",
