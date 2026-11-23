@@ -68,11 +68,11 @@ ui:
 
 ## 注册表
 
-- **发现路径**:`plugins/builtin/{adapters,agents,actions}/<plugin>/plugin.yaml`(两级),以及环境变量 `PLUGINS_EXTRA_DIRS`(冒号分隔)下的 `<pkg>/plugin.yaml`(单级,根会加入 `sys.path`)。
+- **发现路径**:`plugins/builtin/{adapters,agents,actions}/<plugin>/plugin.yaml`(两级),以及环境变量 `PLUGINS_EXTRA_DIRS`(冒号分隔)下的 `<pkg>/plugin.yaml`(单级)。外部目录只读清单,不加入 `sys.path`。
 - **装插件不必重建镜像**:把外部插件放进挂载目录(生产编排里是 `/plugins-extra`),再 `POST /api/plugins/rescan` 即可。镜像内的 `plugins/` 是内置插件,外挂的是部署自己加的。
 - **发现与启用是两件事**:发现只读清单,记进 `available()`;启用的才 import、注册、进索引。`states()` 列出包括未启用在内的全部插件。
 - **当前的接入范围**:默认启用的来源适配器只有 GitHub(issue 与 PR)。GitLab、CNB 与 Alertmanager 随包提供但 `default_enabled: false`,是预留位;要用时打开清单里的开关或加进 `PLUGINS_ENABLED`。哪些插件默认开合以各清单为准,本文不维护第二份名单。
-- **导入**:模块名为 `plugins.builtin.<category>.<dir>.plugin` 或 `<pkg>.plugin`;类名来自 `class_name`。
+- **导入**:只有可信内置目录允许 `class_name`,模块名为 `plugins.builtin.<category>.<dir>.plugin`。`PLUGINS_EXTRA_DIRS` 中的清单写 `class_name` 会在任何导入或 scope 登记前拒绝,并提示改用 `endpoint`;外部代码在独立 gRPC 进程中运行。
 - **隔离**:单个插件的清单解析、导入、实例化失败只跳过自身,计 `plugin_discovery_errors_total`;同名插件重复注册直接报错。
 - **多实例**:`register(manifest, instance, key=...)` 支持同一清单挂多个实例(每租户 / 每目标一个),实例键默认取清单名;同名清单内容不一致、实例键重复都直接报错。索引里存的是实例键。
 - **启停的决定从哪来**:运行期显式决定(控制台写入,落在 `plugin-enablement` scope)> `PLUGINS_ENABLED` 白名单 > `PLUGINS_DISABLED` > 清单 `default_enabled`(缺省 true)。运行期决定压过环境变量,启停决定因此在重启后仍然生效。白名单里写了没人认领的名字会点名告警。

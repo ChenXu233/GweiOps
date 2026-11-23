@@ -20,7 +20,7 @@
 
 ## 2 放哪里
 
-内置插件放在仓库的 `plugins/builtin/` 下,一个插件一个目录;外部插件用 `PLUGINS_EXTRA_DIRS`(冒号分隔)指定根,根下每个 `<pkg>/plugin.yaml` 是一个插件。
+内置插件放在仓库的 `plugins/builtin/` 下,一个插件一个目录;外部插件用 `PLUGINS_EXTRA_DIRS`(冒号分隔)指定根,根下每个 `<pkg>/plugin.yaml` 是一个插件。外部清单必须写 `endpoint`,不能写 `class_name`:核心不会导入外部目录的 Python 文件。
 
 ```text
 plugins/builtin/
@@ -33,7 +33,7 @@ plugins/builtin/
 
 ## 3 清单的最小形状
 
-必填 `name`、`version`、`type`、`description`、`class_name`。
+必填 `name`、`version`、`type`、`description`;内置进程内插件写 `class_name`,外部插件写 `endpoint`。
 
 ```yaml
 name: my-plugin
@@ -53,7 +53,7 @@ tasks:
 
 ## 4 写实现
 
-类名必须与 `class_name` 一致,直接 `from engine.plugin_manager.base import ...` 导入,加载器已注入包路径。
+本节是内置插件实现。类名必须与 `class_name` 一致,直接 `from engine.plugin_manager.base import ...` 导入。外部插件跳到下一节,用独立进程实现同一协议。
 
 实现里没有 `info()`:名称、能力、订阅全部在 `plugin.yaml` 里声明。
 
@@ -84,7 +84,7 @@ class MyPlugin(PluginBase):
 
 ### 4.1 想让插件跑在自己的进程里
 
-把 `class_name` 换成 `endpoint`,其余声明一字不改:
+把 `class_name` 换成 `endpoint`,其余声明保持同一语义。迁移时把实现放进独立 gRPC 服务,启动监听后在清单里写它的 `host:port`;核心不再 import 原文件:
 
 ```yaml
 name: my-remote-plugin

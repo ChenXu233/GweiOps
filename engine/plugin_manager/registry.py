@@ -83,6 +83,17 @@ def _check_data_declaration(manifest_path: Path, manifest: Manifest, module_name
     )
 
 
+def _reject_external_inprocess(path: Path, manifest: Manifest, trusted: bool) -> None:
+    """外部目录只提供远程 endpoint;核心绝不 import 其中的 Python 代码。"""
+    if manifest.class_name and not trusted:
+        from .manifest import ManifestError
+
+        raise ManifestError(
+            f"{path}: PLUGINS_EXTRA_DIRS 外部插件只收 endpoint;"
+            "class_name 会让核心进程导入外部代码,请改用 endpoint 并运行 gRPC 插件进程"
+        )
+
+
 def plugin_enabled(name: str, default_enabled: bool = True) -> bool:
     """发现 != 启用。
 
@@ -175,9 +186,9 @@ class PluginRegistry:
         if self._available or self._manifests:
             self._reset()
 
-        for manifest_path, module_name in self._scan(builtin_dir, extra_dirs):
+        for manifest_path, module_name, trusted in self._scan(builtin_dir, extra_dirs):
             try:
-                self._record(manifest_path, module_name)
+                self._record(manifest_path, module_name, trusted=trusted)
             except Exception as e:
                 metrics.increment(
                     "plugin_discovery_errors_total",
@@ -212,7 +223,7 @@ class PluginRegistry:
         changed: list[str] = []
         seen: dict[str, Discovered] = {}
 
-        for manifest_path, module_name in self._scan(None, extra_dirs):
+        for manifest_path, module_name, trusted in self._scan(None, extra_dirs):
             try:
                 manifest = Manifest.from_yaml(manifest_path)
             except Exception as e:
@@ -222,8 +233,8 @@ class PluginRegistry:
                 )
                 logger.error("Failed to load plugin at %s: %s", manifest_path, e)
                 continue
-            _register_scopes(manifest)
             try:
+                _reject_external_inprocess(manifest_path, manifest, trusted)
                 _check_data_declaration(manifest_path, manifest, module_name)
             except Exception as e:
                 metrics.increment(
@@ -232,6 +243,7 @@ class PluginRegistry:
                 )
                 logger.error("Failed to load plugin at %s: %s", manifest_path, e)
                 continue
+            _register_scopes(manifest)
             if manifest.api_version == 3:
                 previous = self.releases.records.get(manifest.release)
                 self.releases.add_available(manifest, manifest_path.parent, module_name)
@@ -277,27 +289,25 @@ class PluginRegistry:
     @staticmethod
     def _scan(
         builtin_dir: Path | None, extra_dirs: list[str] | None
-    ) -> list[tuple[Path, str]]:
-        """把搜索根展开成 (清单路径, 模块名)。只读磁盘,不 import。"""
-        roots: list[tuple[Path, str]] = []  # (搜索根, 模块前缀)
+    ) -> list[tuple[Path, str, bool]]:
+        """把搜索根展开成 (清单路径, 模块名, 是否可信内置目录)。只读磁盘。"""
+        roots: list[tuple[Path, str, bool]] = []  # (搜索根, 模块前缀, 可信内置)
         base = Path(builtin_dir) if builtin_dir else DEFAULT_BUILTIN_DIR
         if base.is_dir():
             if builtin_dir is None or base.resolve() == DEFAULT_BUILTIN_DIR.resolve():
-                roots.append((base, "plugins.builtin"))
+                roots.append((base, "plugins.builtin", True))
             else:
                 # 自定义/测试根:根自身入 sys.path,包名取目录名
                 if str(base) not in sys.path:
                     sys.path.insert(0, str(base))
-                roots.append((base, ""))
+                roots.append((base, "", True))
         for extra in extra_dirs if extra_dirs is not None else PluginRegistry._extra_dirs_from_env():
             root = Path(extra)
             if root.is_dir():
-                if str(root) not in sys.path:
-                    sys.path.insert(0, str(root))
-                roots.append((root, ""))  # 模块名 = <pkg>.plugin
+                roots.append((root, "", False))  # 只读清单;不加入 sys.path,不 import
 
-        out: list[tuple[Path, str]] = []
-        for root, prefix in roots:
+        out: list[tuple[Path, str, bool]] = []
+        for root, prefix, trusted in roots:
             # builtin 为两级(<类别>/<插件>),外部根允许单级(<插件>)
             manifests = sorted(
                 set(root.glob("*/plugin.yaml")) | set(root.glob("*/*/plugin.yaml"))
@@ -307,7 +317,7 @@ class PluginRegistry:
                 module_name = ".".join(
                     (([prefix] if prefix else []) + list(rel.parts) + ["plugin"])
                 )
-                out.append((manifest_path, module_name))
+                out.append((manifest_path, module_name, trusted))
         return out
 
     @staticmethod
@@ -315,9 +325,10 @@ class PluginRegistry:
         raw = os.environ.get("PLUGINS_EXTRA_DIRS", "")
         return [d for d in raw.split(":") if d]
 
-    def _record(self, manifest_path: Path, module_name: str) -> None:
+    def _record(self, manifest_path: Path, module_name: str, *, trusted: bool = True) -> None:
         """读清单并登记为"发现到"。同名清单只认第一个,重复是配置错误。"""
         manifest = Manifest.from_yaml(manifest_path)
+        _reject_external_inprocess(manifest_path, manifest, trusted)
         _check_data_declaration(manifest_path, manifest, module_name)
         if manifest.api_version == 3:
             self.releases.add_available(manifest, manifest_path.parent, module_name)
