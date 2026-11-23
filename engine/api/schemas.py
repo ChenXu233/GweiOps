@@ -344,6 +344,45 @@ class ChangeListDTO(BaseModel):
     total: int
 
 
+class ResourceLinkDTO(BaseModel):
+    kind: str
+    direction: str
+    resource_id: str
+    attributes: dict[str, Any] = {}
+
+
+class ResourceNodeDTO(BaseModel):
+    id: str
+    kind: str
+    key: str
+    slug: str
+    name: str
+    attributes: dict[str, Any] = {}
+    created_at: str = ""
+    relations: list[ResourceLinkDTO] = []
+
+
+class ResourceCreateDTO(BaseModel):
+    kind: str = Field(..., min_length=1, max_length=63)
+    key: str = Field(..., min_length=1, max_length=255)
+    slug: str = Field(..., min_length=1, max_length=255)
+    name: str = Field(..., min_length=1, max_length=255)
+    attributes: dict[str, Any] = {}
+    parent_id: str = ""
+    relation_kind: str = "contains"
+
+
+class ResourceRelationCreateDTO(BaseModel):
+    to_resource_id: str
+    kind: str = "contains"
+    attributes: dict[str, Any] = {}
+
+
+class ResourceListDTO(BaseModel):
+    items: list[ResourceNodeDTO]
+    total: int
+
+
 class CanaryItemDTO(BaseModel):
     id: str
     incident_id: str = ""

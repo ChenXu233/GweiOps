@@ -491,6 +491,9 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/instance/plugins/{name}/enable`、`/disable` | 部署维护身份启停共享运行时并持久化部署决定;保留各租户授权,权限为 `plugins.deployment.write` |
 | POST | `/api/plugins/rescan` | 部署维护身份重扫插件目录:新出现的按决定启用,删掉的停用 |
 | GET | `/api/metrics` | 指标快照 |
+| GET | `/api/resources`、`/api/resources/{id}` | 通用资源与关系读取;项目/仓库是兼容 kind,按 `changes.read` 与 RLS 收窄 |
+| POST | `/api/resources` | 创建任意 kind 的资源,可带父资源 contains 关系;按 `changes.approve` 与资源/父 slug 授权 |
+| POST | `/api/resources/{id}/relations` | 在当前工作区两个资源间建立有向关系;按 `changes.approve` 与源资源 slug 授权 |
 | GET | `/api/changes` | 变更账本当前状态(按单元折叠,可按 verdict / binding / incident 过滤) |
 | GET | `/api/dashboard/canary` | 进行中的金丝雀及阶段进度;完成、回滚、失败或否决后归零 |
 | GET | `/api/changes/{id}` | 单个单元的全部事件(执行与撤销) |

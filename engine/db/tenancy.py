@@ -67,6 +67,8 @@ def isolated_tables() -> dict[str, str]:
         "console_messages": f"tenant = {tenant}",
         # ---- 带 tenant_id ----
         "projects": f"tenant_id::text = {tenant}",
+        "resources": f"tenant_id::text = {tenant}",
+        "resource_relations": f"tenant_id::text = {tenant}",
         "roles": f"tenant_id::text = {tenant}",
         "memberships": f"tenant_id::text = {tenant}",
         "user_sessions": f"tenant_id::text = {tenant}",

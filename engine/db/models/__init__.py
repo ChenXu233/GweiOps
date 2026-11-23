@@ -1,5 +1,6 @@
 # engine/db/models/__init__.py
 from .project import Project
+from .resource import Resource, ResourceRelation
 from .project_setting import ProjectSetting
 from .tenant import Tenant
 from .issue import Issue
@@ -26,6 +27,8 @@ from .console_session import ConsoleMessageRow, ConsoleSessionRow
 
 __all__ = [
     "Project",
+    "Resource",
+    "ResourceRelation",
     "ProjectSetting",
     "Tenant",
     "Issue",

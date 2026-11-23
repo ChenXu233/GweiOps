@@ -24,7 +24,9 @@
 | 项目 | 一组仓库,也是范围闸的中间那一档 | `projects` 里 `parent_id` 为空的行 |
 | 仓库 | 一份代码,来源可以不同(GitHub / CNB / GitLab) | `projects` 里 `parent_id` 指向某个项目的行 |
 
-**项目不新开一张表。** `projects` 自引用一次就够:空 `parent_id` 是项目,指向它的行是仓库。同一种东西两个名字和"工作区再开一张表"是同一个错误。
+**项目不新开一张厂商表。** `projects` 自引用一次就够:空 `parent_id` 是项目,指向它的行是仓库。通用资源使用 `resources` 与 `resource_relations` 两张表扩展同一模型,迁移把既有项目、仓库与 contains 关系按原 id 回填,旧 `/api/repos` 与 `/api/projects` 保持兼容。
+
+资源的 `kind` 是数据,不是核心枚举:project、repository、service、server、environment、target 与后续类型都复用 `(tenant_id, kind, key)` 身份。关系有方向、类型与属性;读取经 `/api/resources`,创建与关联经同一路径及 `/api/resources/{id}/relations`。scoped permission 复用资源 slug 与父资源 slug,不为新类型另开权限系统;两张表都进入 `isolated_tables()` 和 RLS 清单,跨工作区不可见。
 
 ### 2.1 仓库的 name
 
