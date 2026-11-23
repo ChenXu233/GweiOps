@@ -21,7 +21,12 @@ const metricCols = computed(() => ((props.widget.metrics?.length ?? 0) <= 1 ? 'g
   <div class="flex flex-col">
     <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
       <h2 class="truncate text-[13px] font-semibold">{{ widget.title }}</h2>
-      <span class="mono-label shrink-0">{{ widget.plugin }}</span>
+      <div class="flex shrink-0 items-center gap-2">
+        <span v-if="widget.source && widget.stale" class="chip chip-warn" aria-live="polite">
+          {{ widget.source_message || '已过期' }}
+        </span>
+        <span class="mono-label">{{ widget.plugin }}</span>
+      </div>
     </div>
 
     <div v-if="widget.kind === 'metric'" class="grid gap-px bg-line" :class="metricCols">

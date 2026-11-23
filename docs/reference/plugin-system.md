@@ -301,7 +301,7 @@ triggers:
 - **槽位是核心声明的清单**([slots.py](../../engine/plugin_manager/slots.py)):`issue-board.bento`(首页议题板的卡片列)、`issue-detail.sidebar`(议题详情右栏)、`settings.plugins`(设置页底部)、`global.dock`(右下角悬浮区)。插件在清单里写了别的槽位,加载期直接拒绝。
 - **`global.dock` 是单占槽**:同一时刻只渲染一张卡片,由 `SINGLE_OCCUPANCY` 声明。两个插件抢同一个位置不会报错,只会叠成一团——看起来像样式坏了,而不是配置错了,所以这个约束由核心持有。
 - **Dock 内容由清单决定**:布局文件里只有 `<PluginDock />`。槽位拥有者有 `ui.pages` 时用与插件详情页共用的沙箱 iframe;没有页面但声明 `console.chat` 时复用内置助手窗口。插件名不参与组件选择,第三方 Dock 不需要修改 Vue 映射;清单读取失败只停用浮窗,不影响主页面。
-- **widgets**:核心前端按 schema 渲染,插件不注入代码;当前 kind 为 metric / list(以及 `global.dock` 上的 `dock`),variant 为 default / green / yellow / red。页面侧统一用 `<PluginSlot slot="...">` 渲染,拉不到卡片时留一句提示,不把页面撑成空白。
+- **widgets**:核心前端按 schema 渲染,插件不注入代码;当前 kind 为 metric / list(以及 `global.dock` 上的 `dock`),variant 为 default / green / yellow / red。`source: {capability, args}` 只允许本插件声明的 `.read` 能力;读取时并发回调,默认 1 秒超时,成功返回 `metrics/items/value` 覆盖声明值,失败保留声明值并显示「暂时取不到」或「取数失败」。指标为 `plugin_widget_source_timeouts_total` 与 `plugin_widget_source_errors_total`。页面侧统一用 `<PluginSlot slot="...">` 渲染。
 - **pages**:前端动态路由 `/plugins/<name>` 用 `<iframe sandbox="allow-scripts">` 加载;`GET /api/plugins/{name}/ui/{path}` 由 engine 提供资产,resolve 后必须仍在插件 ui 目录内。
 - 相关端点:`GET /api/plugins`、`GET /api/plugins/widgets`、`GET /api/metrics`。
 

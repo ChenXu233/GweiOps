@@ -135,6 +135,7 @@ class UiWidget:
     title: str = ""
     metrics: list[dict[str, Any]] = field(default_factory=list)  # {label,value,sub?,variant?}
     items: list[dict[str, Any]] = field(default_factory=list)  # {text}
+    source: dict[str, Any] | None = None  # {capability: *.read, args: {...}}
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -144,6 +145,7 @@ class UiWidget:
             "title": self.title,
             "metrics": self.metrics,
             "items": self.items,
+            "source": self.source,
         }
 
 
@@ -290,6 +292,18 @@ class Manifest:
                 variant = metric.get("variant", "default")
                 if variant not in UI_VARIANTS:
                     raise ManifestError(f"{path}: 非法 widget variant {variant}")
+            source = w.get("source")
+            if source is not None:
+                if not isinstance(source, dict) or not source.get("capability"):
+                    raise ManifestError(f"{path}: widget.source 必须声明 capability")
+                capability = str(source["capability"])
+                if not capability.endswith(".read"):
+                    raise ManifestError(f"{path}: widget.source 只允许 .read 能力:{capability}")
+                if capability not in list(raw.get("capabilities") or []):
+                    raise ManifestError(f"{path}: widget.source 能力不在本插件 capabilities 里:{capability}")
+                if not isinstance(source.get("args") or {}, dict):
+                    raise ManifestError(f"{path}: widget.source.args 必须是映射")
+                source = {"capability": capability, "args": dict(source.get("args") or {})}
             widgets.append(
                 UiWidget(
                     slot=w["slot"],
@@ -298,6 +312,7 @@ class Manifest:
                     title=w.get("title", ""),
                     metrics=list(w.get("metrics") or []),
                     items=list(w.get("items") or []),
+                    source=source,
                 )
             )
         pages_raw = ui_raw.get("pages") or []

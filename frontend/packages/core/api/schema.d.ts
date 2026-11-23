@@ -2830,8 +2830,18 @@ export interface components {
             plugin?: string | null;
             /** Slot */
             slot: string;
+            /** Source */
+            source?: {
+                [key: string]: unknown;
+            } | null;
+            /** Source Message */
+            source_message?: string | null;
+            /** Source State */
+            source_state?: string | null;
             /** Span */
             span: number;
+            /** Stale */
+            stale?: boolean | null;
             /** Title */
             title: string;
         } & {

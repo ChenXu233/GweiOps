@@ -210,6 +210,10 @@ class PluginWidgetDTO(BaseModel):
     metrics: list[PluginWidgetMetricDTO] = []
     items: list[PluginWidgetItemDTO] = []
     plugin: str | None = None
+    source: dict[str, Any] | None = None
+    source_state: str | None = None
+    source_message: str | None = None
+    stale: bool | None = None
 
 
 class BundleNodeDTO(BaseModel):

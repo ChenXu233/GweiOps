@@ -9,6 +9,7 @@
 两层决定都持久化,重启后分别恢复。
 """
 
+import asyncio
 import logging
 import mimetypes
 from pathlib import PurePosixPath
@@ -148,8 +149,66 @@ async def list_widgets(
                     metric["value"] = metrics.sum_metric(
                         ref["name"], ref.get("labels")
                     )
-            widgets.append(PluginWidgetDTO(**entry))
-    return widgets
+            widgets.append(entry)
+    # 多张卡片的只读取数并发执行;一个 1 秒超时不会逐张累加卡住整页。
+    await asyncio.gather(*(_read_widget_source(entry, tenant) for entry in widgets))
+    return [PluginWidgetDTO(**entry) for entry in widgets]
+
+
+SOURCE_TIMEOUT_S = 1.0
+
+
+async def _read_widget_source(entry: dict, tenant: str) -> None:
+    """用一次只读能力刷新声明值;失败退回声明并明确标记过期。"""
+    source = entry.get("source")
+    if not source:
+        return
+    capability = str(source.get("capability") or "")
+    args = source.get("args") or {}
+    entry["source_state"] = "fresh"
+    entry["source_message"] = ""
+    entry["stale"] = False
+    if not capability.endswith(".read") or not isinstance(args, dict):
+        entry.update(source_state="error", source_message="取数失败", stale=True)
+        return
+    try:
+        result = await asyncio.wait_for(
+            registry.run_capability(
+                capability, args, tenant=tenant, binding=""
+            ),
+            timeout=SOURCE_TIMEOUT_S,
+        )
+        if not isinstance(result, dict):
+            raise TypeError("widget source 必须返回对象")
+        recognized = False
+        if isinstance(result.get("metrics"), list):
+            entry["metrics"] = result["metrics"]
+            recognized = True
+        if isinstance(result.get("items"), list):
+            entry["items"] = result["items"]
+            recognized = True
+        if "value" in result and entry.get("metrics"):
+            entry["metrics"][0]["value"] = result["value"]
+            recognized = True
+        if not recognized:
+            raise ValueError("widget source 没有返回 metrics/items/value")
+    except asyncio.TimeoutError:
+        entry.update(source_state="timeout", source_message="暂时取不到", stale=True)
+        metrics.increment(
+            "plugin_widget_source_timeouts_total", {"plugin": str(entry.get("plugin") or "")}
+        )
+    except LookupError:
+        entry.update(source_state="unavailable", source_message="暂时取不到", stale=True)
+        metrics.increment(
+            "plugin_widget_source_errors_total",
+            {"plugin": str(entry.get("plugin") or ""), "kind": "unavailable"},
+        )
+    except Exception:  # noqa: BLE001 - 只降级当前卡片
+        entry.update(source_state="error", source_message="取数失败", stale=True)
+        metrics.increment(
+            "plugin_widget_source_errors_total",
+            {"plugin": str(entry.get("plugin") or ""), "kind": "provider"},
+        )
 
 
 @router.get("/api/metrics")
