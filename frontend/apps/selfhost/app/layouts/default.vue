@@ -7,11 +7,12 @@
 //
 // 一个只属于一个工作区的人不必每条链接都带那一段:不带也能打开,引擎按他最早的
 // 那条成员关系回答。
-import { flattenNav, navGroups, usePalette } from '~/composables/useNavigation'
+import { flattenNav, usePalette, useVisibleNav } from '~/composables/useNavigation'
 import { HealthApi } from '@gwei/core/api/client'
 import type { Tone } from '@gwei/core/utils/tone'
 import { useTheme } from '@gwei/core/composables/useTheme'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
+import { useBootstrap } from '@gwei/core/composables/useBootstrap'
 
 const route = useRoute()
 const config = useRuntimeConfig()
@@ -19,6 +20,8 @@ const config = useRuntimeConfig()
 // `useWorkspaces` 里那份是同一张表:列表、当前选中、以及把工作区补进接口路径
 // 的读法都在那儿,这里只是把路由那一段抄进去。
 const { current, items, select, syncFromRoute, hrefFor } = useWorkspaces()
+const { data: bootstrap, load: loadBootstrap } = useBootstrap()
+const { groups: visibleNavGroups } = useVisibleNav()
 
 const { init } = useTheme()
 const { open: paletteOpen, show: showPalette, hide: hidePalette, toggle: togglePalette } = usePalette()
@@ -41,13 +44,16 @@ const engineTone = computed<Tone>(() => {
 })
 let healthTimer: ReturnType<typeof setInterval> | undefined
 
-async function checkEngineHealth() {
+async function checkEngineHealth(refresh = false) {
   if (config.public.useMock) {
     engineState.value = 'mock'
     return
   }
   try {
-    const health = await HealthApi.get()
+    // 首屏复用 Bootstrap;周期健康探测仍走轻量公共端点。
+    const health = refresh
+      ? await HealthApi.get()
+      : (bootstrap.value ?? await loadBootstrap())?.instance ?? await HealthApi.get()
     engineState.value = health.status === 'healthy' ? 'online' : 'offline'
   } catch {
     engineState.value = 'offline'
@@ -76,7 +82,7 @@ watch(
 onMounted(() => {
   init()
   checkEngineHealth()
-  healthTimer = setInterval(checkEngineHealth, 15_000)
+  healthTimer = setInterval(() => checkEngineHealth(true), 15_000)
 })
 
 // 地址里没有工作区段时,等列表回来再把它补进地址:刷新、收藏、分享都是同一道账。
@@ -178,7 +184,7 @@ onUnmounted(() => {
       </footer>
     </div>
 
-    <CommandPalette v-if="paletteOpen" :groups="navGroups" :resolve-to="hrefFor" @close="hidePalette()" />
+    <CommandPalette v-if="paletteOpen" :groups="visibleNavGroups" :resolve-to="hrefFor" @close="hidePalette()" />
 
     <!-- 右下角悬浮区:挂什么由插件决定(默认是控制台助手),装没装由引擎说 -->
     <PluginDock />

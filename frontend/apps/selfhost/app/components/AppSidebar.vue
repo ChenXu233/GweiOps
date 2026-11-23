@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { navGroups, useNavCounts, usePalette, type NavItem } from '~/composables/useNavigation'
+import { useNavCounts, usePalette, useVisibleNav, type NavItem } from '~/composables/useNavigation'
 import { useSettings } from '@gwei/core/composables/useSettings'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
@@ -10,6 +10,7 @@ const route = useRoute()
 const { countFor } = useNavCounts()
 const { show: showPalette } = usePalette()
 const { hrefFor } = useWorkspaces()
+const { groups: visibleNavGroups } = useVisibleNav()
 const { data: settings } = useSettings()
 // 谁在操作。首屏没有就拉一次;退出按钮走同一个 composable。
 const { user, load: loadUser, logout } = useAuth()
@@ -151,7 +152,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
 
     <!-- 导航 -->
     <nav class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-2 pt-2" :class="rail ? 'lg:px-3.5' : ''">
-      <div v-for="(group, gi) in navGroups" :key="group.title">
+      <div v-for="(group, gi) in visibleNavGroups" :key="group.title">
         <p v-if="!rail" class="nav-section" :class="gi === 0 ? 'pt-2' : ''">{{ group.title }}</p>
         <div v-else class="mx-auto my-2 h-px w-6 bg-line/70" :class="gi === 0 ? 'mt-1' : ''" />
 

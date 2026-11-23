@@ -1,3 +1,5 @@
+import { useBootstrap } from '@gwei/core/composables/useBootstrap'
+
 // 当前登录的人。侧边栏用它显示"谁在操作",退出也走这里。
 //
 // `/api/me` 回答的是一个人 + 他在每个工作区里的角色:人是全局的(一份凭据、一个
@@ -58,21 +60,13 @@ export function setWorkspaceReader(read: () => string): void {
 export function useAuth() {
   const useMock = useRuntimeConfig().public.useMock === true
   const user = useState<AuthUser | null>('auth-user', () => (useMock ? DEMO_USER : null))
+  const { load: loadBootstrap } = useBootstrap()
 
   async function load() {
     if (useMock) return user.value
-    try {
-      // 工作区在路径里由调用层补;这里要的是"我是谁",不带工作区段也答得出来。
-      const res = await $fetch<AuthUser>('/api/me')
-      user.value = res
-    } catch {
-      try {
-        const legacy = await $fetch<{ user: AuthUser }>('/api/auth/me')
-        user.value = legacy.user
-      } catch {
-        user.value = null
-      }
-    }
+    // 与工作区、健康和功能可见性共享同一份首屏答案。
+    const data = await loadBootstrap()
+    user.value = data ? (data.actor as unknown as AuthUser) : null
     return user.value
   }
 

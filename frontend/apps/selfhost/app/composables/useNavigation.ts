@@ -1,5 +1,6 @@
 import { IssuesApi } from '@gwei/core/api/client'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
+import { useBootstrap } from '@gwei/core/composables/useBootstrap'
 import { mockIssueBoard } from '@gwei/core/mock/index'
 
 export interface NavItem {
@@ -60,6 +61,20 @@ export const navGroups: NavGroup[] = [
 
 export function flattenNav(groups: NavGroup[] = navGroups): NavItem[] {
   return groups.flatMap((g) => g.items)
+}
+
+/** 导航与命令面板共用服务端返回的可见功能,不按部署名称拼功能。 */
+export function useVisibleNav() {
+  const useMock = useRuntimeConfig().public.useMock === true
+  const { data } = useBootstrap()
+  const groups = computed<NavGroup[]>(() => {
+    if (useMock || !data.value) return navGroups
+    const visible = new Set(data.value.features.map((feature) => feature.route))
+    return navGroups
+      .map((group) => ({ ...group, items: group.items.filter((item) => visible.has(item.to)) }))
+      .filter((group) => group.items.length > 0)
+  })
+  return { groups }
 }
 
 /**

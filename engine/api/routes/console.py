@@ -25,7 +25,7 @@ from engine.api.schemas import (
     WorkspaceDTO,
     WorkspaceListDTO,
 )
-from engine.api.auth import identity_of, workspace_access
+from engine.api.auth import actor_of, identity_of, workspace_access
 from engine.db.models import Issue, Membership, Project, Tenant
 from engine.shared.config import config
 
@@ -77,6 +77,10 @@ def _read_session_factory():
 
 @router.get("/api/workspaces")
 async def list_workspaces(request: Request) -> WorkspaceListDTO:
+    return await accessible_workspaces(request)
+
+
+async def accessible_workspaces(request: Request, *, all_accessible: bool = False) -> WorkspaceListDTO:
     """我可以进的工作区(租户),以及每个里面有几个仓库、来自哪些平台。
 
     人这一侧问的是"我属于哪几家" —— 这个选择器换的是数据边界,列出一个我进不去
@@ -85,11 +89,16 @@ async def list_workspaces(request: Request) -> WorkspaceListDTO:
     """
     scope = workspace_access(request)
     identity = identity_of(request)
+    person = identity is not None and bool(identity.person_id)
+    actor = actor_of(request)
     async with _read_session_factory()() as session:
         stmt = select(Tenant).order_by(Tenant.created_at)
-        if scope:
+        # Bootstrap 需要当前工作区进度,也需要全部可进入工作区供选择器使用;
+        # 会话/匿名只按成员关系(或匿名全量)列,机器身份仍受自身租户约束。
+        list_all = all_accessible and (person or actor is None)
+        if scope and not list_all:
             stmt = stmt.where(Tenant.slug == scope)
-        elif identity is not None and identity.person_id:
+        elif person and identity is not None:
             stmt = stmt.join(Membership, Membership.tenant_id == Tenant.id).where(
                 Membership.person_id == uuid.UUID(identity.person_id),
                 Membership.status != "disabled",
@@ -248,7 +257,7 @@ async def list_projects(request: Request) -> ProjectListDTO:
             ).all():
                 issues_of[project_id] = int(count)
 
-        restricted = await _restricted_projects(session, scope)
+        await _restricted_projects(session, scope)
         settings = await _project_settings(session, scope, [p.slug for p in parents])
 
     # 一个项目有几条议题,问的是它下面所有仓库的合计。

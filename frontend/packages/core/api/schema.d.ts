@@ -350,6 +350,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bootstrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bootstrap
+         * @description 一次返回首屏元数据;各部署形态共用同一领域能力与权限判定。
+         */
+        get: operations["bootstrap_api_bootstrap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/changes": {
         parameters: {
             query?: never;
@@ -1523,14 +1543,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List Workspaces
-         * @description 我可以进的工作区(租户),以及每个里面有几个仓库、来自哪些平台。
-         *
-         *     人这一侧问的是"我属于哪几家" —— 这个选择器换的是数据边界,列出一个我进不去
-         *     的工作区,只会给出"它在这儿但你不能点"的坏体验。机器那一侧(静态令牌 / 密钥)
-         *     本来就写死一个租户,回答的还是那一个。
-         */
+        /** List Workspaces */
         get: operations["list_workspaces_api_workspaces_get"];
         put?: never;
         post?: never;
@@ -1615,6 +1628,74 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** BootstrapCurrentWorkspaceDTO */
+        BootstrapCurrentWorkspaceDTO: {
+            /**
+             * Resource Scopes
+             * @default []
+             */
+            resource_scopes: string[];
+            /** Setup */
+            setup?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Setup Error
+             * @default
+             */
+            setup_error: string;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
+        };
+        /** BootstrapDTO */
+        BootstrapDTO: {
+            /** Actor */
+            actor: {
+                [key: string]: unknown;
+            };
+            /**
+             * Features
+             * @default []
+             */
+            features: components["schemas"]["BootstrapFeatureDTO"][];
+            instance: components["schemas"]["BootstrapInstanceDTO"];
+            recommended_action: components["schemas"]["BootstrapRecommendedActionDTO"];
+            workspace: components["schemas"]["BootstrapCurrentWorkspaceDTO"];
+            workspaces: components["schemas"]["WorkspaceListDTO"];
+        };
+        /** BootstrapFeatureDTO */
+        BootstrapFeatureDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Route */
+            route: string;
+        };
+        /** BootstrapInstanceDTO */
+        BootstrapInstanceDTO: {
+            /** Status */
+            status: string;
+            /** Version */
+            version: string;
+        };
+        /** BootstrapRecommendedActionDTO */
+        BootstrapRecommendedActionDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Route */
+            route: string;
+        };
         /** ChangeDetailDTO */
         ChangeDetailDTO: {
             /** History */
@@ -3810,6 +3891,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bootstrap_api_bootstrap_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BootstrapDTO"];
                 };
             };
         };

@@ -42,6 +42,11 @@ export const WorkspacesApi = {
   list: () => api.get('/api/workspaces'),
 }
 
+/** 首屏元数据只有一个读取入口;工作区段由 scopePath 自动补齐。 */
+export const BootstrapApi = {
+  get: () => api.get('/api/bootstrap'),
+}
+
 // 仓库与项目都只属于一个工作区,而工作区在路径里(typed.ts 的 scopePath 补),
 // 所以这两个调用点不带参数:位置就是身份,不是筛选项。
 //

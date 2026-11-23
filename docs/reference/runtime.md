@@ -448,6 +448,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/health` | 存活探测。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
+| GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康、按权限过滤的 `features` 和唯一 `recommended_action`。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
 | GET | `/api/board` | 议题板:三段(等我 / 在跑 / 落了)与三个数,首页就是它。`?project=<slug>` / `?repo=<slug>` 是范围闸的两档(项目 / 仓库),仓库档优先。工作区在路径里,查询串的 `tenant` 不再生效 — 见上面的「工作区怎么带」 |
 | GET | `/api/issues/{id}/timeline` | 议题时间线:三个状态 + 各轮次的分段证据(见下) |
 | POST | `/api/issues/{id}/continue` | 接着该议题再改一轮:与 `@gwei` 评论同一条工作流,分支沿用、PR 不新开 |

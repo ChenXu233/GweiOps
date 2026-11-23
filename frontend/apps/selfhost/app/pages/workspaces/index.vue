@@ -4,7 +4,7 @@
 // 工作区是数据边界,不是筛选器。所以这一页不提供跨工作区的汇总数字:每个工作区
 // 的仓库数是它自己的;切过去就是换一道账。创建/删除/改名没有对应的引擎接口,
 // 这里就不画按钮 —— 画了也只会给人一个点了没反应的控件。
-import { scopePath } from '@gwei/core/api/typed'
+import { useBootstrap } from '@gwei/core/composables/useBootstrap'
 import type { AuthMembership } from '~/composables/useAuth'
 
 const { items, current, loading, error, refresh, hrefFor } = useWorkspaces()
@@ -23,14 +23,10 @@ interface Onboarding {
   steps: OnboardingStep[]
 }
 
-const onboarding = ref<Onboarding | null>(null)
-const onboardingError = ref<unknown>(null)
-const onboardingLoading = ref(false)
-
+const { data: bootstrap, loading: bootstrapLoading, load: loadBootstrap } = useBootstrap()
 const membership = computed(() =>
   (user.value?.workspaces ?? []).find((m) => m.workspace === current.value?.slug),
 )
-
 const useMock = useRuntimeConfig().public.useMock === true
 
 function onboardingSteps(slug: string): OnboardingStep[] {
@@ -48,47 +44,29 @@ function onboardingSteps(slug: string): OnboardingStep[] {
   ]
 }
 
-// 同一个工作区的进度只读一份:挂载时的 refreshAll 与"当前工作区变化"的 watch
-// 会同时要它,合到一次请求上。换了工作区则另起一次,旧答案不再写回。
-let onboardingFlight: { slug: string; promise: Promise<void> } | null = null
+// 进度、角色和推荐动作都来自同一响应;slug 不匹配时不展示上一道账。
+const onboarding = computed<Onboarding | null>(() => {
+  const slug = current.value?.slug
+  if (!slug) return null
+  if (useMock) return { workspace: slug, complete: false, steps: onboardingSteps(slug) }
+  const data = bootstrap.value
+  if (!data || data.workspace.slug !== slug) return null
+  return (data.workspace.setup ?? null) as Onboarding | null
+})
+const onboardingError = computed(() => {
+  const data = bootstrap.value
+  if (!data || data.workspace.slug !== current.value?.slug) return null
+  return data.workspace.setup_error || null
+})
+const onboardingLoading = computed(() => bootstrapLoading.value && !onboarding.value)
+const recommendedAction = computed(() => {
+  const data = bootstrap.value
+  if (!data || (data.workspace.slug && data.workspace.slug !== current.value?.slug)) return null
+  return data.recommended_action
+})
 
 async function loadOnboarding(): Promise<void> {
-  const slug = current.value?.slug
-  if (!slug) return
-  if (onboardingFlight?.slug === slug) return onboardingFlight.promise
-  onboardingLoading.value = true
-  onboardingError.value = null
-  // 换工作区时先把上一道账的进度清掉。留着旧数字会让人以为新工作区已经跑通。
-  onboarding.value = null
-  const run = (async () => {
-    try {
-      if (useMock) {
-        if (current.value?.slug === slug) {
-          onboarding.value = { workspace: slug, complete: false, steps: onboardingSteps(slug) }
-        }
-      } else {
-        const data = await $fetch<Onboarding>(
-          scopePath('/api/workspaces/{slug}/onboarding').replace('{slug}', encodeURIComponent(slug)),
-        )
-        // 读的过程中又换了工作区:这一份是上一道账的,不写回。
-        if (current.value?.slug === slug) onboarding.value = data
-      }
-    } catch (e) {
-      if (current.value?.slug !== slug) return
-      onboarding.value = null
-      onboardingError.value = e
-    } finally {
-      // 被新工作区顶替的那一次不能关掉新请求的 loading。
-      if (current.value?.slug === slug) onboardingLoading.value = false
-    }
-  })()
-  onboardingFlight = {
-    slug,
-    promise: run.finally(() => {
-      if (onboardingFlight?.slug === slug) onboardingFlight = null
-    }),
-  }
-  return onboardingFlight.promise
+  await loadBootstrap()
 }
 
 async function refreshAll() {
@@ -117,6 +95,15 @@ watch(() => current.value?.slug, () => loadOnboarding())
       :description="`${user?.display_name || '你'}能进的每一道账,以及${current?.name || '当前工作区'}走到哪一步。`"
     >
       <template #actions>
+        <NuxtLink
+          v-if="recommendedAction"
+          class="btn-solid btn-sm"
+          :to="hrefFor(recommendedAction.route)"
+          :title="recommendedAction.reason"
+        >
+          {{ recommendedAction.label }}
+          <AppIcon name="arrow-right" :size="13" />
+        </NuxtLink>
         <button class="btn-outline btn-sm" @click="refreshAll">
           <AppIcon name="refresh" :size="13" />
           刷新

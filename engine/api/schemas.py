@@ -127,6 +127,40 @@ class WorkspaceListDTO(BaseModel):
     current: str = ""
 
 
+class BootstrapInstanceDTO(BaseModel):
+    status: str
+    version: str
+
+
+class BootstrapFeatureDTO(BaseModel):
+    key: str
+    label: str
+    route: str
+
+
+class BootstrapRecommendedActionDTO(BaseModel):
+    key: str
+    label: str
+    route: str
+    reason: str = ""
+
+
+class BootstrapCurrentWorkspaceDTO(BaseModel):
+    slug: str = ""
+    resource_scopes: list[str] = []
+    setup: dict[str, Any] | None = None
+    setup_error: str = ""
+
+
+class BootstrapDTO(BaseModel):
+    actor: dict[str, Any]
+    instance: BootstrapInstanceDTO
+    workspaces: WorkspaceListDTO
+    workspace: BootstrapCurrentWorkspaceDTO
+    features: list[BootstrapFeatureDTO] = []
+    recommended_action: BootstrapRecommendedActionDTO
+
+
 class SettingsDTO(BaseModel):
     teamName: str
     memberCount: int

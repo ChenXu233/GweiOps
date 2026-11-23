@@ -1,6 +1,149 @@
 {
   "components": {
     "schemas": {
+      "BootstrapCurrentWorkspaceDTO": {
+        "properties": {
+          "resource_scopes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Resource Scopes",
+            "type": "array"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup"
+          },
+          "setup_error": {
+            "default": "",
+            "title": "Setup Error",
+            "type": "string"
+          },
+          "slug": {
+            "default": "",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "title": "BootstrapCurrentWorkspaceDTO",
+        "type": "object"
+      },
+      "BootstrapDTO": {
+        "properties": {
+          "actor": {
+            "additionalProperties": true,
+            "title": "Actor",
+            "type": "object"
+          },
+          "features": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BootstrapFeatureDTO"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "instance": {
+            "$ref": "#/components/schemas/BootstrapInstanceDTO"
+          },
+          "recommended_action": {
+            "$ref": "#/components/schemas/BootstrapRecommendedActionDTO"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/BootstrapCurrentWorkspaceDTO"
+          },
+          "workspaces": {
+            "$ref": "#/components/schemas/WorkspaceListDTO"
+          }
+        },
+        "required": [
+          "actor",
+          "instance",
+          "workspaces",
+          "workspace",
+          "recommended_action"
+        ],
+        "title": "BootstrapDTO",
+        "type": "object"
+      },
+      "BootstrapFeatureDTO": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "route"
+        ],
+        "title": "BootstrapFeatureDTO",
+        "type": "object"
+      },
+      "BootstrapInstanceDTO": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version"
+        ],
+        "title": "BootstrapInstanceDTO",
+        "type": "object"
+      },
+      "BootstrapRecommendedActionDTO": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "route"
+        ],
+        "title": "BootstrapRecommendedActionDTO",
+        "type": "object"
+      },
       "ChangeDetailDTO": {
         "properties": {
           "history": {
@@ -3406,6 +3549,25 @@
         "summary": "Issue Board"
       }
     },
+    "/api/bootstrap": {
+      "get": {
+        "description": "一次返回首屏元数据;各部署形态共用同一领域能力与权限判定。",
+        "operationId": "bootstrap_api_bootstrap_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bootstrap"
+      }
+    },
     "/api/changes": {
       "get": {
         "description": "当前状态一栏:每个单元只出现一次,最新的在前。\n\n过滤在截断之前:先按 verdict / binding 收窄,再取前 limit 条,\ntotal 报的是过滤后的总数。没加过滤时把 limit 下推给账本,省得全表取回。",
@@ -6194,7 +6356,6 @@
     },
     "/api/workspaces": {
       "get": {
-        "description": "我可以进的工作区(租户),以及每个里面有几个仓库、来自哪些平台。\n\n人这一侧问的是\"我属于哪几家\" —— 这个选择器换的是数据边界,列出一个我进不去\n的工作区,只会给出\"它在这儿但你不能点\"的坏体验。机器那一侧(静态令牌 / 密钥)\n本来就写死一个租户,回答的还是那一个。",
         "operationId": "list_workspaces_api_workspaces_get",
         "responses": {
           "200": {
