@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from engine.db import connecting
 from engine.ingest.events import header_value
+from engine.plugin_manager import registry
 from engine.ingest.source import mentions_prompt, source_adapter
 from engine.shared.cache import WEBHOOK_DEDUP_TTL_S, dedup_once
 from engine.shared.config import config
@@ -26,9 +27,11 @@ from engine.workflows.pipeline import (
     issue_triage_workflow,
 )
 from engine.workflows.queue import enqueue_workflow
+from engine.workflows.definition import WorkflowError, WorkflowRuntime
 from engine.workflows.release import release_workflow
 
 router = APIRouter()
+workflow_runtime = WorkflowRuntime(registry)
 logger = logging.getLogger(__name__)
 
 
@@ -133,14 +136,44 @@ async def _handle_source_event(source: str, request: Request) -> dict:
         return {"status": "duplicate", "workflow_id": f"gwei-dedup-{delivery}"}
 
     kind = event.get("kind")
+    if kind == "comment" and not mentions_prompt(adapter, payload["body"]):
+        # 触发词是这个来源自己的事:CNB 上人叫 @CodeBuddy,GitHub 上叫 @gwei。
+        return {"status": "ignored", "message": f"{source} 上的评论没叫平台"}
+    declarative = await _declarative_first(kind, payload, delivery)
+    if declarative is not None:
+        return declarative
     if kind == "merge":
         return await _enqueue_workflow("gwei-release", release_workflow, delivery, payload)
     if kind == "comment":
-        # 触发词是这个来源自己的事:CNB 上人叫 `@CodeBuddy`,GitHub 上叫 `@gwei`。
-        if not mentions_prompt(adapter, payload["body"]):
-            return {"status": "ignored", "message": f"{source} 上的评论没叫平台"}
         return await _enqueue_workflow("gwei-fix", fix_suggestion_workflow, delivery, payload)
     return await _enqueue_workflow("gwei-triage", issue_triage_workflow, delivery, payload)
+
+
+async def _declarative_first(kind: str, payload: dict, delivery: str) -> dict | None:
+    tenant = str(payload.get("tenant_slug") or "")
+    try:
+        if not workflow_runtime.definitions(tenant):
+            return None
+        event = {"merge": "issue.merge", "comment": "issue.comment"}.get(
+            str(kind or ""), "issue.triage"
+        )
+        run, handled = await workflow_runtime.dispatch(
+            event,
+            payload,
+            tenant=tenant,
+            binding=str(payload.get("source_adapter") or ""),
+            delivery=delivery,
+        )
+    except WorkflowError as exc:
+        return {"status": "failed", "message": str(exc)}
+    if run is None:
+        return None
+    return {
+        "status": run.status if handled else "duplicate",
+        "workflow_id": run.id,
+        "definition": run.definition.id,
+        "definition_version": run.definition.version,
+    }
 
 
 async def _route_delivery(source: str, full_name: str) -> tuple[str, str, str] | None:

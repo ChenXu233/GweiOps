@@ -344,6 +344,50 @@ class ChangeListDTO(BaseModel):
     total: int
 
 
+class WorkflowStepDTO(BaseModel):
+    id: str
+    capability: str
+    args: dict[str, Any] = {}
+
+
+class WorkflowDefinitionDTO(BaseModel):
+    id: str
+    version: str
+    triggers: list[str]
+    steps: list[WorkflowStepDTO]
+    tenant: str = ""
+    binding: str = ""
+    priority: int = 0
+    plugin: str = ""
+    plugin_version: str = ""
+
+
+class WorkflowDefinitionListDTO(BaseModel):
+    items: list[WorkflowDefinitionDTO]
+    total: int
+
+
+class WorkflowRunDTO(BaseModel):
+    id: str
+    tenant: str
+    binding: str
+    delivery: str
+    payload: dict[str, Any]
+    definition: WorkflowDefinitionDTO
+    status: str
+    context: dict[str, Any] = {}
+    current_step: int
+    unit_ids: list[str] = []
+    events: list[dict[str, Any]] = []
+    created_at: str
+    updated_at: str
+
+
+class WorkflowRunListDTO(BaseModel):
+    items: list[WorkflowRunDTO]
+    total: int
+
+
 class AIStepCreateDTO(BaseModel):
     id: str = ""
     capability: str = Field(..., min_length=1)

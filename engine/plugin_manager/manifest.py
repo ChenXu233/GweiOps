@@ -205,6 +205,7 @@ class Manifest:
     children: tuple[BundleChild, ...] = ()
     exports: dict[str, tuple[str, ...]] = field(default_factory=dict)
     setup: dict[str, Any] = field(default_factory=dict)
+    workflows: dict[str, Any] = field(default_factory=dict)
 
     @property
     def release(self) -> str:
@@ -407,6 +408,7 @@ class Manifest:
             children=children,
             exports=exports,
             setup=setup,
+            workflows=raw.get("workflows") or {},
         )
 
 

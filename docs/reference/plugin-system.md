@@ -65,6 +65,7 @@ ui:
 | `ui.widgets` | 声明式卡片;slot 为插槽名,kind 为 metric 或 list,span 为 1–4 |
 | `ui.pages` | iframe 页面;entry 缺省 index.html,禁止绝对路径、`..` 与反斜杠 |
 | `setup` | Goal/SetupPlan:`goal / title / steps[]`,每步声明 `id / title / form / check`,可带 `requires / admin_permission / action`;支持 `always / scope_configured / repo_connected / issues_synced` 检查 |
+| `workflows` | WorkflowDefinition 映射:id → `version / triggers / steps[] / priority`,可带 `tenant / binding`;step 声明 `id / capability / args`,由核心固定版本执行与恢复 |
 | `effects` | 效果声明:execute / undo / window / verify,核心加载期校验 |
 | `default_enabled` | 部署未显式选择时是否加载;false 表示备选项 |
 
@@ -88,6 +89,8 @@ ui:
 - **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、可选 `source_label`、实时 `webhook_configured()` 与 `config_hint`,仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
 - **没有直连兜底**:`get_sensor()` 按 `issue.llm_analysis`、`get_fixer()` 按 `patch.generate` 解析,插件名不参与选择;租户与 binding 仍走注册表精确匹配。控制台循环按 `console.chat` 选择,缺失时错误也只点能力名。
 - **Webhook 来源**:`registry.webhook_adapter(source)` 按实例的 `source` 属性选适配器;该实例必须声明 `webhook.receive`。来源重复直接报错。
+
+`workflows` 让不同名字的包提供同一个 Issue 工作流 id;版本与 priority 决定替换,不需要核心写插件名。运行实例保存定义快照,所以替换只影响新投递,旧实例按旧版本恢复。步骤仍通过核心能力解析与 `run_tool`,Effect 走原变更账本和幂等键。
 
 ## Manifest v3 与递归 Bundle
 

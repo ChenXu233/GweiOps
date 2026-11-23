@@ -24,6 +24,8 @@
 | `scheduled_scan_workflow` | 清单里声明的周期(DBOS 调度器) | 跑到点的能力 → 有结果就转成 `source=scan` 的信号交给 `alert_triage_workflow`;没结果就什么都不做 |
 
 - 持久化:DBOS 状态在 Postgres 的 `dbos` schema;重启后未完成工作流从断点恢复。
+- **声明式定义优先**:启用插件的 `workflows` 可响应 `issue.triage / issue.comment / issue.merge`;当前投递有匹配定义时走 `WorkflowRuntime`,没有匹配才走表中的静态 DBOS 工作流。选择按 SemVer 版本、priority 依次取高,工作区与 binding 只精确匹配;同版本同优先级有多个候选直接拒绝,不按插件名猜。
+- **运行中版本固定**:每次运行存完整定义快照、插件版本、当前 step 游标、上下文、事件和 `unit_ids` 到租户隔离的 `workflow-runs` scope。恢复只走快照后续游标,不切换到新定义;每步用 `workflow:{run_id}:tool:{index}` 幂等键,账本 id 连续累积。`workflow-deliveries` 持久化投递 → Run 关系,Redis 去重过期后也不重复起跑。
 - 队列:`gwei-agents`,`partition_concurrency=4`;入队必须带 `queue_partition_key=tenant_slug`(缺 key 会静默入队,幂等由 `SetWorkflowID` 兜底)。
 - 事件与 Hook 调用放在 DBOS step 内,恢复重放不会重复执行。
 - 周期巡检走 DBOS 自己的调度器,不在 `gwei-agents` 队列上:入队的定时执行不带分区键,调度与幂等由系统库里的 `sched-<调度名>-<点火时刻>` 保证。发现与校验规则见[插件系统](plugin-system.md#周期巡检)。
@@ -491,6 +493,9 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/instance/plugins/{name}/enable`、`/disable` | 部署维护身份启停共享运行时并持久化部署决定;保留各租户授权,权限为 `plugins.deployment.write` |
 | POST | `/api/plugins/rescan` | 部署维护身份重扫插件目录:新出现的按决定启用,删掉的停用 |
 | GET | `/api/metrics` | 指标快照 |
+| GET | `/api/workflows/definitions` | 当前工作区可见的启用 WorkflowDefinition、触发器、版本、步骤和作用域 |
+| GET | `/api/workflows/runs`、`/api/workflows/runs/{id}` | 固定定义快照、恢复游标、事件和连续 `unit_ids` |
+| POST | `/api/workflows/runs/{id}/resume` | 按运行时的定义版本与游标恢复;需 `changes.approve` |
 | GET/POST | `/api/ai/runs` | 列出当前工作区 AI Run / 由结构化 steps 或 `ai.plan` 创建 Run;有效权限、工具与资源在创建时求交 |
 | GET | `/api/ai/runs/{id}` | Run 状态、模型、实际插件版本、逐步用量、结果与完整控制事件 |
 | POST | `/api/ai/runs/{id}/execute` | 顺序执行后续步骤;每步先落 RiskAssessment 来源,只走控制台工具出口;高风险、分类未知或 blocked 进入 `waiting_human`,必需策略失效 block;下游 unknown 不重试 |

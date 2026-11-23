@@ -1853,6 +1853,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Definitions */
+        get: operations["definitions_api_workflows_definitions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["runs_api_workflows_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_api_workflows_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/runs/{run_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_workflows_runs__run_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces": {
         parameters: {
             query?: never;
@@ -4232,6 +4300,113 @@ export interface components {
              * @default
              */
             password: string;
+        };
+        /** WorkflowDefinitionDTO */
+        WorkflowDefinitionDTO: {
+            /**
+             * Binding
+             * @default
+             */
+            binding: string;
+            /** Id */
+            id: string;
+            /**
+             * Plugin
+             * @default
+             */
+            plugin: string;
+            /**
+             * Plugin Version
+             * @default
+             */
+            plugin_version: string;
+            /**
+             * Priority
+             * @default 0
+             */
+            priority: number;
+            /** Steps */
+            steps: components["schemas"]["WorkflowStepDTO"][];
+            /**
+             * Tenant
+             * @default
+             */
+            tenant: string;
+            /** Triggers */
+            triggers: string[];
+            /** Version */
+            version: string;
+        };
+        /** WorkflowDefinitionListDTO */
+        WorkflowDefinitionListDTO: {
+            /** Items */
+            items: components["schemas"]["WorkflowDefinitionDTO"][];
+            /** Total */
+            total: number;
+        };
+        /** WorkflowRunDTO */
+        WorkflowRunDTO: {
+            /** Binding */
+            binding: string;
+            /**
+             * Context
+             * @default {}
+             */
+            context: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at: string;
+            /** Current Step */
+            current_step: number;
+            definition: components["schemas"]["WorkflowDefinitionDTO"];
+            /** Delivery */
+            delivery: string;
+            /**
+             * Events
+             * @default []
+             */
+            events: {
+                [key: string]: unknown;
+            }[];
+            /** Id */
+            id: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Status */
+            status: string;
+            /** Tenant */
+            tenant: string;
+            /**
+             * Unit Ids
+             * @default []
+             */
+            unit_ids: string[];
+            /** Updated At */
+            updated_at: string;
+        };
+        /** WorkflowRunListDTO */
+        WorkflowRunListDTO: {
+            /** Items */
+            items: components["schemas"]["WorkflowRunDTO"][];
+            /** Total */
+            total: number;
+        };
+        /** WorkflowStepDTO */
+        WorkflowStepDTO: {
+            /**
+             * Args
+             * @default {}
+             */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Capability */
+            capability: string;
+            /** Id */
+            id: string;
         };
         /**
          * WorkspaceDTO
@@ -7521,6 +7696,108 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    definitions_api_workflows_definitions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowDefinitionListDTO"];
+                };
+            };
+        };
+    };
+    runs_api_workflows_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunListDTO"];
+                };
+            };
+        };
+    };
+    get_run_api_workflows_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_workflows_runs__run_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunDTO"];
                 };
             };
             /** @description Validation Error */
