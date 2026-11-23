@@ -526,6 +526,12 @@ class Settings(BaseSettings):
     sandbox_cnb_event: str = "api_trigger_harness"
     sandbox_cnb_base_url: str = "https://api.cnb.cool"
     sandbox_cnb_poll_s: float = 5.0
+    sandbox_object_storage_endpoint: str = ""
+    sandbox_object_storage_bucket: str = ""
+    sandbox_object_storage_access_key: str = ""
+    sandbox_object_storage_secret_key: str = ""
+    sandbox_object_storage_region: str = "us-east-1"
+    sandbox_object_storage_url_expiry_s: int = 900
     sandbox_ssh_target: str = ""  # user@host 或 ~/.ssh/config 里的别名
     sandbox_ssh_key_file: str = ""
     sandbox_ssh_root: str = "/tmp/gwei"

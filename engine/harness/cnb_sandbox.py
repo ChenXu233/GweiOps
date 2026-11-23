@@ -24,11 +24,16 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
+import hmac
 import json
 import logging
 import re
 import shlex
+import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from pathlib import Path
 from typing import Any
 
@@ -60,35 +65,36 @@ class CnbHandles:
     """这一场在 CNB 上的位置。构建号是唯一的把手,其余都是它的附属。"""
 
     sn: str
+    artifact_id: str = ""
     pipeline_id: str = ""
     branch: str = ""
     repo: str = ""
 
 
-def script(*, command: str, home: str, files: dict[str, str], env_names: list[str]) -> str:
-    """构建里跑的那一小段 shell。
-
-    它只做三件事:把平台交进来的包解开、把仓库那份代码摊进工作区、把命令要的
-    环境变量备好。命令本身原样被调用,平台不替它解释。
-
-    包从环境变量 (`$STAGE0`,base64 的 JSON) 来:`env` 里的 `$NAME` 会被 CNB 渲染成
-    真实的值,这是唯一一条能把任意长度内容交进容器的路。`files` 是平台要单独
-    落进去的几份(任务书、凭据),值是 **环境变量名**,不是内容。
-    """
-
+def script(
+    *,
+    command: str,
+    home: str,
+    files: dict[str, str],
+    env_names: list[str],
+    upload: bool = False,
+) -> str:
+    """下载或解开输入,执行命令,再按需上传报告与真实改动包。"""
     lines = [
         "set -u",
         f"GWEI_HOME={shlex.quote(home)}",
         'mkdir -p "$GWEI_HOME"',
+        'export GWEI_HOME',
         'export GWEI_WORKSPACE="$GWEI_HOME/workspace"',
         'mkdir -p "$GWEI_WORKSPACE"',
-        # CNB 自己检出的仓库在 /workspace:摊进平台的工作区,沙箱里就有代码了。
-        # 已存在的文件不覆盖 —— 平台交进去的那份才是这一场的基线。
         'if [ -d /workspace ] && [ -n "$(ls -A /workspace 2>/dev/null)" ]; then '
         '(cd /workspace && tar -cf - . 2>/dev/null) | (cd "$GWEI_WORKSPACE" && tar -xf - '
         '--skip-old-files 2>/dev/null) || true; fi',
         'mkdir -p "$GWEI_HOME/.gwei"',
-        'printf "%s" "$STAGE0" | base64 -d > "$GWEI_HOME/.stage0.json"',
+        'case "$STAGE0" in',
+        '  http://*|https://*) curl -fsSL "$STAGE0" -o "$GWEI_HOME/.stage0.json" ;;',
+        '  *) printf "%s" "$STAGE0" | base64 -d > "$GWEI_HOME/.stage0.json" ;;',
+        'esac',
         "python3 - <<'GWEI_STAGE0'",
         "import base64, json, pathlib, sys",
         'root = pathlib.Path(sys.argv[1])',
@@ -101,6 +107,10 @@ def script(*, command: str, home: str, files: dict[str, str], env_names: list[st
         "GWEI_STAGE0",
         'rm -f "$GWEI_HOME/.stage0.json"',
         'chmod 600 "$GWEI_HOME/.harness-env" 2>/dev/null || true',
+    ]
+    if upload:
+        lines.append('cp "$GWEI_HOME/code.tar.gz" "$GWEI_HOME/.gwei/baseline.tar.gz"')
+    lines += [
         'if [ -f "$GWEI_HOME/code.tar.gz" ]; then '
         'tar -xzf "$GWEI_HOME/code.tar.gz" -C "$GWEI_WORKSPACE" '
         '&& rm -f "$GWEI_HOME/code.tar.gz"; fi',
@@ -112,28 +122,77 @@ def script(*, command: str, home: str, files: dict[str, str], env_names: list[st
             '>> "$GWEI_HOME/.harness-env"; done'
         )
     lines.append('cd "$GWEI_WORKSPACE"')
-    return "\n".join(lines)
+    if not command and not upload:
+        return chr(10).join(lines)
+    lines.append("status=0")
+    if command:
+        lines += [command, "status=$?"]
+    if upload:
+        lines += [
+            'if [ -f report.json ]; then cp report.json "$GWEI_HOME/.gwei/report.json"; fi',
+            "python3 - <<'GWEI_CHANGES'",
+            "import hashlib, os, pathlib, tarfile",
+            "home = pathlib.Path(os.environ['GWEI_HOME'])",
+            "root = pathlib.Path(os.environ['GWEI_WORKSPACE'])",
+            "ignored = {'task.md', 'report.json', '.harness-env'}",
+            "baseline = {}",
+            "with tarfile.open(home / '.gwei/baseline.tar.gz', 'r:gz') as tar:",
+            "    for member in tar.getmembers():",
+            "        if not member.isfile():",
+            "            continue",
+            "        stream = tar.extractfile(member)",
+            "        baseline[member.name] = hashlib.sha256(stream.read() if stream else b'').hexdigest()",
+            "seen = set()",
+            "with tarfile.open(home / '.gwei/changes.tar.gz', 'w:gz') as out:",
+            "    for path in sorted(root.rglob('*')):",
+            "        if not path.is_file():",
+            "            continue",
+            "        name = path.relative_to(root).as_posix()",
+            "        if name in ignored or '.git' in pathlib.PurePosixPath(name).parts:",
+            "            continue",
+            "        seen.add(name)",
+            "        digest = hashlib.sha256(path.read_bytes()).hexdigest()",
+            "        if baseline.get(name) != digest:",
+            "            out.add(path, arcname=name, recursive=False)",
+            "    for name in sorted(set(baseline) - seen):",
+            "        info = tarfile.TarInfo(name)",
+            "        info.size = 0",
+            "        out.addfile(info)",
+            "GWEI_CHANGES",
+            'if [ -f "$GWEI_HOME/.gwei/report.json" ] && [ -n "${GWEI_REPORT_PUT_URL:-}" ]; then '
+            'curl -fsS -X PUT --data-binary "@$GWEI_HOME/.gwei/report.json" "$GWEI_REPORT_PUT_URL"; fi',
+            'if [ -f "$GWEI_HOME/.gwei/changes.tar.gz" ] && [ -n "${GWEI_CHANGES_PUT_URL:-}" ]; then '
+            'curl -fsS -X PUT --data-binary "@$GWEI_HOME/.gwei/changes.tar.gz" "$GWEI_CHANGES_PUT_URL"; fi',
+        ]
+    lines.append('exit "$status"')
+    return chr(10).join(lines)
 
 
-def build_config(*, env_name: str, run_script: str, image: str, event: str) -> str:
-    """这一次构建的流水线配置。
-
-    随请求交上去(`config` 字段),不落到仓库里:平台要重跑一次时,配置得是
-    "这一次"的样子,而不是某次提交时的样子。
-    """
-
+def build_config(
+    *,
+    env_name: str,
+    run_script: str,
+    image: str,
+    event: str,
+    extra_env_names: list[str] | None = None,
+) -> str:
+    """随请求提交的流水线配置;签名 URL 也按环境变量名引用。"""
+    extra = "".join(
+        f"        {name}: ${name}" + chr(10) for name in (extra_env_names or [])
+    )
     return (
-        "master:\n"
-        f"  {event}:\n"
-        "    - docker:\n"
-        f"        image: {image}\n"
-        "      env:\n"
-        f"        STAGE0: ${env_name}\n"
-        "      stages:\n"
-        "        - name: gwei harness\n"
-        "          script: |\n"
-        + "\n".join(f"            {line}" for line in run_script.splitlines())
-        + "\n"
+        "master:" + chr(10)
+        + f"  {event}:" + chr(10)
+        + "    - docker:" + chr(10)
+        + f"        image: {image}" + chr(10)
+        + "      env:" + chr(10)
+        + f"        STAGE0: ${env_name}" + chr(10)
+        + extra
+        + "      stages:" + chr(10)
+        + "        - name: gwei harness" + chr(10)
+        + "          script: |" + chr(10)
+        + chr(10).join(f"            {line}" for line in run_script.splitlines())
+        + chr(10)
     )
 
 
@@ -190,6 +249,25 @@ class CnbSandbox:
                 token = CNBConfig().token
             except Exception:  # noqa: BLE001 - 适配器没装也不该让平台起不来
                 token = ""
+        storage_values = {
+            "endpoint": settings.sandbox_object_storage_endpoint,
+            "bucket": settings.sandbox_object_storage_bucket,
+            "access_key": settings.sandbox_object_storage_access_key,
+            "secret_key": settings.sandbox_object_storage_secret_key,
+        }
+        storage = None
+        if any(str(value).strip() for value in storage_values.values()):
+            missing = [name for name, value in storage_values.items() if not str(value).strip()]
+            if missing:
+                raise SandboxError(
+                    "对象存储配置不完整,缺 "
+                    + ", ".join(f"GWEI_SANDBOX_OBJECT_STORAGE_{name.upper()}" for name in missing)
+                )
+            storage = CnbObjectStorage(
+                **storage_values,
+                region=settings.sandbox_object_storage_region,
+                expires_s=settings.sandbox_object_storage_url_expiry_s,
+            )
         return cls(
             token=token,
             repo=settings.sandbox_cnb_repo,
@@ -198,6 +276,7 @@ class CnbSandbox:
             event=settings.sandbox_cnb_event,
             base_url=settings.sandbox_cnb_base_url,
             poll_s=settings.sandbox_cnb_poll_s,
+            object_storage=storage,
         )
 
     def _headers(self) -> dict[str, str]:
@@ -216,19 +295,34 @@ class CnbSandbox:
         if not self.repo:
             raise SandboxError("cnb 沙箱缺仓库:填 GWEI_SANDBOX_CNB_REPO(形如 org/repo)")
 
+        artifact_id = uuid.uuid4().hex
         stage: dict[str, str] = {}
         for name, data in files.items():
             stage[name] = base64.b64encode(data).decode("ascii")
         stage[f"{INBOX}/{CODE_ARCHIVE}"] = base64.b64encode(blobs.pack(workspace)).decode("ascii")
 
-        if self.handoff is None and len(json.dumps(stage)) > MAX_INLINE_BYTES:
+        if (
+            self.object_storage is None
+            and self.handoff is None
+            and len(json.dumps(stage)) > MAX_INLINE_BYTES
+        ):
             raise SandboxError(
                 "这一场的代码太大,挂在环境变量里交不进去;"
                 "配上 object_storage(第三方存储)走整包上传这条路"
             )
 
         env: dict[str, str] = {}
-        if self.handoff is None:
+        if self.object_storage is not None:
+            env["STAGE0"] = await self.object_storage.put(
+                f"{artifact_id}/stage0.json", json.dumps(stage).encode("utf-8")
+            )
+            env["GWEI_REPORT_PUT_URL"] = self.object_storage.upload_url(
+                f"{artifact_id}/{INBOX}/{REPORT_NAME}"
+            )
+            env["GWEI_CHANGES_PUT_URL"] = self.object_storage.upload_url(
+                f"{artifact_id}/{INBOX}/{CHANGES_ARCHIVE}"
+            )
+        elif self.handoff is None:
             env["STAGE0"] = base64.b64encode(json.dumps(stage).encode("utf-8")).decode("ascii")
         else:
             env["STAGE0"] = await self.handoff.handoff(stage)
@@ -238,11 +332,20 @@ class CnbSandbox:
             home=self.home,
             files={name: "STAGE0" for name in files},
             env_names=list(self.env_names),
+            upload=self.object_storage is not None,
         )
         body: dict[str, Any] = {
             "event": self.event,
             "config": build_config(
-                env_name="STAGE0", run_script=run_script, image=self.image, event=self.event
+                env_name="STAGE0",
+                run_script=run_script,
+                image=self.image,
+                event=self.event,
+                extra_env_names=(
+                    ["GWEI_REPORT_PUT_URL", "GWEI_CHANGES_PUT_URL"]
+                    if self.object_storage is not None
+                    else []
+                ),
             ),
             "env": env,
         }
@@ -254,7 +357,8 @@ class CnbSandbox:
         if not sn:
             raise SandboxError(f"CNB 没给出构建号:{data}")
         logger.info("cnb sandbox %s: %s", sn, data.get("buildLogUrl") or "")
-        return CnbHandles(sn=sn, branch=self.branch, repo=self.repo)
+        return CnbHandles(sn=sn, artifact_id=artifact_id, branch=self.branch, repo=self.repo)
+
 
     async def handshake(self, handle: CnbHandles) -> bool:
         """构建到终态了没有。没到就是还在跑。"""
@@ -374,16 +478,12 @@ class CnbSandbox:
         if self.object_storage is None:
             logger.info("cnb %s: 没配 object_storage,%s 取不回来", handle.sn, name)
             return None
-        key = f"{handle.sn}/{name}"
+        key = f"{handle.artifact_id or handle.sn}/{name}"
         return await self.object_storage.get(key)
 
 
 class CnbObjectStorage:
-    """两边的公共中转:签名地址由平台出,沙箱按地址 PUT 产物。
-
-    平台只签两个键(报告、改动包),沙箱也只往这两个键里放东西。桶里还留着
-    别人写的别的对象不要紧:平台不列桶,只取自己签过的那两个。
-    """
+    """S3 兼容对象存储;平台签 URL,沙箱只拿 URL,不拿桶凭据。"""
 
     def __init__(
         self,
@@ -391,35 +491,109 @@ class CnbObjectStorage:
         endpoint: str,
         bucket: str,
         prefetch_url: str = "",
-        access_key: str = "",
-        secret_key: str = "",
+        access_key: str,
+        secret_key: str,
+        region: str = "us-east-1",
+        session_token: str = "",
+        expires_s: int = 900,
     ) -> None:
+        if not all((endpoint.strip(), bucket.strip(), access_key.strip(), secret_key.strip())):
+            raise SandboxError("对象存储配置不完整:需要 endpoint/bucket/access_key/secret_key")
+        if not 1 <= expires_s <= 604800:
+            raise SandboxError("对象存储签名有效期必须在 1..604800 秒之间")
         self.endpoint = endpoint.rstrip("/")
         self.bucket = bucket.strip("/")
         self.prefetch_url = prefetch_url.rstrip("/")
         self.access_key = access_key
         self.secret_key = secret_key
+        self.region = region
+        self.session_token = session_token
+        self.expires_s = expires_s
+
+    @staticmethod
+    def _sign(key: bytes, value: str) -> bytes:
+        return hmac.new(key, value.encode("utf-8"), hashlib.sha256).digest()
+
+    def url_for(self, key: str, method: str) -> str:
+        """按 AWS Signature V4 签一个只允许单键、单方法和限时访问的 URL。"""
+        method = method.upper()
+        if method not in ("GET", "PUT"):
+            raise ValueError("对象存储只允许签 GET/PUT")
+        parsed = urlsplit(self.endpoint)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise SandboxError("对象存储 endpoint 必须是 http(s) URL")
+        now = datetime.now(timezone.utc)
+        day = now.strftime("%Y%m%d")
+        stamp = now.strftime("%Y%m%dT%H%M%SZ")
+        scope = f"{day}/{self.region}/s3/aws4_request"
+        path = f"{parsed.path.rstrip('/')}/{self.bucket}/{key}"
+        canonical_uri = quote(path, safe="/-_.~")
+        query = {
+            "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+            "X-Amz-Credential": f"{self.access_key}/{scope}",
+            "X-Amz-Date": stamp,
+            "X-Amz-Expires": str(self.expires_s),
+            "X-Amz-SignedHeaders": "host",
+        }
+        if self.session_token:
+            query["X-Amz-Security-Token"] = self.session_token
+        canonical_query = urlencode(sorted(query.items()))
+        canonical = chr(10).join(
+            (
+                method,
+                canonical_uri,
+                canonical_query,
+                f"host:{parsed.netloc}" + chr(10),
+                "host",
+                "UNSIGNED-PAYLOAD",
+            )
+        )
+        to_sign = chr(10).join(
+            (
+                "AWS4-HMAC-SHA256",
+                stamp,
+                scope,
+                hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+            )
+        )
+        date_key = self._sign(f"AWS4{self.secret_key}".encode("utf-8"), day)
+        region_key = self._sign(date_key, self.region)
+        service_key = self._sign(region_key, "s3")
+        signing_key = self._sign(service_key, "aws4_request")
+        signature = hmac.new(signing_key, to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
+        return urlunsplit(
+            (
+                parsed.scheme,
+                parsed.netloc,
+                canonical_uri,
+                f"{canonical_query}&X-Amz-Signature={signature}",
+                "",
+            )
+        )
+
+    def download_url(self, key: str) -> str:
+        return self.url_for(key, "GET")
+
+    def upload_url(self, key: str) -> str:
+        return self.url_for(key, "PUT")
 
     async def put(self, key: str, data: bytes) -> str:
-        """平台自己往桶里放一份(交进去的包走这条路)。返回一个沙箱够得着的地址。"""
-
-        url = f"{self.endpoint}/{self.bucket}/{key}"
+        """平台上传输入包,返回沙箱可 GET 的签名地址。"""
+        url = self.upload_url(key)
         async with httpx.AsyncClient(timeout=300) as client:
             response = await client.put(url, content=data)
         if response.status_code >= 400:
             raise SandboxError(f"对象存储 PUT 失败({response.status_code}):{response.text[:200]}")
-        return f"{self.prefetch_url}/{key}"
+        return self.download_url(key)
 
     async def get(self, key: str) -> bytes | None:
-        url = f"{self.endpoint}/{self.bucket}/{key}"
+        url = self.download_url(key)
         async with httpx.AsyncClient(timeout=120) as client:
             response = await client.get(url)
         if response.status_code == 404:
             return None
         if response.status_code >= 400:
-            raise SandboxError(
-                f"对象存储 GET 失败({response.status_code}):{response.text[:200]}"
-            )
+            raise SandboxError(f"对象存储 GET 失败({response.status_code}):{response.text[:200]}")
         return response.content
 
 

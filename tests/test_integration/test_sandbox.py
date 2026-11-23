@@ -19,8 +19,6 @@ import pytest
 from engine.harness import blobs, sandbox as sandbox_mod
 from engine.harness.adapter import REPORT_NAME
 from engine.harness.cnb_sandbox import (
-    CHANGES_ARCHIVE,
-    INBOX,
     CnbHandles,
     CnbSandbox,
     build_config,
@@ -31,7 +29,6 @@ from engine.harness.sandbox import (
     LocalSandbox,
     Sandbox,
     SandboxError,
-    SandboxResult,
     SshSandbox,
 )
 
@@ -168,7 +165,7 @@ def test_a_non_utf8_file_is_refused_by_name(tmp_path):
 def test_the_changes_come_back_and_the_platform_counts_them(tmp_path):
     """改动由平台对着基线数:沙箱只负责把文件带回来。"""
 
-    from engine.harness import run_harness, workspace as ws
+    from engine.harness import workspace as ws
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -202,8 +199,8 @@ def test_the_script_stages_the_package_and_flattens_the_checkout():
     assert "--skip-old-files" in text
     # 出口地址这类变量也写进沙箱里那份 .harness-env
     assert ".harness-env" in text
-    # 命令在平台的工作区里跑
-    assert text.strip().endswith('cd "$GWEI_WORKSPACE"')
+    # 命令在平台的工作区里跑,退出码在报告上传之前保存
+    assert 'cd "$GWEI_WORKSPACE"\nstatus=0\ndsh -\nstatus=$?\nexit "$status"' in text
 
 
 def test_the_pipeline_config_carries_the_stage_by_reference():
