@@ -1,6 +1,76 @@
 {
   "components": {
     "schemas": {
+      "AdminRequestDTO": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Payload",
+            "type": "object"
+          },
+          "permission": {
+            "title": "Permission",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "goal",
+          "step",
+          "permission",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AdminRequestDTO",
+        "type": "object"
+      },
+      "AdminRequestListDTO": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRequestDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "AdminRequestListDTO",
+        "type": "object"
+      },
       "BootstrapCurrentWorkspaceDTO": {
         "properties": {
           "resource_scopes": {
@@ -3007,6 +3077,34 @@
         "title": "SettingsDTO",
         "type": "object"
       },
+      "SetupActionDTO": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "route": {
+            "title": "Route",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "route"
+        ],
+        "title": "SetupActionDTO",
+        "type": "object"
+      },
       "SetupDTO": {
         "properties": {
           "display_name": {
@@ -3033,6 +3131,116 @@
           "password"
         ],
         "title": "SetupDTO",
+        "type": "object"
+      },
+      "SetupPlanDTO": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "recommended_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SetupActionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SetupStepDTO"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "title",
+          "steps",
+          "complete",
+          "checked_at"
+        ],
+        "title": "SetupPlanDTO",
+        "type": "object"
+      },
+      "SetupStepDTO": {
+        "properties": {
+          "action": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Action",
+            "type": "object"
+          },
+          "admin_permission": {
+            "default": "",
+            "title": "Admin Permission",
+            "type": "string"
+          },
+          "check": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Check",
+            "type": "object"
+          },
+          "form": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Form",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "requires": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Requires",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status"
+        ],
+        "title": "SetupStepDTO",
         "type": "object"
       },
       "StartDTO": {
@@ -4904,6 +5112,220 @@
           }
         },
         "summary": "Dashboard Canary"
+      }
+    },
+    "/api/goals/requests": {
+      "get": {
+        "operationId": "requests_api_goals_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRequestListDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Requests"
+      }
+    },
+    "/api/goals/requests/{request_id}/complete": {
+      "post": {
+        "operationId": "complete_request_api_goals_requests__request_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRequestDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Request"
+      }
+    },
+    "/api/goals/{goal}/plan": {
+      "get": {
+        "operationId": "plan_api_goals__goal__plan_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "title": "Goal",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupPlanDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan"
+      }
+    },
+    "/api/goals/{goal}/steps/{step_id}/admin-requests": {
+      "post": {
+        "operationId": "request_admin_api_goals__goal__steps__step_id__admin_requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "title": "Goal",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRequestDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Admin"
+      }
+    },
+    "/api/goals/{goal}/steps/{step_id}/recheck": {
+      "post": {
+        "operationId": "recheck_api_goals__goal__steps__step_id__recheck_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "goal",
+            "required": true,
+            "schema": {
+              "title": "Goal",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupPlanDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Recheck"
       }
     },
     "/api/health": {

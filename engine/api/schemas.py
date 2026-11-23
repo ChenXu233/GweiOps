@@ -344,6 +344,51 @@ class ChangeListDTO(BaseModel):
     total: int
 
 
+class SetupActionDTO(BaseModel):
+    key: str
+    label: str
+    route: str
+    reason: str = ""
+
+
+class SetupStepDTO(BaseModel):
+    id: str
+    title: str
+    status: str
+    reason: str = ""
+    requires: list[str] = []
+    form: dict[str, Any] = {}
+    check: dict[str, Any] = {}
+    admin_permission: str = ""
+    action: dict[str, Any] = {}
+
+
+class SetupPlanDTO(BaseModel):
+    goal: str
+    title: str
+    steps: list[SetupStepDTO]
+    complete: bool
+    recommended_action: SetupActionDTO | None = None
+    checked_at: str
+    stale: bool = False
+
+
+class AdminRequestDTO(BaseModel):
+    id: str
+    goal: str
+    step: str
+    permission: str
+    status: str
+    payload: dict[str, Any] = {}
+    created_at: str
+    updated_at: str
+
+
+class AdminRequestListDTO(BaseModel):
+    items: list[AdminRequestDTO]
+    total: int
+
+
 class ResourceLinkDTO(BaseModel):
     kind: str
     direction: str

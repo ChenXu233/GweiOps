@@ -105,6 +105,26 @@ export const PluginsApi = {
   rescan: () => api.post('/api/plugins/rescan'),
 }
 
+export const GoalsApi = {
+  plan: (goal: string) => api.get('/api/goals/{goal}/plan', { path: { goal } }),
+  recheck: (goal: string, step: string) =>
+    api.post('/api/goals/{goal}/steps/{step_id}/recheck', {
+      path: { goal, step_id: step },
+      body: {},
+    }),
+  requests: async () => (await api.get('/api/goals/requests')).items,
+  requestAdmin: (goal: string, step: string) =>
+    api.post('/api/goals/{goal}/steps/{step_id}/admin-requests', {
+      path: { goal, step_id: step },
+      body: {},
+    }),
+  completeRequest: (id: string) =>
+    api.post('/api/goals/requests/{request_id}/complete', {
+      path: { request_id: id },
+      body: {},
+    }),
+}
+
 export const BundlesApi = {
   list: () => api.get('/api/plugins/bundles'),
   install: (release: string) => api.post('/api/plugins/bundles/install', { body: { release } }),

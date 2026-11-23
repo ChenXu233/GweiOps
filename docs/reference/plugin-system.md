@@ -64,8 +64,11 @@ ui:
 | `effects` | 能力的效果声明,见[效果声明](#效果声明) |
 | `ui.widgets` | 声明式卡片;slot 为插槽名,kind 为 metric 或 list,span 为 1–4 |
 | `ui.pages` | iframe 页面;entry 缺省 index.html,禁止绝对路径、`..` 与反斜杠 |
+| `setup` | Goal/SetupPlan:`goal / title / steps[]`,每步声明 `id / title / form / check`,可带 `requires / admin_permission / action`;支持 `always / scope_configured / repo_connected / issues_synced` 检查 |
 | `effects` | 效果声明:execute / undo / window / verify,核心加载期校验 |
 | `default_enabled` | 部署未显式选择时是否加载;false 表示备选项 |
+
+`setup.steps` 形成依赖 DAG,未知检查、缺失依赖与循环都在计划生成时拒绝。`GET /api/goals/{goal}/plan` 用当前工作区配置、仓库、议题和 Actor 权限现算状态;缓存过期只标 `stale`,`recheck` 才重新检查。权限不足时生成 `admin_requests` 持久化协作请求。新来源插件只声明目标、步骤、表单和检查即可复用 `/setup` 向导与全站唯一推荐动作。
 
 ## 注册表
 

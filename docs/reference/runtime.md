@@ -491,6 +491,11 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/instance/plugins/{name}/enable`、`/disable` | 部署维护身份启停共享运行时并持久化部署决定;保留各租户授权,权限为 `plugins.deployment.write` |
 | POST | `/api/plugins/rescan` | 部署维护身份重扫插件目录:新出现的按决定启用,删掉的停用 |
 | GET | `/api/metrics` | 指标快照 |
+| GET | `/api/goals/{goal}/plan` | 从启用插件 setup 声明生成步骤、表单、检查与唯一推荐动作;过期只标 `stale` |
+| POST | `/api/goals/{goal}/steps/{step}/recheck` | 重新执行事实检查并返回新 SetupPlan |
+| GET | `/api/goals/requests` | 当前工作区管理员协作请求 |
+| POST | `/api/goals/{goal}/steps/{step}/admin-requests` | 权限不足时生成可追踪请求;同一步 pending 请求幂等复用 |
+| POST | `/api/goals/requests/{id}/complete` | 管理员将请求标为 completed |
 | GET | `/api/resources`、`/api/resources/{id}` | 通用资源与关系读取;项目/仓库是兼容 kind,按 `changes.read` 与 RLS 收窄 |
 | POST | `/api/resources` | 创建任意 kind 的资源,可带父资源 contains 关系;按 `changes.approve` 与资源/父 slug 授权 |
 | POST | `/api/resources/{id}/relations` | 在当前工作区两个资源间建立有向关系;按 `changes.approve` 与源资源 slug 授权 |

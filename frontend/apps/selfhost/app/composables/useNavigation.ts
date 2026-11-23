@@ -42,6 +42,7 @@ export const navGroups: NavGroup[] = [
   {
     title: '接入',
     items: [
+      { to: '/setup', label: '开通向导', icon: 'settings', hint: '按真实检查完成来源接入' },
       { to: '/repos', label: '仓库', icon: 'repos', hint: '这个工作区里有哪些仓库' },
       { to: '/signals', label: '信号源', icon: 'signals', hint: '从哪儿接收外部信号' },
       { to: '/marketplace', label: '插件', icon: 'plugins', hint: '能力由插件提供' },

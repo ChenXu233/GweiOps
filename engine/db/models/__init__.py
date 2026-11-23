@@ -22,6 +22,7 @@ from .registration import (
 )
 from .quota import QuotaUsage
 from .api_key import ApiKey
+from .admin_request import AdminRequest
 from .invitation import Invitation
 from .console_session import ConsoleMessageRow, ConsoleSessionRow
 
@@ -53,6 +54,7 @@ __all__ = [
     "ExternalIdentity",
     "QuotaUsage",
     "ApiKey",
+    "AdminRequest",
     "Invitation",
     "ConsoleMessageRow",
     "ConsoleSessionRow",

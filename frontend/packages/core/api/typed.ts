@@ -20,7 +20,9 @@ type RoutesWith<M extends Method> = {
 
 type JsonBody<Op> = Op extends { responses: { 200: { content: { 'application/json': infer B } } } }
   ? B
-  : never
+  : Op extends { responses: { 202: { content: { 'application/json': infer B } } } }
+    ? B
+    : never
 
 /** 某个 路径 × 方法 的 200 响应体类型。 */
 export type ResponseOf<P extends RoutesWith<M>, M extends Method> = Paths[P] extends Record<

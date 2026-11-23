@@ -656,6 +656,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Requests */
+        get: operations["requests_api_goals_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/requests/{request_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Request */
+        post: operations["complete_request_api_goals_requests__request_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan */
+        get: operations["plan_api_goals__goal__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal}/steps/{step_id}/admin-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Admin */
+        post: operations["request_admin_api_goals__goal__steps__step_id__admin_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/goals/{goal}/steps/{step_id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck */
+        post: operations["recheck_api_goals__goal__steps__step_id__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1757,6 +1842,37 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminRequestDTO */
+        AdminRequestDTO: {
+            /** Created At */
+            created_at: string;
+            /** Goal */
+            goal: string;
+            /** Id */
+            id: string;
+            /**
+             * Payload
+             * @default {}
+             */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Permission */
+            permission: string;
+            /** Status */
+            status: string;
+            /** Step */
+            step: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /** AdminRequestListDTO */
+        AdminRequestListDTO: {
+            /** Items */
+            items: components["schemas"]["AdminRequestDTO"][];
+            /** Total */
+            total: number;
+        };
         /** BootstrapCurrentWorkspaceDTO */
         BootstrapCurrentWorkspaceDTO: {
             /**
@@ -3515,6 +3631,20 @@ export interface components {
             /** Teamname */
             teamName: string;
         };
+        /** SetupActionDTO */
+        SetupActionDTO: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Route */
+            route: string;
+        };
         /** SetupDTO */
         SetupDTO: {
             /**
@@ -3526,6 +3656,70 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** SetupPlanDTO */
+        SetupPlanDTO: {
+            /** Checked At */
+            checked_at: string;
+            /** Complete */
+            complete: boolean;
+            /** Goal */
+            goal: string;
+            recommended_action?: components["schemas"]["SetupActionDTO"] | null;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** Steps */
+            steps: components["schemas"]["SetupStepDTO"][];
+            /** Title */
+            title: string;
+        };
+        /** SetupStepDTO */
+        SetupStepDTO: {
+            /**
+             * Action
+             * @default {}
+             */
+            action: {
+                [key: string]: unknown;
+            };
+            /**
+             * Admin Permission
+             * @default
+             */
+            admin_permission: string;
+            /**
+             * Check
+             * @default {}
+             */
+            check: {
+                [key: string]: unknown;
+            };
+            /**
+             * Form
+             * @default {}
+             */
+            form: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Requires
+             * @default []
+             */
+            requires: string[];
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /**
          * StartDTO
@@ -4834,6 +5028,163 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CanaryListDTO"];
+                };
+            };
+        };
+    };
+    requests_api_goals_requests_get: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRequestListDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_request_api_goals_requests__request_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRequestDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_api_goals__goal__plan_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupPlanDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_admin_api_goals__goal__steps__step_id__admin_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRequestDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recheck_api_goals__goal__steps__step_id__recheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupPlanDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

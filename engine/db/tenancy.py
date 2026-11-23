@@ -63,6 +63,7 @@ def isolated_tables() -> dict[str, str]:
         "plugin_settings": f"tenant = {tenant}",
         "plugin_tenancy": f"tenant = {tenant}",
         "api_keys": f"tenant = {tenant}",
+        "admin_requests": f"tenant_id::text = {tenant}",
         "console_sessions": f"tenant = {tenant}",
         "console_messages": f"tenant = {tenant}",
         # ---- 带 tenant_id ----

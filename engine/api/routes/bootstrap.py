@@ -27,6 +27,7 @@ router = APIRouter()
 _FEATURES = (
     ("issues", "议题", "/issues", "changes.read"),
     ("changes", "变更账本", "/changes", "changes.read"),
+    ("setup", "开通向导", "/setup", "settings.read"),
     ("repos", "仓库", "/repos", "settings.read"),
     ("signals", "信号源", "/signals", "settings.read"),
     ("marketplace", "插件", "/marketplace", "plugins.read"),
@@ -88,8 +89,13 @@ async def _actor_payload(request: Request, current: str) -> dict[str, Any]:
 
 
 def _recommended(
-    current: str, setup: dict[str, Any] | None, request: Request
+    current: str,
+    setup: dict[str, Any] | None,
+    request: Request,
+    goal_action: dict[str, str] | None = None,
 ) -> BootstrapRecommendedActionDTO:
+    if goal_action:
+        return BootstrapRecommendedActionDTO(**goal_action)
     if not current:
         return BootstrapRecommendedActionDTO(
             key="workspace", label="选择或创建工作区", route="/workspaces", reason="先确定数据边界"
@@ -143,6 +149,11 @@ async def bootstrap(request: Request) -> BootstrapDTO:
                 setup = await onboarding_status(session, tenant_id, settings=config.settings)
     elif current:
         setup_error = "缺少权限 settings.read"
+    goal_action = None
+    if current and _can(request, "settings.read"):
+        from engine.goals.service import recommended_goal_action
+
+        goal_action = await recommended_goal_action(request, current)
     health = await health_check()
     return BootstrapDTO(
         actor=actor,
@@ -155,7 +166,7 @@ async def bootstrap(request: Request) -> BootstrapDTO:
             setup_error=setup_error,
         ),
         features=_visible_features(request),
-        recommended_action=_recommended(current, setup, request),
+        recommended_action=_recommended(current, setup, request, goal_action),
     )
 
 
