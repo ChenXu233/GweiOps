@@ -1,6 +1,7 @@
 # engine/change_unit/__init__.py
 """变更单元 —— 平台唯一的状态对象。"""
 
+from .canary import CanaryResult, CanaryStage, run_canary
 from .errors import EffectNotApplied
 from .evaluation import HistoryComparison, HistoryOutcome, HistoryRatio, compare_history
 from .model import (
@@ -64,6 +65,9 @@ __all__ = [
     "HistoryOutcome",
     "HistoryRatio",
     "compare_history",
+    "CanaryResult",
+    "CanaryStage",
+    "run_canary",
     "DEFAULT_LOOKBACK",
     "EXECUTE",
     "BLOCK",

@@ -55,7 +55,7 @@
 - 发布效果打到的下游是 `binding` 参数(出厂默认 `local`,按层覆盖),与部署默认的 `DEFAULT_BINDING` 分别配置。配置写法与层次语义见上。
 - 租户默认与仓库行在控制台的「设置 → 发布配置」页面读写(`GET/PUT/DELETE /api/settings/release` 及其子路径);页面展示合并后的生效值兜底,留空不产生覆盖。也可以 API/SQL 直写 plugin_settings。
 - **项目默认**是第四层,落在 `project_settings.defaults`(`PUT /api/projects/{slug}/settings`):一个项目下几个仓库共享同一套发布策略,不必每行抄一遍。位置在租户默认之后、仓库行之前,所以仓库行仍然能例外。解析是同步函数(工作流步骤里到处在调),读的是 `config` 里的一份快照,由写入接口与启动流程各刷一次。载荷里只有仓库全名时,项目 slug 从快照反查(`repo_slug → project_slug`)。
-- 一次发布就是一个单元、一步切换;分阶段发布见[工作分解](../plan/wbs.md)的「发布形态」。
+- 单步发布沿用 release workflow 的一个变更单元;`engine.change_unit.run_canary` 按共享 intent 逐阶段执行,每阶段独立落账,未通过时逆序回退此前 kept 阶段,链路按 incident 查询。
 - 来源适配器与新增来源的方式见[插件系统](plugin-system.md#webhook-适配器);回评只在来源适配器声明了 `comment.create` 时发生,没有就只写事故报告,不拿 GitHub 去回 GitLab 的仓库。
 - 当前默认只启用 GitHub 适配器,合并触发因此只有 GitHub PR;GitLab MR 与 CNB 的适配器是预留位(`default_enabled: false`),打开后走同一条链路。
 
