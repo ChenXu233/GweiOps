@@ -235,8 +235,51 @@ def _save_file_tenant(tenant: str, values: dict[str, bool]) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
 
 
+async def all_rows() -> list[TenancyRow]:
+    """全部工作区的授权对象,仅供启动时重建生命周期快照。"""
+    if _uses_file_backend():
+        import json
+
+        path = _file_path()
+        if not path.exists():
+            return []
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            return []
+        return [
+            TenancyRow(tenant=str(tenant), plugin=str(plugin), enabled=bool(enabled))
+            for tenant, bucket in data.items()
+            if isinstance(bucket, dict)
+            for plugin, enabled in bucket.items()
+        ]
+
+    from sqlalchemy import select
+
+    from engine.db.engine import async_session_factory, reset_tenant, use_tenant
+    from engine.db.models.plugin_tenancy import PluginTenancy
+
+    token = use_tenant("*")
+    try:
+        async with async_session_factory() as session:
+            found = (await session.execute(select(PluginTenancy))).scalars().all()
+    finally:
+        reset_tenant(token)
+    return [
+        TenancyRow(
+            tenant=row.tenant,
+            plugin=row.plugin,
+            enabled=bool(row.enabled),
+            updated_by=row.updated_by or "",
+            updated_at=row.updated_at or "",
+        )
+        for row in found
+    ]
+
+
 __all__ = [
     "TABLE",
+    "all_rows",
     "TenancyRow",
     "TenancyUnavailable",
     "ensure_schema",

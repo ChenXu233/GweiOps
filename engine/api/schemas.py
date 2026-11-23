@@ -212,6 +212,29 @@ class PluginWidgetDTO(BaseModel):
     plugin: str | None = None
 
 
+class PluginLifecycleObjectDTO(BaseModel):
+    kind: str
+    plugin: str
+    scope: str
+    workspace: str = ""
+    resource: str = ""
+    state: str
+    attributes: dict[str, Any] = {}
+    updated_at: str = ""
+
+
+class PluginLifecycleDTO(BaseModel):
+    release: PluginLifecycleObjectDTO | None = None
+    installation: PluginLifecycleObjectDTO | None = None
+    activation: PluginLifecycleObjectDTO | None = None
+    grant: PluginLifecycleObjectDTO | None = None
+    bindings: list[PluginLifecycleObjectDTO] = []
+    runtime: PluginLifecycleObjectDTO | None = None
+    status: str
+    blocking_issues: list[str] = []
+    next_action: str = ""
+
+
 class PluginDTO(BaseModel):
     """一个被发现过的插件。
 
@@ -233,6 +256,7 @@ class PluginDTO(BaseModel):
     instances: list[str] = []
     reason: str = ""
     error: str = ""
+    lifecycle: PluginLifecycleDTO | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -482,7 +482,8 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/settings/scopes` | 系统域与插件声明的配置项:要填什么、填了没有、缺什么、出厂默认;`owner` 分系统与插件两组。值只按字段自己的 `expose` 回显 |
 | PUT | `/api/settings/scopes/{scope}` | 写一组配置值,存业务库、推给声明该 scope 的插件并立即生效;`push_error` 说推失败的原因(值仍然存下了) |
 | DELETE | `/api/settings/scopes/{scope}/{key}` | 删掉一个键并重推;删的是调用方租户的覆盖值,读的时候落回公共值 |
-| GET | `/api/plugins`、`/api/plugins/widgets` | 插件清单(含未启用的,带 `enabled` / `platform_available` / `tenant_enabled` / `reason`)/ 两层都成立的插件的插槽声明 |
+| GET | `/api/plugins`、`/api/plugins/widgets` | 插件清单(含未启用的,带 `enabled` / `platform_available` / `tenant_enabled` / `reason` 与生命周期读模型)/ 两层都成立的插件的插槽声明 |
+| GET | `/api/plugins/{name}/lifecycle` | 六类生命周期对象及当前工作区的可用性、阻塞原因和下一步;只读,需 `plugins.read` |
 | POST | `/api/plugins/{name}/enable`、`/disable` | 只启停**本租户**授权,不操作共享运行时;平台没提供的返回 409 |
 | POST | `/api/instance/plugins/{name}/enable`、`/disable` | 部署维护身份启停共享运行时并持久化部署决定;保留各租户授权,权限为 `plugins.deployment.write` |
 | POST | `/api/plugins/rescan` | 部署维护身份重扫插件目录:新出现的按决定启用,删掉的停用 |

@@ -1424,6 +1424,16 @@
             "title": "Instances",
             "type": "array"
           },
+          "lifecycle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginLifecycleDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1475,6 +1485,139 @@
           "description"
         ],
         "title": "PluginDTO",
+        "type": "object"
+      },
+      "PluginLifecycleDTO": {
+        "properties": {
+          "activation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginLifecycleObjectDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bindings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PluginLifecycleObjectDTO"
+            },
+            "title": "Bindings",
+            "type": "array"
+          },
+          "blocking_issues": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocking Issues",
+            "type": "array"
+          },
+          "grant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginLifecycleObjectDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "installation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginLifecycleObjectDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_action": {
+            "default": "",
+            "title": "Next Action",
+            "type": "string"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginLifecycleObjectDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PluginLifecycleObjectDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PluginLifecycleDTO",
+        "type": "object"
+      },
+      "PluginLifecycleObjectDTO": {
+        "properties": {
+          "attributes": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Attributes",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "plugin": {
+            "title": "Plugin",
+            "type": "string"
+          },
+          "resource": {
+            "default": "",
+            "title": "Resource",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "default": "",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "workspace": {
+            "default": "",
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "plugin",
+          "scope",
+          "state"
+        ],
+        "title": "PluginLifecycleObjectDTO",
         "type": "object"
       },
       "PluginPageDTO": {
@@ -5138,6 +5281,46 @@
           }
         },
         "summary": "Enable Plugin"
+      }
+    },
+    "/api/plugins/{name}/lifecycle": {
+      "get": {
+        "description": "卡片与详情共用的六类对象;只读,不在请求中补写快照。",
+        "operationId": "plugin_lifecycle_api_plugins__name__lifecycle_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginLifecycleDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plugin Lifecycle"
       }
     },
     "/api/plugins/{name}/ui/{file_path}": {

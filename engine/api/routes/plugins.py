@@ -22,8 +22,8 @@ from engine.api.auth import (
     require_deployment,
     workspace_access,
 )
-from engine.api.schemas import MetricDTO, PluginDTO, PluginWidgetDTO
-from engine.plugin_manager import enablement, tenancy
+from engine.api.schemas import MetricDTO, PluginDTO, PluginLifecycleDTO, PluginWidgetDTO
+from engine.plugin_manager import enablement, lifecycle, tenancy
 from engine.plugin_manager.registry import registry
 from engine.shared.metrics import metrics
 
@@ -36,8 +36,11 @@ def _requested_tenant(request: Request) -> str:
     return workspace_access(request) or ""
 
 
-def _plugin_dto(state, tenant: str) -> PluginDTO:
+async def _plugin_dto(state, tenant: str, objects=None) -> PluginDTO:
     manifest = state.manifest
+    if objects is None:
+        objects = await lifecycle.load(tenant)
+    lifecycle_model = lifecycle.snapshot(state, tenant, objects, registry)
     return PluginDTO(
         name=manifest.name,
         version=manifest.version,
@@ -52,6 +55,7 @@ def _plugin_dto(state, tenant: str) -> PluginDTO:
         instances=state.instances,
         reason=state.reason,
         error=state.error,
+        lifecycle=lifecycle_model,
     )
 
 
@@ -71,7 +75,23 @@ async def list_plugins(request: Request) -> list[PluginDTO]:
     """
     require(request, "plugins.read")
     tenant = _requested_tenant(request)
-    return [_plugin_dto(state, tenant) for state in registry.states(tenant=tenant)]
+    objects = await lifecycle.load(tenant)
+    return [
+        await _plugin_dto(state, tenant, objects)
+        for state in registry.states(tenant=tenant)
+    ]
+
+
+@router.get("/api/plugins/{name}/lifecycle")
+async def plugin_lifecycle(name: str, request: Request) -> PluginLifecycleDTO:
+    """卡片与详情共用的六类对象;只读,不在请求中补写快照。"""
+
+    require(request, "plugins.read")
+    tenant = _requested_tenant(request)
+    _require_discovered(name)
+    state = _state_of(name, tenant)
+    objects = await lifecycle.load(tenant)
+    return PluginLifecycleDTO(**lifecycle.snapshot(state, tenant, objects, registry))
 
 
 @router.get("/api/plugins/widgets")
@@ -122,7 +142,7 @@ async def enable_plugin(name: str, request: Request) -> PluginDTO:
     _require_platform_offers(name)
 
     await _remember_tenant(name, True, tenant, by_of(request, ""))
-    return _plugin_dto(_state_of(name, tenant), tenant)
+    return await _plugin_dto(_state_of(name, tenant), tenant)
 
 
 @router.post("/api/plugins/{name}/disable")
@@ -131,7 +151,7 @@ async def disable_plugin(name: str, request: Request) -> PluginDTO:
     tenant = _requested_tenant(request)
     _require_discovered(name)
     await _remember_tenant(name, False, tenant, by_of(request, ""))
-    return _plugin_dto(_state_of(name, tenant), tenant)
+    return await _plugin_dto(_state_of(name, tenant), tenant)
 
 
 @router.post("/api/instance/plugins/{name}/enable")
@@ -165,7 +185,8 @@ async def _set_deployment_plugin(name: str, enabled: bool, request: Request) -> 
     except Exception as e:  # noqa: BLE001 - 状态接口会保留启动错误
         logger.error("部署级插件 %s 启停失败: %s", name, e, exc_info=True)
         raise HTTPException(status_code=500, detail=f"{name} 运行时启停失败:{e}") from e
-    return _plugin_dto(_state_of(name), "")
+    await lifecycle.reconcile(registry, by=by_of(request, ""))
+    return await _plugin_dto(_state_of(name), "")
 
 
 @router.post("/api/plugins/rescan")
@@ -178,6 +199,7 @@ async def rescan_plugins(request: Request) -> dict:
         state = _state_of(name)
         if state is not None and state.enabled:
             await registry.enable(name)
+    await lifecycle.reconcile(registry, by=by_of(request, ""))
     return outcome
 
 
@@ -210,6 +232,9 @@ async def _remember_tenant(name: str, enabled: bool, tenant: str, by: str) -> No
         logger.warning("租户 %s 的插件授权没存下来(%s=%s)", tenant, name, enabled, exc_info=True)
         raise HTTPException(status_code=503, detail="租户插件授权保存失败,共享运行时未改变") from e
     registry.set_tenant_decisions(tenant, {name: enabled})
+    await lifecycle.save(
+        "grant", name, "granted" if enabled else "revoked", workspace=tenant, by=by
+    )
 
 
 @router.get("/api/plugins/{name}/ui/{file_path:path}")

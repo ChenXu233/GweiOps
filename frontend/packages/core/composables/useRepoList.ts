@@ -12,7 +12,7 @@ function toPlugin(m: PluginManifestDTO): Plugin {
     description: m.description,
     author: 'official',
     price: null,
-    enabled: m.enabled === true,
+    enabled: m.lifecycle ? m.lifecycle.status === 'available' : m.enabled === true,
     platform_available: m.platform_available !== false,
     tenant_enabled: m.tenant_enabled !== false,
     reason: m.reason ?? '',
@@ -22,6 +22,7 @@ function toPlugin(m: PluginManifestDTO): Plugin {
     type: m.type,
     capabilities: m.capabilities ?? [],
     pageTitle: m.pages?.[0]?.title || undefined,
+    lifecycle: m.lifecycle ?? undefined,
   }
 }
 

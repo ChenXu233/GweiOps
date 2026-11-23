@@ -127,6 +127,14 @@ async def lifespan(app: FastAPI):
     # 全部实例就位之后统一 on_startup:进程内与进程外一视同仁
     await registry.launch()
 
+    # 生命周期对象在启动时落快照;读取 API 只读,不在 GET 里补写。
+    try:
+        from engine.plugin_manager import lifecycle
+
+        await lifecycle.reconcile(registry)
+    except Exception:  # noqa: BLE001 - 实时状态仍可读,快照失败不伪装成持久化成功
+        logger.warning("插件生命周期快照没有持久化", exc_info=True)
+
     # 插件自己声明的配置有缺项就点名
     for scope in config.list_scopes():
         missing = config.validate_scope(scope.name, config.settings.default_tenant_slug)

@@ -9,6 +9,23 @@ const { hrefFor: scopedTo } = useWorkspaces()
 
 const { can } = useAuth()
 const canManage = computed(() => can('plugins.write'))
+const LIFECYCLE_LABELS: Record<string, string> = {
+  not_installed: '待安装',
+  needs_configuration: '待配置',
+  needs_grant: '待授权',
+  needs_binding: '待绑定',
+  degraded: '已降级',
+  error: '运行异常',
+  available: '可用',
+}
+function lifecycleLabel(status?: string): string {
+  return LIFECYCLE_LABELS[status || ''] || '状态未知'
+}
+function lifecycleClass(status?: string): string {
+  if (status === 'available') return 'chip-ok'
+  if (status === 'error' || status === 'degraded') return 'chip-warn'
+  return ''
+}
 
 function forgot(reason: string): string {
   return reason || '未启用'
@@ -86,10 +103,10 @@ function forgot(reason: string): string {
           </span>
           <span
             class="chip"
-            :class="plugin.error ? 'chip-warn' : plugin.enabled ? 'chip-ok' : ''"
-            :title="plugin.error || plugin.reason"
+            :class="plugin.lifecycle ? lifecycleClass(plugin.lifecycle.status) : plugin.error ? 'chip-warn' : plugin.enabled ? 'chip-ok' : ''"
+            :title="plugin.lifecycle?.blocking_issues.join('；') || plugin.error || plugin.reason"
           >
-            {{ plugin.error ? '起不来' : plugin.enabled ? '已启用' : '未启用' }}
+            {{ plugin.lifecycle ? lifecycleLabel(plugin.lifecycle.status) : plugin.error ? '起不来' : plugin.enabled ? '已启用' : '未启用' }}
           </span>
         </div>
 
@@ -98,6 +115,10 @@ function forgot(reason: string): string {
           {{ plugin.description }}
         </p>
 
+        <p v-if="plugin.lifecycle" class="mt-2 text-[11px] leading-relaxed text-ink-faint">
+          {{ plugin.lifecycle.blocking_issues.join('；') || 'release / activation / grant / runtime 均已就绪' }}
+        </p>
+        <template v-else>
         <p v-if="plugin.error" class="mt-2 font-mono text-[11px] text-coral">
           {{ plugin.error }}
         </p>
@@ -114,6 +135,7 @@ function forgot(reason: string): string {
         <p v-else-if="plugin.instances.length" class="mt-2 font-mono text-[11px] text-ink-faint">
           实例 {{ plugin.instances.join(', ') }}
         </p>
+        </template>
 
         <div class="mt-3 flex flex-wrap gap-1">
           <span
@@ -148,9 +170,9 @@ function forgot(reason: string): string {
             :title="!plugin.platform_available
               ? '平台没提供这个插件,先在部署里打开它'
               : canManage ? '' : '需要 plugins.write 权限'"
-            @click="setEnabled(plugin.id, !plugin.enabled)"
+            @click="setEnabled(plugin.id, !plugin.tenant_enabled)"
           >
-            {{ toggling === plugin.id ? '…' : plugin.enabled ? '停用' : '启用' }}
+            {{ toggling === plugin.id ? '…' : plugin.tenant_enabled ? '撤销授权' : '授权' }}
           </button>
         </div>
       </article>

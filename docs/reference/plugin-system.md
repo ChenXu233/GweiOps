@@ -123,6 +123,15 @@ ui:
 - 改不动的一处取舍:**关掉插件不结束已开的会话**这件事在助手那条链上单独收口,
   见[控制台助手](runtime.md#控制台助手)。
 
+## 生命周期读模型
+
+`release / installation / activation / grant / binding / runtime` 是六类独立对象,统一存在 `plugin.lifecycle` 配置 scope 的 JSON 值里。release、installation、activation 与共享 runtime 属实例层;grant 带工作区;binding 同时带工作区与资源目标。读取只返回当前工作区及其实例级对象,不把别的工作区授权或绑定带出来。
+
+- 启动、授权、部署启停和目录重扫时由 `engine/plugin_manager/lifecycle.py` 落快照;`GET` 不补写。
+- `GET /api/plugins` 的每项带 `lifecycle`,`GET /api/plugins/{name}/lifecycle` 返回同一份读模型,卡片与详情不需要各自拼状态。
+- 当前配置缺项、部署激活、工作区授权、资源绑定与运行错误会在读取时重新求值;`status` 为 `not_installed / needs_configuration / needs_grant / needs_binding / degraded / error / available`,`blocking_issues` 与 `next_action` 给出对应原因和下一步。
+- 存储读不到时返回实时状态的未持久化投影,而不是把"读不到"伪装成空对象或可用。
+
 ## 插件读库
 
 插件读的是"它干活需要的事实",写世界的路径仍然只有出口一条。这件事拆成两层强制:

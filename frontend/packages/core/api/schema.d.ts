@@ -1089,6 +1089,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plugins/{name}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Lifecycle
+         * @description 卡片与详情共用的六类对象;只读,不在请求中补写快照。
+         */
+        get: operations["plugin_lifecycle_api_plugins__name__lifecycle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plugins/{name}/ui/{file_path}": {
         parameters: {
             query?: never;
@@ -2571,6 +2591,7 @@ export interface components {
              * @default []
              */
             instances: string[];
+            lifecycle?: components["schemas"]["PluginLifecycleDTO"] | null;
             /** Name */
             name: string;
             /**
@@ -2602,6 +2623,64 @@ export interface components {
              * @default []
              */
             widgets: components["schemas"]["PluginWidgetDTO"][];
+        };
+        /** PluginLifecycleDTO */
+        PluginLifecycleDTO: {
+            activation?: components["schemas"]["PluginLifecycleObjectDTO"] | null;
+            /**
+             * Bindings
+             * @default []
+             */
+            bindings: components["schemas"]["PluginLifecycleObjectDTO"][];
+            /**
+             * Blocking Issues
+             * @default []
+             */
+            blocking_issues: string[];
+            grant?: components["schemas"]["PluginLifecycleObjectDTO"] | null;
+            installation?: components["schemas"]["PluginLifecycleObjectDTO"] | null;
+            /**
+             * Next Action
+             * @default
+             */
+            next_action: string;
+            release?: components["schemas"]["PluginLifecycleObjectDTO"] | null;
+            runtime?: components["schemas"]["PluginLifecycleObjectDTO"] | null;
+            /** Status */
+            status: string;
+        };
+        /** PluginLifecycleObjectDTO */
+        PluginLifecycleObjectDTO: {
+            /**
+             * Attributes
+             * @default {}
+             */
+            attributes: {
+                [key: string]: unknown;
+            };
+            /** Kind */
+            kind: string;
+            /** Plugin */
+            plugin: string;
+            /**
+             * Resource
+             * @default
+             */
+            resource: string;
+            /** Scope */
+            scope: string;
+            /** State */
+            state: string;
+            /**
+             * Updated At
+             * @default
+             */
+            updated_at: string;
+            /**
+             * Workspace
+             * @default
+             */
+            workspace: string;
         };
         /** PluginPageDTO */
         PluginPageDTO: {
@@ -5098,6 +5177,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugin_lifecycle_api_plugins__name__lifecycle_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginLifecycleDTO"];
                 };
             };
             /** @description Validation Error */
