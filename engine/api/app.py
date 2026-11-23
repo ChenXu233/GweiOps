@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from dbos import DBOS, DBOSConfig
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 
 from engine.api.auth import load_tokens, make_middleware, set_auth_required
 from engine.api.routes.auth import router as auth_router
@@ -33,6 +34,7 @@ from engine.plugin_manager import registry
 from engine.shared.config import config
 import engine.workflows.pipeline as pipeline  # noqa: F401 — 导入即注册 DBOS 工作流/步骤
 from engine.shared.system_scopes import register_system_scopes
+from engine.quota.store import QuotaExceeded
 
 # 系统域 scope(注册策略、核验通道、OIDC、配额):注册策略与配额的读取方按
 # scope 取值,先注册它们再进 lifespan,库里那份覆盖才读得到
@@ -231,6 +233,22 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(QuotaExceeded)
+async def quota_exceeded(_request, exc: QuotaExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": str(exc),
+            "quota": {
+                "resource": exc.limit.resource,
+                "used": exc.used,
+                "limit": exc.limit.amount,
+                "window_hours": exc.limit.window_hours,
+            },
+        },
+    )
 
 app.include_router(health_router)
 app.include_router(auth_router)

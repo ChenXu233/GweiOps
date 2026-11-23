@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import uuid
 
 import pytest
 import sqlalchemy as sa
@@ -276,17 +275,29 @@ def test_quota_counts_only_inside_the_window(policy):
     asyncio.run(run())
 
 
-def test_a_zero_limit_refuses_everything(policy):
+def test_a_zero_limit_refuses_everything(policy, monkeypatch):
     """把某租户配额调到 0:新流入队被拒,别的东西不受影响。"""
     from engine.shared.config import config
 
     async def run():
         await _bootstrap()
-        try:
-            await quota_store.check("tenant", "default", "issues")
-            pytest.fail("limit=0 应该拒")
-        except quota_store.QuotaExceeded as exc:
-            assert "issues" in str(exc)
+        from dbos import DBOS
+        from engine.workflows.queue import enqueue_workflow
+
+        writes = []
+
+        async def fake_enqueue(*args):
+            writes.append(args)
+
+        async def issue_triage_workflow(payload):
+            return payload
+
+        monkeypatch.setattr(DBOS, "enqueue_workflow_async", fake_enqueue)
+        with pytest.raises(quota_store.QuotaExceeded, match="issues"):
+            await enqueue_workflow(
+                "gwei-triage", issue_triage_workflow, "zero", {"tenant_slug": "default"}
+            )
+        assert writes == []
         # 没声明的资源照旧 —— 配额是加购项,不是把整站关掉
         assert (await quota_store.check("tenant", "default", "unknown.resource")).unlimited
 

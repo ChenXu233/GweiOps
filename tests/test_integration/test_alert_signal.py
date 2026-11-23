@@ -21,6 +21,17 @@ am_mod = importlib.import_module("plugins.builtin.adapters.alertmanager.plugin")
 TOKEN = "test-token"
 
 
+@pytest.fixture(autouse=True)
+def _allow_queue_quota(monkeypatch):
+    """这些用例只验证 DBOS 入队;配额门本身由 test_queue_quota 覆盖。"""
+    from engine.quota import store as quota_store
+
+    async def check(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(quota_store, "check", check)
+
+
 def _alert(**overrides):
     alert = {
         "status": "firing",

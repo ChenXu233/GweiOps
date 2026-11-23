@@ -18,9 +18,16 @@ from .pipeline import WORKFLOW_QUEUE
 
 
 async def enqueue_workflow(
-    prefix: str, workflow: Any, delivery_id: str, payload: dict
+    prefix: str, workflow: Any, delivery_id: str, payload: dict, *, resource: str | None = None
 ) -> dict:
-    """排进队列,返回这次的工作流 id。"""
+    """先过租户配额,再按投递 ID 与租户分区入队。"""
+    from engine.quota import store as quota_store
+
+    tenant = str(payload["tenant_slug"])
+    selected = resource or (
+        "issues" if getattr(workflow, "__name__", "") == "issue_triage_workflow" else "agent_runs"
+    )
+    await quota_store.check("tenant", tenant, selected, tenant)
     workflow_id = f"{prefix}-{delivery_id}"
     with SetWorkflowID(workflow_id), SetEnqueueOptions(
         queue_partition_key=payload["tenant_slug"]

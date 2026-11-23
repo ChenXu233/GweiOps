@@ -395,7 +395,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - 用量是**落账**不是计数器:`quota_usage` 每笔一行,判定按窗口求和。计数器迟早会和事实对不上,配额是最不该"差一点"的地方。
 - 判定口径见 `engine/quota/store.py` 的 `check`:超了抛 `QuotaExceeded`,消息里带资源、已用、上限与窗口。
 - 页面:`GET /api/quota` 读用量,设置页读写限量,`/api/settings` 的 `issueQuota` 也取真实值。
-- 还没做的:把判定接到入队入口(工作分解 §6.1)。现在有账本与判定,没有拦人的那道门。
+- `enqueue_workflow` 在 DBOS 写入前按当前租户判定:首次议题 triage 计 `issues`,其余工作流计 `agent_runs`;超限统一返回 429,响应带资源、已用、上限和窗口。
 
 ## Redis
 
