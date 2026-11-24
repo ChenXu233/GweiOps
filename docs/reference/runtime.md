@@ -342,6 +342,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 外部 agent 在**自己的沙箱**里处理一次事故,平台只负责交进去、收回来。
 
 - `HARNESS_COMMAND` 是启动命令,`{workspace}` 会替换成沙箱里本次事故的工作区目录。留空 = 不用外部 harness,回落到进程内的 `operator`,再回落到声明式路径。
+- 默认 compose 不挂宿主 `/var/run/docker.sock`。若 `HARNESS_COMMAND` 明确让核心容器执行本机 `docker run`,才叠加 `docker-compose.docker.yml`;这个 override 会赋予完整宿主 Docker 权限,不是常规部署或 OCI 安装的前置条件。
 - `SANDBOX` 决定它**在哪跑**,三选一,换地方不改 `HARNESS_COMMAND`:
 
   | 值 | 边界 | 代码怎么进去 |

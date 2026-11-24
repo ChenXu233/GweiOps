@@ -429,6 +429,30 @@ effects:
 
 界面右下角的[控制台助手](runtime.md#控制台助手)用同一份清单:按会话身份筛一遍,再由会话白名单收窄。给助手加能力就是加能力,不是加接口。
 
+## OCI 离线制品
+
+本地分发使用标准 OCI layout(`oci-layout`、`index.json`、内容寻址 blobs),插件 payload 是确定性 tar+gzip 层。metadata 列出根制品、每个 Manifest v3 的语义摘要和层摘要;Ed25519 签名覆盖根制品、OCI manifest 摘要与 metadata 摘要。安装前同时验证签名、每个 blob 的 SHA-256/大小、清单身份、归档路径和完整 Bundle 依赖闭包;非 Bundle 的外部制品只接受 `endpoint`,核心不导入包里的 Python 代码。
+
+`LocalOCIInstaller` 不调用 Docker 或网络。每个 `name@version` 解到不可变版本目录,全部校验和复制完成后才原子替换 `installations.json`;校验、复制或状态写入失败时,活动 slot 仍指向旧版。重复安装同一版本返回 `changed=false`;升级保留旧版本目录,回滚只切换 slot。卸载把 slot 标为 `uninstalled`,不改变更账本,也不共享删除其他 slot 可能仍在使用的制品。
+
+```bash
+python scripts/oci_package.py build \
+  --plugin-dir dist/leaf --plugin-dir dist/pack \
+  --root pack@1.0.0 --private-key /secure/release-private.pem \
+  --key-id official --output dist/offline-pack
+
+python scripts/oci_package.py install \
+  --package dist/offline-pack --install-root var/oci-install \
+  --trusted-key official=/secure/official-public.pem
+
+python scripts/oci_package.py rollback --install-root var/oci-install --slot pack
+python scripts/oci_package.py uninstall --install-root var/oci-install --slot pack
+```
+
+公钥按 `keyId` 选择,未知 keyId、错误算法和签名覆盖内容不一致都拒绝;私钥不进入制品或仓库。安装后的 `installer.registry(slot)` 重新从活动版本目录构建 `ReleaseRegistry` 并验证全图,不依赖安装进程的内存。
+
+默认 `docker-compose.override.yml` 与 `docker-compose.prod.yml` 都不挂 `/var/run/docker.sock`。只有核心内的本地 harness 确实要执行 `docker run` 时才显式叠加 `docker-compose.docker.yml`;OCI 安装不需要这个 override。
+
 ## 运行时接线
 
 - `app.py` lifespan:装回持久化的启停决定 → `registry.discover()` → 接进程外插件 → `registry.launch()`,失败隔离;
@@ -456,3 +480,4 @@ effects:
 - `tests/test_integration/test_plugin_data.py`:数据声明的加载期判据(外部插件与 `host`)、没声明就没有会话、两参/三参 `execute_task` 都调得通,以及门控部分——策略确实把可见范围收到了本租户、受限角色写不进去。
 - `tests/test_integration/test_grpc_effect_provider.py`:进程外插件当效果提供者——四方法与进程内一致、句柄往返、两种失败分得开、verify 不过照样回滚、示例插件跑完一条完整单元。
 - `tests/test_integration/test_grpc_plugin_config.py`:清单声明的 scope 进配置表、启动后与改配置后推送、只推相关插件、拒收与缺项都说得出、没实现 `configure` 就不推。
+- `tests/test_integration/test_oci_offline_installer.py`:断网安装、完整闭包、Ed25519 验签、blob 摘要、升级回滚、状态写入失败保旧版、卸载留账和默认无 Docker Socket。

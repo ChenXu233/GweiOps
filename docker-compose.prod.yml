@@ -3,8 +3,8 @@
 # 使用方式：docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 #
 # 本文件按"单机自用 / dogfood"写:镜像在本机构建,不依赖外部 registry;
-# 引擎要替事故起 harness 容器,所以挂了宿主 docker.sock。多机部署时把 harness
-# 挪到目标机上,用 HARNESS_COMMAND 指过去,该行即可删除。
+# 默认引擎不挂宿主 docker.sock;本机 harness 确有需要时叠加
+# docker-compose.docker.yml,常规与 OCI 安装保持无 Docker 权限。
 # =============================================================================
 
 services:
@@ -35,8 +35,8 @@ services:
       context: .
       dockerfile: engine/Dockerfile
       args:
-        # 引擎要用 docker CLI 起 harness 容器;纯 API 部署可以设 0
-        INSTALL_DOCKER_CLI: "1"
+        # 核心与 OCI 安装不使用宿主 Docker;本机 harness 是独立 opt-in
+        INSTALL_DOCKER_CLI: "0"
         # 国内构建时在 .env 里给这两个,省掉 apt / pip 的超时
         APT_MIRROR: ${APT_MIRROR:-}
         PIP_INDEX_URL: ${PIP_INDEX_URL:-}
@@ -78,16 +78,10 @@ services:
       # 调一个进程外插件的超时(秒);清单里写 endpoint 的插件走这条
       PLUGINS_GRPC_TIMEOUT_S: ${PLUGINS_GRPC_TIMEOUT_S:-10}
     volumes:
-      # 引擎在容器里,但它要替事故起 harness 容器:这两行是 dogfood 的代价。
-      # 只读挂 docker.sock 做不到(要创建容器),所以这里给的是完整 docker 权限。
-      - /var/run/docker.sock:/var/run/docker.sock
       - harness-workspace:/workspaces
       # 外部插件根:装插件=往 /plugins-extra 放一个 <pkg>/plugin.yaml,然后 POST /api/plugins/rescan。
       # 不用重建镜像——镜像内的 plugins/ 是内置插件,外挂的是部署自己加的。
       - ${PLUGINS_EXTRA_DIR:-./plugins-extra}:/plugins-extra:ro
-    group_add:
-      # 宿主 docker 组 GID;在 .env 里写 DOCKER_GID=$(stat -c %g /var/run/docker.sock)
-      - "${DOCKER_GID:-999}"
     restart: unless-stopped
     logging:
       driver: "json-file"

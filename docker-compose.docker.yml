@@ -1,0 +1,11 @@
+# 可选:只在确实让核心内的本地 harness 执行 docker run 时叠加。
+# 用法:docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.docker.yml up -d
+# 这会给引擎完整宿主 Docker 权限;OCI 安装与常规运行不要使用本文件。
+services:
+  engine:
+    build:
+      args:
+        INSTALL_DOCKER_CLI: "1"
+    user: "0:0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

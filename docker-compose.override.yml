@@ -20,12 +20,10 @@ services:
       context: .
       dockerfile: engine/Dockerfile
       args:
-        # harness 要在引擎里执行 docker run(见 HARNESS_COMMAND)
-        INSTALL_DOCKER_CLI: "1"
+        # 默认引擎不持有 Docker 权限;本机 harness 用 docker-compose.docker.yml
+        INSTALL_DOCKER_CLI: "0"
     container_name: gwei-engine-dev
-    # dev: 要读宿主 docker.sock、写共享工作区卷,非 root 用户没有这个权限。
-    # 生产镜像仍然以 gwei 用户运行;harness 由宿主机/别的机器执行,不靠容器内 docker。
-    user: "0:0"
+    # 默认保持镜像的 gwei 非特权用户,不挂宿主 docker.sock。
     depends_on:
       postgres:
         condition: service_healthy
@@ -39,9 +37,6 @@ services:
       - ./engine:/app/engine
       - ./plugins:/app/plugins
       - ./deploy/grpc-plugin-demo:/plugins-extra/grpc-plugin-demo:ro
-      # dev 专用:让引擎能替事故起一个 harness 容器。
-      # 生产不该这么跑——把 harness 放在宿主机或另一台机器上,引擎只发命令。
-      - /var/run/docker.sock:/var/run/docker.sock
       # harness 工作区:引擎与 harness 容器挂同一个卷,路径两边一致
       - harness-workspace:/workspaces
     command: ["--reload", "--reload-dir", "/app/engine", "--reload-dir", "/app/plugins"]
