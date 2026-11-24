@@ -23,7 +23,7 @@
 | `alert_triage_workflow` | 监控告警 firing | 归化信号 → 有 `incident.handle` 提供者就整场交给 agent,否则 `intent.propose` → 效果单元(没有补丁、没有回评) |
 | `scheduled_scan_workflow` | 清单里声明的周期(DBOS 调度器) | 跑到点的能力 → 有结果就转成 `source=scan` 的信号交给 `alert_triage_workflow`;没结果就什么都不做 |
 
-- 持久化:DBOS 状态在 Postgres 的 `dbos` schema;重启后未完成工作流从断点恢复。
+- 持久化:DBOS 状态在 Postgres 的 `dbos` schema;重启后未完成工作流从断点恢复。`GWEI_TEST_DATABASE_URL` 门控的 `test_dbos_replay_keeps_one_business_event_and_one_downstream_call` 同时验证同 workflow 重入与 runner 重放:`change_events` 只有一行,下游执行仍只有一次。
 - **声明式定义优先**:启用插件的 `workflows` 可响应 `issue.triage / issue.comment / issue.merge`;当前投递有匹配定义时走 `WorkflowRuntime`,没有匹配才走表中的静态 DBOS 工作流。选择按 SemVer 版本、priority 依次取高,工作区与 binding 只精确匹配;同版本同优先级有多个候选直接拒绝,不按插件名猜。
 - **运行中版本固定**:每次运行存完整定义快照、插件版本、当前 step 游标、上下文、事件和 `unit_ids` 到租户隔离的 `workflow-runs` scope。恢复只走快照后续游标,不切换到新定义;每步用 `workflow:{run_id}:tool:{index}` 幂等键,账本 id 连续累积。`workflow-deliveries` 持久化投递 → Run 关系,Redis 去重过期后也不重复起跑。
 - 队列:`gwei-agents`,`partition_concurrency=4`;入队必须带 `queue_partition_key=tenant_slug`(缺 key 会静默入队,幂等由 `SetWorkflowID` 兜底)。

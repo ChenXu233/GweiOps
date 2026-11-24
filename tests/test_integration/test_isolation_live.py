@@ -24,8 +24,6 @@ requires_postgres = pytest.mark.skipif(
 def _ensure_schema() -> str:
     """在独立库上把迁移跑到头。与 test_plugin_data 的做法一致:策略是迁移给的,
     `create_all` 建出来的裸表测不出真东西。"""
-    import logging.config
-
     import sqlalchemy as sa
 
     url = os.environ["GWEI_TEST_DATABASE_URL"]
@@ -43,25 +41,26 @@ def _ensure_schema() -> str:
     finally:
         admin.dispose()
 
-    fresh = str(sa.engine.make_url(url).set(database=name))
-    from alembic import command
-    from alembic.config import Config
+    fresh = sa.engine.make_url(url).set(database=name).render_as_string(hide_password=False)
+    import subprocess
+    import sys
 
     root = __import__("pathlib").Path(__file__).resolve().parents[2]
-    cfg = Config(str(root / "engine" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(root / "engine" / "migrations"))
-    previous = os.environ.get("DATABASE_URL")
-    os.environ["DATABASE_URL"] = fresh
-    real_file_config = logging.config.fileConfig
-    logging.config.fileConfig = lambda *a, **k: None
-    try:
-        command.upgrade(cfg, "head")
-    finally:
-        logging.config.fileConfig = real_file_config
-        if previous is None:
-            os.environ.pop("DATABASE_URL", None)
-        else:
-            os.environ["DATABASE_URL"] = previous
+    environment = dict(os.environ)
+    environment["DATABASE_URL"] = sa.engine.make_url(fresh).set(
+        drivername="postgresql+asyncpg"
+    ).render_as_string(hide_password=False)
+    migrated = subprocess.run(
+        [sys.executable, "-m", "alembic", "-c", "engine/alembic.ini", "upgrade", "head"],
+        cwd=root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    if migrated.returncode:
+        raise RuntimeError(migrated.stdout + migrated.stderr)
     return fresh
 
 
@@ -151,6 +150,106 @@ def test_the_manifest_reaches_the_database():
         assert recorded == set(isolated_tables())
     finally:
         engine.dispose()
+        drop = sa.create_engine(
+            sa.engine.make_url(os.environ["GWEI_TEST_DATABASE_URL"]).set(database="gwei_admin"),
+            isolation_level="AUTOCOMMIT",
+        )
+        name = sa.engine.make_url(fresh).database
+        try:
+            with drop.connect() as conn:
+                conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}"'))
+        finally:
+            drop.dispose()
+
+
+@requires_postgres
+@pytest.mark.asyncio
+async def test_dbos_replay_keeps_one_business_event_and_one_downstream_call():
+    import sqlalchemy as sa
+    from dbos import DBOS, DBOSConfig, SetWorkflowID
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from engine.change_unit import ChangeUnit, Effect, Policy, Window, apply
+    from engine.db.change_ledger import DbLedger
+
+    fresh = await asyncio.to_thread(_ensure_schema)
+    sync_engine = sa.create_engine(fresh)
+    async_url = sa.engine.make_url(fresh).set(
+        drivername="postgresql+asyncpg"
+    ).render_as_string(hide_password=False)
+    async_engine = create_async_engine(async_url)
+    sessions = async_sessionmaker(async_engine, expire_on_commit=False)
+    ledger = DbLedger(sessions)
+
+    class Provider:
+        binding = "local"
+        tenant = ""
+
+        def __init__(self):
+            self.executes = 0
+
+        async def window(self, effect, handle):
+            return Window(seconds=300)
+
+        async def execute(self, task, args):
+            self.executes += 1
+            return {"handle": "replay-handle"}
+
+        async def verify(self, effect, handle):
+            return True, {"verified": True}
+
+        async def undo(self, task, args, handle):
+            return {}
+
+    provider = Provider()
+    key = "dbos-replay-" + uuid.uuid4().hex
+    unit = ChangeUnit(
+        intent={"summary": "DBOS replay"},
+        effect=Effect(task="ping", args={}, undo_task="undo_ping", capability="replay.ping"),
+        tenant="acme",
+        binding="local",
+        incident_id="dbos-replay",
+        idempotency_key=key,
+    )
+    payload = unit.to_dict()
+    policy = Policy(autonomous_capabilities=("replay.ping",))
+    DBOS.destroy(destroy_registry=True)
+    try:
+        DBOS(config=DBOSConfig(name="gwei-replay-test", system_database_url=fresh))
+        DBOS.launch()
+
+        @DBOS.step()
+        async def apply_step():
+            current = ChangeUnit.from_dict(payload)
+            return (await apply(current, provider, ledger, policy=policy)).to_dict()
+
+        @DBOS.workflow()
+        async def replay_workflow():
+            return await apply_step()
+
+        queue = "gwei-replay-test-queue"
+        await DBOS.register_queue_async(queue, worker_concurrency=1)
+        workflow_id = "dbos-replay-" + uuid.uuid4().hex
+        for _ in range(2):
+            with SetWorkflowID(workflow_id):
+                await DBOS.enqueue_workflow_async(queue, replay_workflow)
+        result = await asyncio.wait_for(DBOS.get_result_async(workflow_id), timeout=60)
+        assert result["verdict"] == "kept"
+        assert provider.executes == 1
+
+        replayed = await apply(ChangeUnit.from_dict(payload), provider, ledger, policy=policy)
+        assert replayed.reason.startswith("重放:")
+        assert provider.executes == 1
+        with sync_engine.connect() as conn:
+            count = conn.execute(
+                sa.text("SELECT count(*) FROM change_events WHERE idempotency_key = :key"),
+                {"key": key},
+            ).scalar_one()
+        assert count == 1
+    finally:
+        DBOS.destroy(destroy_registry=True)
+        await async_engine.dispose()
+        sync_engine.dispose()
         drop = sa.create_engine(
             sa.engine.make_url(os.environ["GWEI_TEST_DATABASE_URL"]).set(database="gwei_admin"),
             isolation_level="AUTOCOMMIT",
