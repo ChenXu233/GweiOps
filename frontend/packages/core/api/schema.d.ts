@@ -1294,6 +1294,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plugins/{name}/binding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Bind Plugin */
+        put: operations["bind_plugin_api_plugins__name__binding_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugins/{name}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plugin Detail
+         * @description 一个详情的独立降级:配置或审计故障不吞掉基本生命周期。
+         */
+        get: operations["plugin_detail_api_plugins__name__detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plugins/{name}/disable": {
         parameters: {
             query?: never;
@@ -1348,6 +1385,23 @@ export interface paths {
         get: operations["plugin_lifecycle_api_plugins__name__lifecycle_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plugins/{name}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Plugin */
+        post: operations["test_plugin_api_plugins__name__test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3264,6 +3318,11 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PluginBindingDTO */
+        PluginBindingDTO: {
+            /** Binding */
+            binding: string;
+        };
         /**
          * PluginDTO
          * @description 一个被发现过的插件。
@@ -3332,6 +3391,55 @@ export interface components {
              */
             widgets: components["schemas"]["PluginWidgetDTO"][];
         };
+        /** PluginDetailDTO */
+        PluginDetailDTO: {
+            bundle?: components["schemas"]["BundlePlanDTO"] | null;
+            /**
+             * Bundle Error
+             * @default
+             */
+            bundle_error: string;
+            /**
+             * Configuration Error
+             * @default
+             */
+            configuration_error: string;
+            /**
+             * Logs
+             * @default []
+             */
+            logs: components["schemas"]["PluginLogDTO"][];
+            /**
+             * Logs Error
+             * @default
+             */
+            logs_error: string;
+            plugin: components["schemas"]["PluginDTO"];
+            /**
+             * Releases
+             * @default []
+             */
+            releases: string[];
+            /**
+             * Scopes
+             * @default []
+             */
+            scopes: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** PluginHealthCheckDTO */
+        PluginHealthCheckDTO: {
+            /**
+             * Error
+             * @default
+             */
+            error: string;
+            /** Instance */
+            instance: string;
+            /** Ok */
+            ok: boolean;
+        };
         /** PluginLifecycleDTO */
         PluginLifecycleDTO: {
             activation?: components["schemas"]["PluginLifecycleObjectDTO"] | null;
@@ -3390,6 +3498,35 @@ export interface components {
              */
             workspace: string;
         };
+        /** PluginLogDTO */
+        PluginLogDTO: {
+            /** Action */
+            action: string;
+            /**
+             * Actor Name
+             * @default
+             */
+            actor_name: string;
+            /**
+             * Created At
+             * @default
+             */
+            created_at: string;
+            /**
+             * Detail
+             * @default {}
+             */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /**
+             * Target
+             * @default
+             */
+            target: string;
+        };
         /** PluginPageDTO */
         PluginPageDTO: {
             /**
@@ -3402,6 +3539,16 @@ export interface components {
              * @default
              */
             title: string;
+        };
+        /** PluginTestResultDTO */
+        PluginTestResultDTO: {
+            /**
+             * Checks
+             * @default []
+             */
+            checks: components["schemas"]["PluginHealthCheckDTO"][];
+            /** Ok */
+            ok: boolean;
         };
         /** PluginWidgetDTO */
         PluginWidgetDTO: {
@@ -3874,6 +4021,11 @@ export interface components {
             missing: string[];
             /** Name */
             name: string;
+            /**
+             * Owner
+             * @default system
+             */
+            owner: string;
             /**
              * Prefix
              * @default
@@ -6567,6 +6719,72 @@ export interface operations {
             };
         };
     };
+    bind_plugin_api_plugins__name__binding_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginBindingDTO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plugin_detail_api_plugins__name__detail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     disable_plugin_api_plugins__name__disable_post: {
         parameters: {
             query?: never;
@@ -6647,6 +6865,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginLifecycleDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_plugin_api_plugins__name__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginTestResultDTO"];
                 };
             };
             /** @description Validation Error */

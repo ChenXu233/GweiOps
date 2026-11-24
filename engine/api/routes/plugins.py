@@ -16,9 +16,11 @@ from pathlib import PurePosixPath
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from packaging.version import Version
 
 from engine.api.auth import (
     by_of,
+    identity_of,
     require,
     require_deployment,
     workspace_access,
@@ -27,13 +29,20 @@ from engine.api.schemas import (
     BundleInstallDTO,
     BundlePlanDTO,
     MetricDTO,
+    PluginBindingDTO,
+    PluginDetailDTO,
     PluginDTO,
+    PluginHealthCheckDTO,
+    PluginLogDTO,
+    PluginTestResultDTO,
     PluginLifecycleDTO,
     PluginWidgetDTO,
 )
-from engine.plugin_manager import enablement, lifecycle, tenancy
+from engine.auth import audit
+from engine.plugin_manager import bindings, enablement, lifecycle, tenancy
 from engine.plugin_manager.bundle import BundleError
 from engine.plugin_manager.registry import registry
+from engine.api.routes.settings_scopes import list_scopes
 from engine.shared.metrics import metrics
 
 router = APIRouter()
@@ -91,6 +100,125 @@ async def list_plugins(request: Request) -> list[PluginDTO]:
         await _plugin_dto(state, tenant, objects)
         for state in registry.states(tenant=tenant)
     ]
+
+
+@router.get("/api/plugins/{name}/detail")
+async def plugin_detail(name: str, request: Request) -> PluginDetailDTO:
+    """一个详情的独立降级:配置或审计故障不吞掉基本生命周期。"""
+    require(request, "plugins.read")
+    tenant = _requested_tenant(request)
+    _require_discovered(name)
+    state = _state_of(name, tenant)
+    plugin = await _plugin_dto(state, tenant)
+    scopes = []
+    configuration_error = ""
+    try:
+        declared = await list_scopes(request)
+        scopes = [scope.model_dump() for scope in declared if scope.owner == name]
+    except HTTPException as exc:
+        configuration_error = f"配置读取不可用({exc.status_code}):{exc.detail}"
+    except Exception:  # noqa: BLE001 - 配置子系统不拖垮详情
+        logger.warning("插件 %s 的配置详情读取失败", name, exc_info=True)
+        configuration_error = "配置接口暂时不可用,插件生命周期仍可查看"
+    logs = []
+    logs_error = ""
+    try:
+        require(request, "audit.read")
+        entries = await audit.latest(tenant=tenant, limit=100)
+        logs = [
+            PluginLogDTO(**entry)
+            for entry in entries
+            if entry.get("target") == name
+        ]
+    except HTTPException as exc:
+        logs_error = f"日志读取不可用({exc.status_code}):{exc.detail}"
+    except Exception:  # noqa: BLE001 - 审计子系统不拖垮详情
+        logger.warning("插件 %s 的审计详情读取失败", name, exc_info=True)
+        logs_error = "审计接口暂时不可用,插件生命周期仍可查看"
+    bundle = None
+    bundle_error = ""
+    if state.manifest.type.value == "bundle":
+        try:
+            bundle = BundlePlanDTO(**registry.releases.plan(state.release))
+        except Exception as exc:  # noqa: BLE001 - Bundle 展示独立降级
+            bundle_error = str(exc)
+    releases = sorted(
+        (
+            release
+            for release, record in registry.releases.records.items()
+            if record.manifest.name == name
+        ),
+        key=lambda release: Version(registry.releases.records[release].manifest.version),
+        reverse=True,
+    )
+    return PluginDetailDTO(
+        plugin=plugin,
+        scopes=scopes,
+        configuration_error=configuration_error,
+        logs=logs,
+        logs_error=logs_error,
+        bundle=bundle,
+        bundle_error=bundle_error,
+        releases=releases or [state.release],
+    )
+
+
+@router.post("/api/plugins/{name}/test")
+async def test_plugin(name: str, request: Request) -> PluginTestResultDTO:
+    require(request, "plugins.write")
+    tenant = _requested_tenant(request)
+    _require_discovered(name)
+    state = _state_of(name, tenant)
+    checks = []
+    for key in state.instances:
+        instance = registry.get(key)
+        if instance is None:
+            checks.append(PluginHealthCheckDTO(instance=key, ok=False, error="实例不存在"))
+            continue
+        try:
+            healthy = await asyncio.wait_for(instance.health_check(), timeout=5.0)
+            checks.append(PluginHealthCheckDTO(instance=key, ok=bool(healthy), error="" if healthy else "health_check 返回 false"))
+        except Exception as exc:  # noqa: BLE001 - 当前实例失败如实返回
+            checks.append(PluginHealthCheckDTO(instance=key, ok=False, error=str(exc)[:240]))
+    result = PluginTestResultDTO(ok=bool(checks) and all(check.ok for check in checks), checks=checks)
+    await audit.record(
+        "plugin.test",
+        identity=identity_of(request),
+        target=name,
+        detail={"ok": result.ok, "checks": [check.model_dump() for check in checks]},
+    )
+    return result
+
+
+@router.put("/api/plugins/{name}/binding")
+async def bind_plugin(name: str, body: PluginBindingDTO, request: Request) -> PluginDetailDTO:
+    require_deployment(request, "plugins.deployment.write")
+    _require_discovered(name)
+    previous = {
+        key: getattr(registry.get(key), "binding", "")
+        for state in registry.states()
+        if state.manifest.name == name
+        for key in state.instances
+    }
+    if not previous:
+        raise HTTPException(status_code=409, detail=f"{name} 没有可绑定的运行实例")
+    try:
+        registry.set_binding(name, body.binding)
+        await bindings.save(name, body.binding, by=by_of(request, ""))
+    except Exception as exc:  # noqa: BLE001 - 持久化失败恢复原目标
+        for key, binding in previous.items():
+            instance = registry.get(key)
+            if instance is not None:
+                instance.binding = binding
+        raise HTTPException(status_code=503, detail="资源绑定保存失败,已恢复原目标") from exc
+    await lifecycle.reconcile(registry, by=by_of(request, ""))
+    await audit.record(
+        "plugin.bind",
+        identity=identity_of(request),
+        target=name,
+        detail={"binding": body.binding},
+    )
+    return await plugin_detail(name, request)
 
 
 @router.get("/api/plugins/bundles")
@@ -285,6 +413,9 @@ async def rescan_plugins(request: Request) -> dict:
     """重扫插件目录:新出现的按决定启用,磁盘上没了的停用,已在跑且没变的不动。"""
     require_deployment(request, "plugins.deployment.write")
     outcome = registry.rescan()
+    from engine.plugin_manager import bindings
+
+    await bindings.apply(registry)
     # 重扫之后把新出现且该启用的实例启动起来
     for name in outcome["added"]:
         state = _state_of(name)

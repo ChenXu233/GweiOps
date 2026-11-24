@@ -25,6 +25,7 @@
 import importlib
 import logging
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -716,6 +717,24 @@ class PluginRegistry:
             if len(keys) == 1
             else self.releases.get(key)
         )
+
+    def set_binding(self, name: str, binding: str, *, required: bool = True) -> bool:
+        """覆盖同名清单全部运行实例的目标;不改不可变制品清单。"""
+        binding = binding.strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}", binding):
+            raise ValueError("binding 必须是 1..64 位字母数字开头，可含 _ . : -")
+        changed = False
+        for state in self.states():
+            if state.manifest.name != name:
+                continue
+            for key in state.instances:
+                instance = self._instances.get(key)
+                if instance is not None:
+                    instance.binding = binding
+                    changed = True
+        if required and not changed:
+            raise LookupError(f"{name} 没有可绑定的运行实例")
+        return changed
 
     def manifest(self, name: str) -> Manifest | None:
         """按清单名取清单;**也接受实例键**,这两种名字在调用方眼里常被混用。"""

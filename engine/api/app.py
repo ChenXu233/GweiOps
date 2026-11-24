@@ -118,6 +118,10 @@ async def lifespan(app: FastAPI):
     )
 
     registry.discover()
+    from engine.plugin_manager import bindings
+
+    # 资源目标覆盖必须先于启动与后续效果解析恢复;读不到就不能悄悄落到旧目标。
+    await bindings.apply(registry)
 
     # 进程外插件(PLUGINS_GRPC)也走同一条注册路径,只是实例换成一个远程代理
     from engine.plugin_manager.grpc_loader import register_grpc_plugins

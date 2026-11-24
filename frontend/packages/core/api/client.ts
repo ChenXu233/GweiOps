@@ -102,6 +102,10 @@ export const PluginsApi = {
     api.post('/api/plugins/{name}/enable', { path: { name } }),
   disable: (name: string) =>
     api.post('/api/plugins/{name}/disable', { path: { name } }),
+  detail: (name: string) => api.get('/api/plugins/{name}/detail', { path: { name } }),
+  test: (name: string) => api.post('/api/plugins/{name}/test', { path: { name } }),
+  bind: (name: string, binding: string) =>
+    api.put('/api/plugins/{name}/binding', { path: { name }, body: { binding } }),
   rescan: () => api.post('/api/plugins/rescan'),
 }
 

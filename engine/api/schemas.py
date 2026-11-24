@@ -238,6 +238,41 @@ class BundlePlanDTO(BaseModel):
     activation_order: list[str] = []
 
 
+class PluginBindingDTO(BaseModel):
+    binding: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]*$")
+
+
+class PluginHealthCheckDTO(BaseModel):
+    instance: str
+    ok: bool
+    error: str = ""
+
+
+class PluginTestResultDTO(BaseModel):
+    ok: bool
+    checks: list[PluginHealthCheckDTO] = []
+
+
+class PluginLogDTO(BaseModel):
+    id: int
+    actor_name: str = ""
+    action: str
+    target: str = ""
+    detail: dict[str, Any] = {}
+    created_at: str = ""
+
+
+class PluginDetailDTO(BaseModel):
+    plugin: PluginDTO
+    scopes: list[dict[str, Any]] = []
+    configuration_error: str = ""
+    logs: list[PluginLogDTO] = []
+    logs_error: str = ""
+    bundle: BundlePlanDTO | None = None
+    bundle_error: str = ""
+    releases: list[str] = []
+
+
 class BundleInstallDTO(BaseModel):
     release: str = Field(..., min_length=3, max_length=255)
 

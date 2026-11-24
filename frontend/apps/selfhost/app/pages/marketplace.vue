@@ -221,14 +221,13 @@ async function installBundle(release: string) {
 
         <div class="mt-auto flex items-center justify-between border-t border-line/70 pt-3.5">
           <NuxtLink
-            v-if="plugin.pageTitle"
             :to="scopedTo('/plugins/' + encodeURIComponent(plugin.id))"
             class="inline-flex items-center gap-1 text-[12px] font-medium text-ink-soft transition-colors hover:text-ink"
           >
-            打开页面
+            查看详情
             <AppIcon name="external-link" :size="12" />
           </NuxtLink>
-          <span v-else class="font-mono text-[11px] text-ink-faint">v{{ plugin.version }}</span>
+          <span class="font-mono text-[11px] text-ink-faint">v{{ plugin.version }}</span>
 
           <button
             class="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1 text-[11.5px] font-medium transition-colors hover:border-ink/40 disabled:opacity-40"

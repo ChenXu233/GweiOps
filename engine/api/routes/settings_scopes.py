@@ -46,6 +46,7 @@ class ScopeDTO(BaseModel):
     prefix: str = ""
     fields: list[ScopeFieldDTO]
     missing: list[str]
+    owner: str = "system"
 
 
 class ScopeValuesDTO(BaseModel):

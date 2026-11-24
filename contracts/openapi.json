@@ -2016,6 +2016,22 @@
         "title": "PasswordDTO",
         "type": "object"
       },
+      "PluginBindingDTO": {
+        "properties": {
+          "binding": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]*$",
+            "title": "Binding",
+            "type": "string"
+          }
+        },
+        "required": [
+          "binding"
+        ],
+        "title": "PluginBindingDTO",
+        "type": "object"
+      },
       "PluginDTO": {
         "description": "一个被发现过的插件。\n\n启停是两层,DTO 也分两层给:`platform_available` 是部署级(这个部署提供不提供),\n`tenant_enabled` 是租户级(调用者所在租户选没选它),`enabled` = 两者都真。\n一个开关表达不了两件事,所以这里不合并成一个布尔。",
         "properties": {
@@ -2132,6 +2148,91 @@
           "description"
         ],
         "title": "PluginDTO",
+        "type": "object"
+      },
+      "PluginDetailDTO": {
+        "properties": {
+          "bundle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BundlePlanDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bundle_error": {
+            "default": "",
+            "title": "Bundle Error",
+            "type": "string"
+          },
+          "configuration_error": {
+            "default": "",
+            "title": "Configuration Error",
+            "type": "string"
+          },
+          "logs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PluginLogDTO"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "logs_error": {
+            "default": "",
+            "title": "Logs Error",
+            "type": "string"
+          },
+          "plugin": {
+            "$ref": "#/components/schemas/PluginDTO"
+          },
+          "releases": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Releases",
+            "type": "array"
+          },
+          "scopes": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plugin"
+        ],
+        "title": "PluginDetailDTO",
+        "type": "object"
+      },
+      "PluginHealthCheckDTO": {
+        "properties": {
+          "error": {
+            "default": "",
+            "title": "Error",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "instance",
+          "ok"
+        ],
+        "title": "PluginHealthCheckDTO",
         "type": "object"
       },
       "PluginLifecycleDTO": {
@@ -2267,6 +2368,45 @@
         "title": "PluginLifecycleObjectDTO",
         "type": "object"
       },
+      "PluginLogDTO": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor_name": {
+            "default": "",
+            "title": "Actor Name",
+            "type": "string"
+          },
+          "created_at": {
+            "default": "",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Detail",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "target": {
+            "default": "",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action"
+        ],
+        "title": "PluginLogDTO",
+        "type": "object"
+      },
       "PluginPageDTO": {
         "properties": {
           "entry": {
@@ -2281,6 +2421,27 @@
           }
         },
         "title": "PluginPageDTO",
+        "type": "object"
+      },
+      "PluginTestResultDTO": {
+        "properties": {
+          "checks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PluginHealthCheckDTO"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "PluginTestResultDTO",
         "type": "object"
       },
       "PluginWidgetDTO": {
@@ -3158,6 +3319,11 @@
           },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "owner": {
+            "default": "system",
+            "title": "Owner",
             "type": "string"
           },
           "prefix": {
@@ -6961,6 +7127,95 @@
         "summary": "List Widgets"
       }
     },
+    "/api/plugins/{name}/binding": {
+      "put": {
+        "operationId": "bind_plugin_api_plugins__name__binding_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginBindingDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetailDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bind Plugin"
+      }
+    },
+    "/api/plugins/{name}/detail": {
+      "get": {
+        "description": "一个详情的独立降级:配置或审计故障不吞掉基本生命周期。",
+        "operationId": "plugin_detail_api_plugins__name__detail_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginDetailDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plugin Detail"
+      }
+    },
     "/api/plugins/{name}/disable": {
       "post": {
         "operationId": "disable_plugin_api_plugins__name__disable_post",
@@ -7078,6 +7333,45 @@
           }
         },
         "summary": "Plugin Lifecycle"
+      }
+    },
+    "/api/plugins/{name}/test": {
+      "post": {
+        "operationId": "test_plugin_api_plugins__name__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginTestResultDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Plugin"
       }
     },
     "/api/plugins/{name}/ui/{file_path}": {

@@ -148,6 +148,8 @@ v2 清单继续走原有名称注册表;v3 进入 `ReleaseCatalog`,身份为 `na
 - `GET /api/plugins` 的每项带 `lifecycle`,`GET /api/plugins/{name}/lifecycle` 返回同一份读模型,卡片与详情不需要各自拼状态。
 - 当前配置缺项、部署激活、工作区授权、资源绑定与运行错误会在读取时重新求值;`status` 为 `not_installed / needs_configuration / needs_grant / needs_binding / degraded / error / available`,`blocking_issues` 与 `next_action` 给出对应原因和下一步。
 - 存储读不到时返回实时状态的未持久化投影,而不是把"读不到"伪装成空对象或可用。
+- `GET /api/plugins/{name}/detail` 在同一响应里带基本清单、生命周期、属于该插件的配置 scopes、相关审计、Bundle 树和可用版本;配置或审计子系统失败分别给 `configuration_error` / `logs_error`,不隐藏基本生命周期。`POST /api/plugins/{name}/test` 逐运行实例调用真实 `health_check`,不执行效果。
+- `PUT /api/plugins/{name}/binding` 由部署维护身份覆盖同名清单全部运行实例的资源目标,保存到 `plugin-binding-overrides` scope;启动与重扫后重新应用,清单和不可变 release 不被改写。保存失败恢复原目标,后续能力解析立即使用新 binding。
 
 ## 插件读库
 
@@ -481,3 +483,4 @@ python scripts/oci_package.py uninstall --install-root var/oci-install --slot pa
 - `tests/test_integration/test_grpc_effect_provider.py`:进程外插件当效果提供者——四方法与进程内一致、句柄往返、两种失败分得开、verify 不过照样回滚、示例插件跑完一条完整单元。
 - `tests/test_integration/test_grpc_plugin_config.py`:清单声明的 scope 进配置表、启动后与改配置后推送、只推相关插件、拒收与缺项都说得出、没实现 `configure` 就不推。
 - `tests/test_integration/test_oci_offline_installer.py`:断网安装、完整闭包、Ed25519 验签、blob 摘要、升级回滚、状态写入失败保旧版、卸载留账和默认无 Docker Socket。
+- `tests/test_integration/test_plugin_detail.py`:详情独立降级、真实健康测试、配置与审计过滤、资源绑定立即生效、重启恢复和保存失败回退。
