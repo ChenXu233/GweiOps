@@ -444,9 +444,11 @@ class PluginRegistry:
         # 数据声明的判据(外部插件不能读库)要用这个事实。
         source = found.module_name
         if found.manifest.endpoint:
-            from .grpc_loader import make_proxy
+            from .grpc_loader import make_proxy, resolve_manifest_endpoint
 
-            instance = make_proxy(found.manifest, found.manifest.endpoint)
+            endpoint = resolve_manifest_endpoint(found.manifest)
+            found.manifest.endpoint = endpoint
+            instance = make_proxy(found.manifest, endpoint)
             self.register(
                 found.manifest, instance, plugin_dir=found.plugin_dir, source=source
             )

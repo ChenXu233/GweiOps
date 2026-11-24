@@ -1,3 +1,4 @@
+# ruff: noqa: E402
 # tests/test_integration/test_grpc_plugins.py
 """进程外 gRPC 插件:同一条注册路径、能力可解析、挂掉不拖垮核心。
 
@@ -259,7 +260,7 @@ def test_discovery_builds_proxy_for_manifest_with_endpoint(tmp_path, monkeypatch
     reg = PluginRegistry()
     assert reg.discover(builtin_dir=tmp_path) == 1
 
-    provider = reg.best_capability_provider("scan.dependencies")
+    provider = reg.resolve("scan.dependencies", binding="prod")
     assert isinstance(provider, GrpcPluginProxy)
     # 清单里声明的 binding 被抄到实例属性上,按目标的解析才找得到它
     assert provider.binding == "prod"
@@ -379,7 +380,9 @@ def test_demo_plugin_end_to_end(tmp_path):
         reg = PluginRegistry()
         assert reg.discover(builtin_dir=tmp_path) == 1
         result = asyncio.run(
-            reg.run_capability("scan.todos", {"path": str(tmp_path / "code")})
+            reg.run_capability(
+                "scan.todos", {"path": str(tmp_path / "code")}, binding="local"
+            )
         )
         assert result["status"] == "ok"
         assert result["count"] == 1

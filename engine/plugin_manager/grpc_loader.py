@@ -41,7 +41,7 @@ from .manifest import Manifest
 from .registry import PluginRegistry, registry as default_registry
 
 if TYPE_CHECKING:  # 只为注解:运行期不导入,免得插件管理器依赖变更单元
-    from engine.change_unit.model import Effect, Window
+    from engine.change_unit.model import Window
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +375,11 @@ def parse_grpc_targets(raw: str | None = None) -> list[tuple[str, str]]:
         name, _, target = part.partition("=")
         targets.append((name.strip(), target.strip()))
     return targets
+
+
+def resolve_manifest_endpoint(manifest: Manifest, raw: str | None = None) -> str:
+    """部署环境可按插件名覆盖清单 endpoint,且不改变其他声明。"""
+    return dict(parse_grpc_targets(raw)).get(manifest.name, manifest.endpoint)
 
 
 def register_grpc_plugins(

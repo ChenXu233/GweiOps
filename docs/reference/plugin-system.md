@@ -259,8 +259,8 @@ scopes:
 - 一次推一个 scope 的**全量**值,不做增量:增量会让"删掉一个键"与"键未改"在插件侧长得一样。空值不下发。
 - 插件实现 `configure(scope, values, missing)` 收下即可;它抛错就是拒收,核心把失败写进 `GET /api/plugins` 的 `error`(写成"配置没推下去:…"),不让它跟"启动失败"混在一起——插件在跑,差别只是它手里是旧配置。
 - 没实现 `configure` 就不推:进程内插件自己读得到配置表,再送一份只是两份会漂移的事实。
-- **示例**:`deploy/grpc-plugin-demo/`(`server.py` + `plugin.yaml` + 说明),e2e 用例在 `tests/test_integration/test_grpc_plugins.py`。
-- `PLUGINS_GRPC="name=host:port,..."` 是给"临时接一个不在插件目录里的插件"用的兜底:该接法拿不到清单,也就没有任何能力,只能用来确认对面在不在。
+- **示例**:`deploy/grpc-plugin-demo/`(`server.py` + `plugin.yaml` + 说明),e2e 用例在 `tests/test_integration/test_grpc_plugins.py`。默认 `docker-compose.override.yml` 同时启动独立 demo 服务,通过 `/plugins-extra` 挂载清单并用 `PLUGINS_GRPC=demo-remote-scan=grpc-plugin-demo:50055` 覆盖为编排内网地址;引擎等待 demo 健康后启动。
+- `PLUGINS_GRPC="name=host:port,..."` 在清单激活前按插件名覆盖已有 `endpoint`,编排可因此保留清单的全部能力与效果声明;目录里没有同名清单时才退为临时连接,该接法没有能力声明,只能确认对面可达。
 
 ## 周期巡检
 

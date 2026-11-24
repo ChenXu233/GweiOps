@@ -111,7 +111,14 @@ def upgrade() -> None:
     ):
         _add_tenant_column(table)
 
+    covered: list[str] = []
     for table, using in isolated_tables().items():
+        exists = op.get_bind().execute(
+            text("SELECT to_regclass(:name) IS NOT NULL"), {"name": f"public.{table}"}
+        ).scalar()
+        if not exists:
+            continue
+        covered.append(table)
         for statement in _policy_sql(table, using):
             op.execute(statement)
 
@@ -137,7 +144,7 @@ def upgrade() -> None:
         )
     )
     op.execute("DELETE FROM tenancy_policy_manifest")
-    names = ", ".join(f"'{name}'" for name in isolated_tables())
+    names = ", ".join(f"'{name}'" for name in covered)
     op.execute(
         "INSERT INTO tenancy_policy_manifest (table_name) "
         f"SELECT unnest(ARRAY[{names}]::text[])"

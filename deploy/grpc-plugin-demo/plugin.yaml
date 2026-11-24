@@ -6,7 +6,7 @@ name: demo-remote-scan
 version: 0.1.0
 type: action
 description: 进程外扫描插件示例,演示 gRPC 接入形状(数一个目录里的待办标记)
-default_enabled: false
+default_enabled: true
 
 # 核心按 endpoint 连本插件;编排里可用 PLUGINS_GRPC=name=host:port 覆盖
 endpoint: 127.0.0.1:50055

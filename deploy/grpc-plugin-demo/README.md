@@ -10,38 +10,30 @@
 
 字段与失败语义见[插件系统参考](../../docs/reference/plugin-system.md#进程外grpc插件)。
 
-字段与失败语义见[插件系统参考](../../docs/reference/plugin-system.md#进程外grpc插件)。
-
 ## 跑一次
 
 ```bash
-# 1) 起插件进程(仓库根)
-uv run --project engine python deploy/grpc-plugin-demo/server.py
+# 默认开发编排会同时起 postgres、redis、独立 gRPC demo 和引擎。
+# demo 健康后引擎才启动;清单挂到 /plugins-extra,endpoint 覆盖为编排内网服务名。
+docker compose up --build
 
-# 2) 让引擎装上它:清单默认 default_enabled: false,
-#    把 plugin.yaml 拷进插件目录并打开
-cp -r deploy/grpc-plugin-demo plugins/builtin/actions/demo-remote-scan
-#    或者只拷声明、把 endpoint 留下:
-PLUGINS_EXTRA_DIRS=$PWD/deploy PLUGINS_ENABLED=demo-remote-scan \
-  uv run --project engine uvicorn engine.api.app:app --port 8000
-
-# 3) 看它有没有被认出来
-curl -sS localhost:8000/api/plugins | jq '.[] | select(.name=="demo-remote-scan")'
+# 看它有没有被认出来
+curl -sS -H 'x-gwei-token: console-operate-token-2026' localhost:8000/api/plugins | jq '.[] | select(.name=="demo-remote-scan")'
 #    返回值里 capabilities 有 scan.todos,enabled 为 true
 
-# 4) 给它的配置(核心会推下去;插件把它写进印记)
+# 给它的配置(核心会推下去;插件把它写进印记)
 curl -sS -X PUT localhost:8000/api/settings/scopes/demo-remote-scan \
+  -H 'x-gwei-token: console-operate-token-2026' \
   -H 'content-type: application/json' \
   -d '{"values": {"note": "手工验证的印记"}}'
 
-# 5) 当效果用:走出口或 intent 都会落成一个变更单元,
+# 当效果用:走出口或 intent 都会落成一个变更单元,
 #    执行后在目标目录里能看到 <句柄>.gwei-scan.json
 ```
 
-清单里 `default_enabled: false`:不被显式打开就不会加载,`GET /api/plugins`
-会把它列出来并说明原因。
+清单默认启用;它只在部署方把目录放进 `PLUGINS_EXTRA_DIRS` 时被发现。开发编排显式挂载这个目录,生产编排不会因此自动获得 demo。
 
-`PLUGINS_GRPC` 形式的临时接入也给支持(`name=host:port`),但该方式没有清单,
+目录没有清单时,`PLUGINS_GRPC` 也支持临时接入(`name=host:port`),但该方式没有清单,
 也就没有任何能力声明,只能用来确认远端可达。正式接入把 `plugin.yaml` 放进插件目录。
 
 ## 换个语言写
@@ -49,5 +41,6 @@ curl -sS -X PUT localhost:8000/api/settings/scopes/demo-remote-scan \
 `proto/plugin.proto` 就是全部合同,任何有 gRPC 的语言都能照着实现:
 
 ```bash
-protoc -I proto --python_out=. --grpc_python_out=. proto/plugin.proto  # 或任何目标语言
+python scripts/check_proto_languages.py --out build/proto-check  # Python/C++/Java + 描述符
+# Go、Java gRPC、C# 与 Node 加载方式见 proto/README.md
 ```

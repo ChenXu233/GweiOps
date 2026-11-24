@@ -2,6 +2,11 @@ syntax = "proto3";
 
 package gweiops.plugin;
 
+option java_package = "ops.gwei.plugin";
+option java_outer_classname = "PluginProto";
+option go_package = "gweiops/plugin;pluginpb";
+option csharp_namespace = "GweiOps.Plugin";
+
 // ============================================================
 // 插件服务定义
 // ============================================================

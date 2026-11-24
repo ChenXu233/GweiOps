@@ -58,7 +58,7 @@ def upgrade() -> None:
         SELECT id, tenant_id,
                CASE WHEN parent_id IS NULL THEN 'project' ELSE 'repository' END,
                CASE WHEN parent_id IS NULL THEN slug ELSE source || ':' || name END,
-               slug, name, COALESCE(config, '{}'::jsonb), created_at
+               slug, name, COALESCE(config::jsonb, '{}'::jsonb), created_at
         FROM projects
         ON CONFLICT DO NOTHING
         """
@@ -68,7 +68,7 @@ def upgrade() -> None:
         INSERT INTO resource_relations (
             id, tenant_id, from_resource_id, to_resource_id, kind, attributes, created_at
         )
-        SELECT md5(parent.id::text || ':' || child.id::text || ':contains')::uuid,
+        SELECT md5(parent.id::text || child.id::text || 'contains')::uuid,
                child.tenant_id, parent.id, child.id, 'contains', '{}'::jsonb, child.created_at
         FROM projects child
         JOIN projects parent ON parent.id = child.parent_id

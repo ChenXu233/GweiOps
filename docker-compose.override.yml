@@ -26,11 +26,19 @@ services:
     # dev: 要读宿主 docker.sock、写共享工作区卷,非 root 用户没有这个权限。
     # 生产镜像仍然以 gwei 用户运行;harness 由宿主机/别的机器执行,不靠容器内 docker。
     user: "0:0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      grpc-plugin-demo:
+        condition: service_healthy
     ports:
       - "8000:8000"
     volumes:
       - ./engine:/app/engine
       - ./plugins:/app/plugins
+      - ./deploy/grpc-plugin-demo:/plugins-extra/grpc-plugin-demo:ro
       # dev 专用:让引擎能替事故起一个 harness 容器。
       # 生产不该这么跑——把 harness 放在宿主机或另一台机器上,引擎只发命令。
       - /var/run/docker.sock:/var/run/docker.sock
@@ -40,6 +48,8 @@ services:
     environment:
       DATABASE_URL: "postgresql+asyncpg://gwei:gwei@postgres:5432/gwei"
       REDIS_URL: "redis://redis:6379/0"
+      PLUGINS_EXTRA_DIRS: "/plugins-extra"
+      PLUGINS_GRPC: "demo-remote-scan=grpc-plugin-demo:50055"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: gwei
@@ -51,6 +61,36 @@ services:
       # 控制台令牌(dev):web 代理用 operate,harness 用自己那一份。
       # 放在 compose 而不是 .env,是因为 pytest 也会读 .env——开着鉴权会把本地测试全打成 401。
       API_TOKENS: "console-operate-token-2026:default:console:operate,harness-dev-token-2026:default:harness:operate"
+
+  grpc-plugin-demo:
+    build:
+      context: .
+      dockerfile: engine/Dockerfile
+    container_name: gwei-grpc-plugin-demo-dev
+    entrypoint:
+      - python
+      - /app/deploy/grpc-plugin-demo/server.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "50055"
+    expose:
+      - "50055"
+    volumes:
+      - ./deploy/grpc-plugin-demo:/app/deploy/grpc-plugin-demo:ro
+      - grpc-demo-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; s = socket.create_connection(('127.0.0.1', 50055), 2); s.close()"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      - gwei-network
 
   web:
     image: node:22-alpine
@@ -78,6 +118,8 @@ services:
       CI: "true"
 
 volumes:
+  grpc-demo-data:
+    name: gwei-grpc-demo-data
   # harness 工作区:引擎写 task.md、harness 写 report.json,两边看成同一个目录。
   # 用命名卷而不是宿主目录,是因为容器内看不到宿主的盘符路径。
   harness-workspace:

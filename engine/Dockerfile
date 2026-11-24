@@ -75,6 +75,7 @@ COPY --from=builder /install /usr/local
 # Copy application code
 COPY engine/ ./engine/
 COPY plugins/ ./plugins/
+COPY deploy/grpc-plugin-demo/ ./deploy/grpc-plugin-demo/
 
 # Ensure entrypoint is executable
 RUN chmod +x engine/entrypoint.sh
@@ -83,7 +84,7 @@ RUN chmod +x engine/entrypoint.sh
 RUN groupadd -r gwei && useradd -r -g gwei -d /app -s /bin/false gwei \
     && chown -R gwei:gwei /app \
     # harness 工作区:目录先建好并归 gwei,命名卷第一次挂上来会继承这个属主
-    && mkdir -p /workspaces && chown gwei:gwei /workspaces
+    && mkdir -p /workspaces /data && chown gwei:gwei /workspaces /data
 
 USER gwei
 
