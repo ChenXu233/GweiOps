@@ -28,7 +28,7 @@
 - **运行中版本固定**:每次运行存完整定义快照、插件版本、当前 step 游标、上下文、事件和 `unit_ids` 到租户隔离的 `workflow-runs` scope。恢复只走快照后续游标,不切换到新定义;每步用 `workflow:{run_id}:tool:{index}` 幂等键,账本 id 连续累积。`workflow-deliveries` 持久化投递 → Run 关系,Redis 去重过期后也不重复起跑。
 - 队列:`gwei-agents`,`partition_concurrency=4`;入队必须带 `queue_partition_key=tenant_slug`(缺 key 会静默入队,幂等由 `SetWorkflowID` 兜底)。
 - 事件与 Hook 调用放在 DBOS step 内,恢复重放不会重复执行。
-- 周期巡检走 DBOS 自己的调度器,不在 `gwei-agents` 队列上:入队的定时执行不带分区键,调度与幂等由系统库里的 `sched-<调度名>-<点火时刻>` 保证。发现与校验规则见[插件系统](plugin-system.md#周期巡检)。
+- 周期巡检走 DBOS 自己的调度器,不在 `gwei-agents` 队列上:入队的定时执行不带分区键,调度与幂等由系统库里的 `sched-<调度名>-<点火时刻>` 保证。发现与校验规则见[插件系统](plugin-system.md#周期巡检)。真实门控 `test_real_schedule_opens_incident_and_restart_does_not_replay_same_period` 在 Postgres 上确认到点产出已收口事故,重启后同一 workflow id 不重复。
 - 所有来源走同一个入口 `/webhook/<source>`,由各自的适配器验签并翻译:代码托管产事件,监控与巡检产信号。没有一家专用入口,也没有"默认来源"——没装适配器就是 503。
 - Alertmanager 只把 firing 告警翻译成信号,`fingerprint + startsAt` 是重复投递键;共享令牌放在 `X-Gwei-Token`,没配置时入口返回 503。真实 Prometheus → Alertmanager → 引擎的本地验收编排见 [deploy/alertmanager](../../deploy/alertmanager/README.md),其中代理只负责注入这个请求头。
 - **投递只喂已接入的仓库**:仓库是人在仓库页接入的(`PUT /api/repos/{source}/{owner}/{name}`)。代码仓库投递按 `source + 仓库全名` 在显式跨租户只读会话里找唯一接入方;未接入、归属歧义或查询失败都返回 `unconnected`,不起工作流,也不回落到默认工作区。规则与判据见[工作区模型](../explanation/workspace-model.md#21-仓库怎么进工作区)。

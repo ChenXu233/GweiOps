@@ -1,8 +1,8 @@
 # tests/test_integration/test_scheduler.py
 """周期巡检:清单里的周期怎么校验、怎么换算、怎么装进调度器。
 
-这一组都不需要 DBOS 与 Postgres:调度器的写入点由调用方注入,`apply_registry_schedules`
-因此可以在没有系统库的情况下被检查"装了哪些、漏了哪些、删了哪些"。
+清单解析与对账不需要 DBOS:调度器的写入点由调用方注入。末尾的真实门控在
+`GWEI_TEST_DATABASE_URL` 指向的 Postgres 上实际点火、落事故并重启,核对同一周期不重复。
 """
 
 import textwrap
@@ -285,3 +285,146 @@ def test_scan_result_with_wrong_shape_is_a_bug(raw):
 def test_scan_result_missing_subject_or_title_is_a_bug(raw):
     with pytest.raises(ValueError):
         signal_from_scan(raw, capability="scan.deps")
+
+
+requires_postgres = pytest.mark.skipif(
+    not __import__("os").environ.get("GWEI_TEST_DATABASE_URL"),
+    reason="需要 GWEI_TEST_DATABASE_URL 指向可写的 Postgres",
+)
+
+
+@requires_postgres
+@pytest.mark.asyncio
+async def test_real_schedule_opens_incident_and_restart_does_not_replay_same_period(monkeypatch):
+    import asyncio
+    import importlib
+    import os
+
+    import sqlalchemy as sa
+    from dbos import DBOS, DBOSConfig
+    from sqlalchemy import select
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from tests.test_integration.test_isolation_live import _ensure_schema
+
+    from engine.db.models import Incident
+    from engine.plugin_manager import registry
+    from engine.shared.config import config
+
+    fresh = await asyncio.to_thread(_ensure_schema)
+    sync_engine = sa.create_engine(fresh)
+    async_url = sa.engine.make_url(fresh).set(
+        drivername="postgresql+asyncpg"
+    ).render_as_string(hide_password=False)
+    async_engine = create_async_engine(async_url)
+    sessions = async_sessionmaker(async_engine, expire_on_commit=False)
+    monkeypatch.setattr(
+        importlib.import_module("engine.db.engine"), "async_session_factory", sessions
+    )
+    monkeypatch.setattr("engine.workflows.pipeline.async_session_factory", sessions)
+    monkeypatch.setattr(config.settings, "change_ledger_backend", "db")
+    monkeypatch.setattr(config.settings, "harness_command", "")
+    monkeypatch.setattr(registry, "best_capability_provider", lambda _capability: None)
+
+    async def run_capability(capability, params, **_kwargs):
+        if capability == "self.check":
+            return {
+                "subject": "scheduler-live",
+                "title": "真实周期巡检事故",
+                "detail": "DBOS scheduled firing",
+                "severity": "low",
+                "ref": "schedule-live",
+            }
+        raise LookupError(capability)
+
+    monkeypatch.setattr(registry, "run_capability", run_capability)
+
+    class Registry:
+        def manifests(self):
+            return [make_manifest("live", ScheduleDecl(capability="self.check", every_s=1))]
+
+    entries = schedule_inputs(Registry(), tenant="default")
+    name = entries[0]["schedule_name"]
+    DBOS.destroy(destroy_registry=False)
+    try:
+        DBOS(config=DBOSConfig(name="gwei-schedule-live", system_database_url=fresh))
+        DBOS.launch()
+        DBOS.apply_schedules(entries)
+
+        rows = []
+        for _ in range(45):
+            async with sessions() as session:
+                rows = list(
+                    (
+                        await session.execute(
+                            select(Incident).where(Incident.signal_source == "scan")
+                        )
+                    ).scalars()
+                )
+            if any(row.status == "closed" for row in rows):
+                break
+            await asyncio.sleep(1)
+        assert any(row.status == "closed" for row in rows), "真实调度没有产出已收口事故"
+        first_ids = {row.id for row in rows}
+        prefix = f"sched-{name}-%"
+        for _ in range(30):
+            with sync_engine.connect() as conn:
+                scheduled = conn.execute(
+                    sa.text(
+                        "SELECT workflow_uuid, status FROM dbos.workflow_status "
+                        "WHERE workflow_uuid LIKE :prefix"
+                    ),
+                    {"prefix": prefix},
+                ).all()
+            if scheduled and all(row.status == "SUCCESS" for row in scheduled):
+                break
+            await asyncio.sleep(0.5)
+        assert scheduled and all(row.status == "SUCCESS" for row in scheduled)
+        first_workflow_ids = {row.workflow_uuid for row in scheduled}
+
+        DBOS.destroy(destroy_registry=True)
+        importlib.reload(importlib.import_module("engine.workflows.pipeline"))
+        importlib.reload(importlib.import_module("engine.workflows.scan"))
+        monkeypatch.setattr("engine.workflows.pipeline.async_session_factory", sessions)
+        entries = schedule_inputs(Registry(), tenant="default")
+        DBOS(config=DBOSConfig(name="gwei-schedule-live", system_database_url=fresh))
+        DBOS.launch()
+        DBOS.apply_schedules(entries)
+        await asyncio.sleep(2.5)
+
+        async with sessions() as session:
+            restarted = list(
+                (
+                    await session.execute(
+                        select(Incident).where(Incident.signal_source == "scan")
+                    )
+                ).scalars()
+            )
+        assert first_ids <= {row.id for row in restarted}
+        assert len({row.id for row in restarted}) == len(restarted)
+        with sync_engine.connect() as conn:
+            workflow_ids = [
+                row.workflow_uuid
+                for row in conn.execute(
+                    sa.text(
+                        "SELECT workflow_uuid FROM dbos.workflow_status "
+                        "WHERE workflow_uuid LIKE :prefix"
+                    ),
+                    {"prefix": prefix},
+                ).all()
+            ]
+        assert first_workflow_ids <= set(workflow_ids)
+        assert len(set(workflow_ids)) == len(workflow_ids)
+    finally:
+        DBOS.destroy(destroy_registry=True)
+        await async_engine.dispose()
+        sync_engine.dispose()
+        drop = sa.create_engine(
+            sa.engine.make_url(os.environ["GWEI_TEST_DATABASE_URL"]).set(database="gwei_admin"),
+            isolation_level="AUTOCOMMIT",
+        )
+        database = sa.engine.make_url(fresh).database
+        try:
+            with drop.connect() as conn:
+                conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{database}"'))
+        finally:
+            drop.dispose()
