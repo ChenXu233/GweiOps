@@ -232,6 +232,8 @@ async def run_harness(
     timeout_s: int = 1800,
     sandbox: "Sandbox | None" = None,
     checkout_repo: str | Path | None = None,
+    check_command: str = "",
+    check_timeout_s: int = 300,
 ) -> HarnessResult:
     """把这一场交给沙箱,拿回一份报告。
 
@@ -254,7 +256,7 @@ async def run_harness(
     (root / "task.md").write_text(task, encoding="utf-8")
     report_path = root / REPORT_NAME
     # 告诉 agent 报告落在哪:local 是这台机器上的绝对路径,别的沙箱是相对目录。
-    env_report = report_path if provider.name == "local" else REPORT_NAME
+    env_report = str(report_path) if provider.name == "local" else REPORT_NAME
 
     # 沙箱里的路径由提供者定,这里给的是"这一场"的名字,不是宿主机路径:
     # 同一个 task.md 在 local 是绝对路径,在 CNB 是容器里的另一处,agent 不必知道。
@@ -313,6 +315,16 @@ async def run_harness(
     if checkout_repo is not None:
         await _bring_changes(Path(checkout_repo), root, fetched.get(blobs_mod.CHANGES_ARCHIVE))
 
+    had_report = bool(report)
+    # 永远覆盖 agent 自报的 verification:只有通过平台独立执行得到的才算证据。
+    report["verification"] = await _verify_changes(
+        provider,
+        handle,
+        command=check_command or harness_env.get("CHECK_COMMAND", ""),
+        workspace=root,
+        env=env,
+        timeout_s=check_timeout_s,
+    )
     final = HarnessResult(
         report=report,
         exit_code=result.exit_code,
@@ -322,7 +334,7 @@ async def run_harness(
         workspace=str(root),
         entry=entry,
     )
-    if not report:
+    if not had_report:
         final = HarnessResult(
             report=_fallback_report(final),
             exit_code=final.exit_code,
@@ -333,6 +345,39 @@ async def run_harness(
             entry=entry,
         )
     return final
+
+
+async def _verify_changes(
+    provider, handle, *, command: str, workspace: Path, env: dict[str, str], timeout_s: int
+) -> dict[str, Any]:
+    command = command.strip()
+    if not command:
+        return {"status": "missing", "message": "未配置真实检查命令;PR 已创建,代码未验证"}
+    if provider.name != "local":
+        return {
+            "status": "unavailable",
+            "message": f"沙箱 {provider.name} 暂不支持平台独立复检;PR 已创建,代码未验证",
+        }
+    try:
+        result = await provider.invoke(
+            handle,
+            command=command.replace("{workspace}", str(workspace)),
+            env=env,
+            timeout_s=timeout_s,
+        )
+    except Exception as exc:  # noqa: BLE001 - 检查失败不能伪装成通过
+        return {"status": "error", "message": f"检查命令无法执行:{type(exc).__name__}: {exc}"}
+    status = "passed" if result.exit_code == 0 and not result.timed_out else "failed"
+    return {
+        "status": status,
+        "message": "真实检查已通过" if status == "passed" else "真实检查未通过,代码未验证",
+        "command": command,
+        "exit_code": result.exit_code,
+        "timed_out": bool(result.timed_out),
+        "stdout_tail": (result.output or "")[-4000:],
+        "stderr_tail": (result.error or "")[-4000:],
+        "provider": provider.name,
+    }
 
 
 def _report_from(fetched: dict[str, bytes], result: HarnessResult) -> dict[str, Any]:

@@ -2907,6 +2907,13 @@ export interface components {
              * @default
              */
             tenant: string;
+            /**
+             * Verification
+             * @default {}
+             */
+            verification: {
+                [key: string]: unknown;
+            };
         } & {
             [key: string]: unknown;
         };

@@ -1356,6 +1356,12 @@
             "default": "",
             "title": "Tenant",
             "type": "string"
+          },
+          "verification": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Verification",
+            "type": "object"
           }
         },
         "required": [

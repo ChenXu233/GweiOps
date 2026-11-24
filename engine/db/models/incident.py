@@ -36,6 +36,8 @@ class Incident(Base):
     diff: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     # 这一轮本来打算做什么。一个候选都没落下时,轮次上能说清的只有它。
     intent: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # PR 与平台独立检查的证据;status=passed 且 pr.created=true 才算已核验。
+    verification: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     exhausted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 

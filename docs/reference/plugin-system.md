@@ -69,7 +69,7 @@ ui:
 | `effects` | 效果声明:execute / undo / window / verify,核心加载期校验 |
 | `default_enabled` | 部署未显式选择时是否加载;false 表示备选项 |
 
-`setup.steps` 形成依赖 DAG,未知检查、缺失依赖与循环都在计划生成时拒绝。`GET /api/goals/{goal}/plan` 用当前工作区配置、仓库、议题和 Actor 权限现算状态;缓存过期只标 `stale`,`recheck` 才重新检查。权限不足时生成 `admin_requests` 持久化协作请求。新来源插件只声明目标、步骤、表单和检查即可复用 `/setup` 向导与全站唯一推荐动作。
+`setup.steps` 形成依赖 DAG,未知检查、缺失依赖与循环都在计划生成时拒绝。检查包括 `always / scope_configured / repo_connected / issues_synced / actor_permission / pr_verified`;权限阻断先于事实成功,AI 不能替人满足 L1。`GET /api/goals/{goal}/plan` 用当前工作区配置、仓库、议题、最近事故核验证据和 Actor 权限现算状态;缓存过期只标 `stale`,`recheck` 才重新检查。表单 scope 可直接提交并触发重查,不再只是 JSON 声明。权限不足时生成 `admin_requests` 持久化协作请求。新来源插件只声明目标、步骤、表单和检查即可复用 `/setup` 向导与全站唯一推荐动作。内置 `github-issue-verified-pr` 依次覆盖来源、真实仓库、模型与检查命令、L1 和真实 Issue 试跑;只同步 Issue 不算完成,`status=passed` 且 PR 已创建才完成。
 
 ## 注册表
 
@@ -484,3 +484,4 @@ python scripts/oci_package.py uninstall --install-root var/oci-install --slot pa
 - `tests/test_integration/test_grpc_plugin_config.py`:清单声明的 scope 进配置表、启动后与改配置后推送、只推相关插件、拒收与缺项都说得出、没实现 `configure` 就不推。
 - `tests/test_integration/test_oci_offline_installer.py`:断网安装、完整闭包、Ed25519 验签、blob 摘要、升级回滚、状态写入失败保旧版、卸载留账和默认无 Docker Socket。
 - `tests/test_integration/test_plugin_detail.py`:详情独立降级、真实健康测试、配置与审计过滤、资源绑定立即生效、重启恢复和保存失败回退。
+- `tests/test_integration/test_goals.py`、`tests/test_integration/test_harness_adapter.py`:SetupPlan 权限与真实 Issue 核验门禁、平台独立检查、PR 证据与未验证回评。

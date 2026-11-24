@@ -75,6 +75,12 @@ class HarnessEnvSettings(BaseModel):
         description="模型名,例如 deepseek-flash",
         json_schema_extra={"expose": "always"},
     )
+    check_command: str = Field(
+        "",
+        max_length=512,
+        description="可选的真实代码检查命令;agent 返回后由平台独立执行,不是模型自报",
+        json_schema_extra={"expose": "always"},
+    )
 
 
 # 凭据不由部署方进容器手配:写进这个 scope,平台起容器时注入成大写环境变量。

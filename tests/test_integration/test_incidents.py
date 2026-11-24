@@ -72,6 +72,14 @@ def test_closing_keeps_what_the_round_changed(store):
     assert asyncio.run(store.get("inc-1"))["diff"] == diff
 
 
+def test_closing_persists_pr_verification_evidence(store):
+    _opened(store)
+    evidence = {"status": "passed", "pr": {"created": True, "unit_ids": ["unit-pr"]}}
+    closed = asyncio.run(store.close("inc-1", report={**REPORT, "verification": evidence}))
+    assert closed["verification"] == evidence
+    assert asyncio.run(store.get("inc-1"))["verification"] == evidence
+
+
 def test_an_incident_without_a_diff_reports_an_empty_list(store):
     _opened(store)
     assert asyncio.run(store.close("inc-1", report=REPORT))["diff"] == []

@@ -59,6 +59,7 @@ def _blank(
         "steps": [],
         "diff": [],
         "intent": {},
+        "verification": {},
         "exhausted": False,
     }
 
@@ -74,6 +75,7 @@ def _apply_report(row: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]
             "steps": list(report.get("steps") or []),
             "diff": list(report.get("diff") or []),
             "intent": dict(report.get("intent") or {}),
+            "verification": dict(report.get("verification") or {}),
             "exhausted": bool(report.get("exhausted")),
         }
     )
@@ -166,8 +168,6 @@ class DbIncidentStore:
     async def close(
         self, incident_id: str, *, report: dict[str, Any], finished_at: str = ""
     ) -> dict[str, Any] | None:
-        from sqlalchemy import select
-
         from engine.db.models.incident import Incident
 
         async with self._session_factory() as session:
@@ -181,6 +181,7 @@ class DbIncidentStore:
             found.steps = list(report.get("steps") or [])
             found.diff = list(report.get("diff") or [])
             found.intent = dict(report.get("intent") or {})
+            found.verification = dict(report.get("verification") or {})
             found.exhausted = bool(report.get("exhausted"))
             found.finished_at = finished_at or _now()
             await session.commit()
@@ -198,9 +199,10 @@ class DbIncidentStore:
             return _row_of(found)
 
     async def list(self, tenant: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
-        from sqlalchemy import select
 
         from engine.db.models.incident import Incident
+
+        from sqlalchemy import select
 
         stmt = select(Incident).order_by(Incident.started_at.desc()).limit(max(0, limit))
         if tenant is not None:
@@ -225,6 +227,7 @@ def _row_of(model: Any) -> dict[str, Any]:
         "steps": list(model.steps or []),
         "diff": list(getattr(model, "diff", None) or []),
         "intent": dict(getattr(model, "intent", None) or {}),
+        "verification": dict(getattr(model, "verification", None) or {}),
         "exhausted": bool(model.exhausted),
     }
 
@@ -256,6 +259,8 @@ async def ensure_schema() -> None:
             "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS diff JSON NOT NULL "
             "DEFAULT '[]'",
             "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS intent JSON NOT NULL "
+            "DEFAULT '{}'",
+            "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS verification JSON NOT NULL "
             "DEFAULT '{}'",
         ):
             await conn.execute(text(ddl))

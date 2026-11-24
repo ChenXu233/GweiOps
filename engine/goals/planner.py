@@ -10,7 +10,9 @@ from typing import Any, Protocol
 
 from engine.plugin_manager.manifest import Manifest
 
-CHECK_KINDS = {"always", "scope_configured", "repo_connected", "issues_synced"}
+CHECK_KINDS = {
+    "always", "scope_configured", "repo_connected", "issues_synced", "actor_permission", "pr_verified",
+}
 
 
 class SetupError(ValueError):
@@ -136,18 +138,18 @@ class GoalPlanner:
                 if step.admin_permission
                 else True
             )
-            if result is True:
+            if not permitted:
+                status = "blocked"
+                reason = f"需要管理员权限 {step.admin_permission}"
+            elif result is True:
                 status = "done"
                 reason = "检查已通过"
             elif result is None:
                 status = "unknown"
-                reason = "这次检查没有确定结果,请重查"
-            elif not permitted:
-                status = "blocked"
-                reason = f"需要管理员权限 {step.admin_permission}"
+                reason = str(step.check.get("unknown_reason") or "这次检查没有确定结果,请重查")
             else:
                 status = "pending"
-                reason = "等待完成"
+                reason = str(step.check.get("pending_reason") or "等待完成")
             action = dict(step.action)
             if status not in ("done", "unknown") and recommended is None:
                 if not permitted:

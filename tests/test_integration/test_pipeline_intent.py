@@ -4,8 +4,6 @@
 import asyncio
 from unittest.mock import AsyncMock, patch
 
-import pytest
-
 import engine.workflows.pipeline as pipeline
 from engine.change_unit import Effect, Window
 from engine.plugin_manager.manifest import EffectDecl
@@ -29,6 +27,7 @@ PAYLOAD = {
     "title": "崩溃",
     "body": "打开就崩",
     "source": "issue",
+    "source_adapter": "github",
 }
 
 

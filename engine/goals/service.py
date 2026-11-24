@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 
 from engine.api.auth import actor_of
 from engine.db import async_session_factory
-from engine.db.models import Issue, Project, Tenant
+from engine.db.models import Incident, Issue, Project, Tenant
 from engine.plugin_manager import registry
 from engine.shared.config import config
 
@@ -31,6 +31,17 @@ class WorkspaceSetupFacts:
             return self.repos > 0
         if kind == "issues_synced":
             return self.issues > 0
+        if kind == "actor_permission":
+            permission = str(declaration.get("permission") or "")
+            return self.has_permission(permission, tenant) if permission else None
+        if kind == "pr_verified":
+            evidence = self.request.scope.get("setup_verification") or {}
+            pull = evidence.get("pr") or {}
+            if not pull.get("created"):
+                declaration["pending_reason"] = "还没有 PR;先完成真实 Issue 试跑与检查"
+            elif evidence.get("status") != "passed":
+                declaration["pending_reason"] = "PR 已创建,代码未验证"
+            return bool(pull.get("created")) and evidence.get("status") == "passed"
         if kind == "scope_configured":
             scope = str(declaration.get("scope") or "")
             if not scope:
@@ -68,6 +79,13 @@ async def tenant_context(request: Request, slug: str) -> tuple[Tenant, int, int]
             )
             or 0
         )
+        latest = await session.scalar(
+            select(Incident)
+            .where(Incident.tenant_id == tenant.id)
+            .order_by(Incident.started_at.desc())
+            .limit(1)
+        )
+        request.scope["setup_verification"] = dict(latest.verification or {}) if latest else {}
         return tenant, repos, issues
 
 

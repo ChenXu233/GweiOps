@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -14,6 +16,7 @@ from engine.db.models import Tenant
 from engine.db.tenancy import isolated_tables
 from engine.goals.planner import GoalPlanner, SetupError, parse_goal
 from engine.goals.requests import complete_admin_request, create_admin_request, list_admin_requests
+from engine.goals.service import WorkspaceSetupFacts
 from engine.plugin_manager.base import PluginType
 from engine.plugin_manager.manifest import Manifest
 
@@ -159,6 +162,42 @@ def test_goal_api_returns_declared_plan_and_persistent_admin_request(monkeypatch
     created = asyncio.run(routes.request_admin("source-connect", "connect", object()))
     assert created.permission == "changes.approve"
     assert created.status == "pending"
+
+
+def test_github_goal_requires_real_pr_and_platform_verification():
+    manifest = Manifest.from_yaml(
+        Path(__file__).resolve().parents[2] / "plugins/builtin/adapters/github-app/plugin.yaml"
+    )
+    goal = parse_goal(manifest)
+    assert [step.id for step in goal.steps] == [
+        "source", "repository", "model", "authorization", "trial"
+    ]
+    assert goal.steps[0].check["scope"] == "adapter-github-app"
+    assert goal.steps[0].check["required"] == ["app_id", "private_key"]
+    request = SimpleNamespace(scope={"actor": None, "setup_verification": {}})
+    facts = WorkspaceSetupFacts(request, "acme", repos=1, issues=1)
+    declaration = dict(goal.steps[-1].check)
+    assert facts.check("pr_verified", "acme", declaration) is False
+    assert "还没有 PR" in declaration["pending_reason"]
+
+    request.scope["setup_verification"] = {"status": "missing", "pr": {"created": True}}
+    assert facts.check("pr_verified", "acme", declaration) is False
+    assert declaration["pending_reason"] == "PR 已创建,代码未验证"
+
+    request.scope["setup_verification"] = {"status": "passed", "pr": {"created": True}}
+    assert facts.check("pr_verified", "acme", declaration) is True
+    assert facts.check("actor_permission", "acme", {"permission": "changes.approve"}) is True
+
+
+def test_permission_block_precedes_a_successful_fact_check():
+    manifest = _manifest()
+    manifest.setup["steps"][0]["admin_permission"] = "changes.approve"
+    facts = _Facts()
+    facts.allowed = False
+    facts.repos = 1
+    planner = GoalPlanner(parse_goal(manifest), facts)
+    plan = planner.plan("acme")
+    assert plan["steps"][0]["status"] == "blocked"
 
 
 def test_invalid_setup_graph_and_bootstrap_goal_action():

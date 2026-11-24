@@ -1,21 +1,57 @@
 <script setup lang="ts">
 import { useGoals } from '@gwei/core/composables/useGoals'
+import { SettingsScopesApi } from '@gwei/core/api/client'
+import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
 const {
   goal, plan, requests, loading, error, actionError, busy,
   refresh, recheck, requestAdmin, completeRequest,
 } = useGoals()
 const { can } = useAuth()
+const { hrefFor: scopedTo } = useWorkspaces()
 const pendingRequests = computed(() => requests.value.filter(item => item.status === 'pending'))
 const canComplete = computed(() => can('changes.approve'))
+const canWrite = computed(() => can('settings.write'))
+const drafts = reactive<Record<string, Record<string, string>>>({})
+const saving = ref('')
+
+interface FormField { name: string; label: string; required?: boolean; secret?: boolean; multiline?: boolean; hint?: string }
+interface SetupForm { scope?: string; route?: string; title?: string; fields?: FormField[] }
+function formOf(step: { form: Record<string, unknown> }): SetupForm {
+  return step.form as SetupForm
+}
+function draftValue(step: string, field: string): string {
+  return drafts[step]?.[field] ?? ''
+}
+function setDraft(step: string, field: string, value: string) {
+  if (!drafts[step]) drafts[step] = {}
+  drafts[step][field] = value
+}
+async function saveForm(step: { id: string; form: Record<string, unknown> }) {
+  const form = formOf(step)
+  if (!form.scope || !canWrite.value) return
+  const values = Object.fromEntries(Object.entries(drafts[step.id] || {}).filter(([, value]) => value !== ''))
+  if (!Object.keys(values).length) {
+    actionError.value = '先填写要修改的配置;留空不会覆盖原值'
+    return
+  }
+  saving.value = step.id
+  actionError.value = ''
+  try {
+    await SettingsScopesApi.put(form.scope, values)
+    delete drafts[step.id]
+    await recheck(step.id)
+  } catch (reason) {
+    actionError.value = reason instanceof Error ? reason.message : String(reason)
+  } finally {
+    saving.value = ''
+  }
+}
 const LABELS: Record<string, string> = {
   done: '已完成', pending: '待完成', blocked: '需要协助', unknown: '结果未知',
 }
 function statusClass(status: string) {
   return status === 'done' ? 'chip-ok' : status === 'blocked' || status === 'unknown' ? 'chip-warn' : ''
-}
-function pretty(value: unknown) {
-  return JSON.stringify(value, null, 2)
 }
 </script>
 
@@ -47,7 +83,7 @@ function pretty(value: unknown) {
             </div>
             <p class="mt-1 font-mono text-[11px] text-ink-faint">{{ plan.goal }} · {{ plan.checked_at }}</p>
           </div>
-          <NuxtLink v-if="plan.recommended_action" :to="plan.recommended_action.route" class="btn-solid btn-sm">
+          <NuxtLink v-if="plan.recommended_action" :to="scopedTo(plan.recommended_action.route)" class="btn-solid btn-sm">
             {{ plan.recommended_action.label }}
           </NuxtLink>
         </div>
@@ -77,10 +113,24 @@ function pretty(value: unknown) {
             </button>
           </div>
         </div>
-        <details v-if="Object.keys(step.form).length" class="mt-3 border-t border-line/70 pt-3">
-          <summary class="cursor-pointer text-[12px] text-ink-soft">查看表单声明</summary>
-          <pre class="mt-2 overflow-auto rounded-tile bg-well p-3 text-[11px] text-ink-soft">{{ pretty(step.form) }}</pre>
-        </details>
+<div v-if="formOf(step).title && formOf(step).route" class="mt-3 border-t border-line/70 pt-3">
+          <NuxtLink :to="scopedTo(formOf(step).route || '/setup')" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-soft hover:text-ink">
+            {{ formOf(step).title }} <AppIcon name="arrow-right" :size="12" />
+          </NuxtLink>
+        </div>
+        <div v-if="formOf(step).fields?.length" class="mt-3 border-t border-line/70 pt-3">
+          <div class="grid gap-3 md:grid-cols-2">
+            <label v-for="field in formOf(step).fields" :key="field.name" class="block text-[11.5px]">
+              <span class="font-medium">{{ field.label }}<span v-if="field.required" class="text-coral"> *</span></span>
+              <span v-if="field.hint" class="ml-1 text-ink-faint">{{ field.hint }}</span>
+              <textarea v-if="field.multiline" rows="3" class="input mt-1 w-full font-mono" :value="draftValue(step.id, field.name)" :placeholder="field.secret ? '已设置时留空不修改' : ''" :disabled="!canWrite" @input="setDraft(step.id, field.name, ($event.target as HTMLTextAreaElement).value)" />
+              <input v-else class="input mt-1 w-full" :type="field.secret ? 'password' : 'text'" :value="draftValue(step.id, field.name)" :placeholder="field.secret ? '已设置时留空不修改' : ''" :disabled="!canWrite" @input="setDraft(step.id, field.name, ($event.target as HTMLInputElement).value)">
+            </label>
+          </div>
+          <button class="btn-solid btn-sm mt-3" :disabled="!canWrite || saving === step.id" :title="canWrite ? '保存并重新检查真实状态' : '需要 settings.write'" @click="saveForm(step)">
+            {{ saving === step.id ? '保存并检查中…' : '保存并重新检查' }}
+          </button>
+        </div>
       </article>
     </section>
 

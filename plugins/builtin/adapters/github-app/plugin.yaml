@@ -56,3 +56,72 @@ config:
   optional:
     - GITHUB_APP_WEBHOOK_SECRET
     - GITHUB_APP_INSTALLATION_ID
+
+
+setup:
+  goal: github-issue-verified-pr
+  title: 从真实 GitHub Issue 到已核验 PR
+  steps:
+    - id: source
+      title: 配置 GitHub 来源
+      form:
+        scope: adapter-github-app
+        fields:
+          - { name: app_id, label: App ID, required: true }
+          - { name: private_key, label: App 私钥, required: true, secret: true, multiline: true }
+          - { name: installation_id, label: Installation ID }
+          - { name: webhook_secret, label: Webhook Secret, secret: true }
+      check:
+        kind: scope_configured
+        scope: adapter-github-app
+        required: [app_id, private_key]
+        pending_reason: 填写 GitHub App 凭据后重新检查
+      action: { label: 配置来源, route: "/setup?goal=github-issue-verified-pr&step=source" }
+    - id: repository
+      title: 接入一个真实仓库
+      requires: [source]
+      form:
+        route: /repos
+        title: 在仓库页选择 GitHub 来源,填写 owner/repo 并同步已有 Issue。
+      check:
+        kind: repo_connected
+        pending_reason: 接入至少一个真实仓库;只配置凭据还不算完成
+      action: { label: 接入仓库, route: /repos }
+    - id: model
+      title: 配置模型与真实检查命令
+      requires: [source]
+      form:
+        scope: harness-env
+        fields:
+          - { name: deepseek_api_key, label: 模型 API Key, required: true, secret: true }
+          - { name: deepseek_base_url, label: 模型接口地址, required: true }
+          - { name: model, label: 模型名, required: true }
+          - { name: check_command, label: 真实检查命令, hint: 例如 pytest -q;平台独立执行并记录退出码 }
+      check:
+        kind: scope_configured
+        scope: harness-env
+        required: [deepseek_api_key, deepseek_base_url, model]
+        pending_reason: 配置模型;未填检查命令时 PR 会明确标为代码未验证
+      action: { label: 配置模型与检查, route: "/setup?goal=github-issue-verified-pr&step=model" }
+    - id: authorization
+      title: 保留 L1 人工批准
+      requires: [model]
+      form:
+        route: /team
+        title: 确认执行人具备 changes.approve;高风险效果仍需人在检查点批准。
+      check:
+        kind: actor_permission
+        permission: changes.approve
+        pending_reason: 需要当前执行人具备 changes.approve,不能把 AI 自己当批准人
+      admin_permission: changes.approve
+      action: { label: 检查 L1 授权, route: /team }
+    - id: trial
+      title: 用真实 Issue 创建并核验 PR
+      requires: [repository, authorization]
+      form:
+        route: /issues
+        title: 选择一个真实 Issue 评论 @gwei。返回本页重新检查;只同步 Issue 不会完成这一步。
+      check:
+        kind: pr_verified
+        pending_reason: 先完成真实 Issue 试跑与检查
+      action: { label: 选择真实 Issue 试跑, route: /issues }

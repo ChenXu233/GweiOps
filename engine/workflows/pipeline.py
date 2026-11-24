@@ -846,6 +846,38 @@ async def _run_harness_impl(payload: dict) -> dict | None:
         report["sandbox"] = result.entry.to_dict()
     # 本轮改了什么是工作区的事实:平台自己数,不靠 harness 自报(自报的没法核)。
     report["diff"] = await _round_diff(incident_id, payload)
+    return await _with_pr_evidence(report, payload, incident_id)
+
+
+async def _with_pr_evidence(report: dict, payload: dict, incident_id: str) -> dict:
+    verification = dict(
+        report.get("verification")
+        or {"status": "missing", "message": "未配置真实检查命令;PR 已创建,代码未验证"}
+    )
+    units = []
+    if payload.get("repo_full_name"):
+        from engine.change_unit import create_ledger
+
+        rows = await create_ledger().latest(tenant=payload.get("tenant_slug", ""), limit=200)
+        units = [
+            row.get("id")
+            for row in rows
+            if row.get("incident_id") == incident_id
+            and (row.get("effect") or {}).get("task") == "pr.open"
+            and row.get("verdict") == "kept"
+        ]
+    created = bool(units)
+    verification["pr"] = {"created": created, "unit_ids": units}
+    status = str(verification.get("status") or "missing")
+    if created and status == "passed":
+        verification["message"] = "PR 已创建,真实检查已通过"
+    elif created:
+        verification["message"] = "PR 已创建,代码未验证"
+    elif status == "passed":
+        verification["message"] = "真实检查已通过,但还没有 PR"
+    else:
+        verification["message"] = "还没有 PR;先完成真实 Issue 试跑与检查"
+    report["verification"] = verification
     return report
 
 
@@ -1075,6 +1107,13 @@ def _reply_body(payload: dict, report: dict) -> str:
     counts = report.get("counts") or {}
     if counts:
         parts.append("变更:" + "、".join(f"{name} {value}" for name, value in counts.items()))
+    verification = report.get("verification") or {}
+    if (verification.get("pr") or {}).get("created"):
+        parts.append(
+            "PR 已创建,真实检查已通过"
+            if verification.get("status") == "passed"
+            else "PR 已创建,代码未验证"
+        )
     if report.get("exhausted"):
         parts.append("本次事故没跑完(超时或额度用尽),需要人接手。")
 

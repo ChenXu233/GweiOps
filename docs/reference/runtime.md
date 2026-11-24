@@ -358,6 +358,8 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - 收回来:沙箱里的 `report.json`(`summary` / `steps` / `counts` / `exhausted`),写进[事故](#事故)报告。没交报告也算有报告——退出码与最后几行输出带回去;超时的标 `exhausted`。
 - **改了什么由平台数**:工作区对着基线比一遍,结果写进报告里的 `diff`;沙箱自报的改动不进 PR。
 - 报告里带 `sandbox`:`{provider, id, url}` 指明本次事故的沙箱。`cnb` 给的是构建号与构建页地址;`local` 给的是进程号。
+- `harness-env.check_command` 声明真实代码检查命令。agent 返回后平台在本地沙箱的改动工作区里独立执行并记录命令、退出码、超时和输出尾部;模型自报测试通过会被覆盖。未配置、非零退出、超时或当前沙箱不支持独立复检都不能算已核验。
+- 事故 `verification` 同时记录检查结论与本次 incident 的 `pr.open` 保留单元。只有 `status=passed` 且 `pr.created=true` 才是已核验 PR;其他情况回评明确写 `PR 已创建,代码未验证`,没有 PR 时不会用这句冒充已经创建。
 - 它改世界仍然只能走[出口](#出口),所以变更、账本、可撤销性和进程内 agent 完全一样。
 - `dsh` 这类 harness 自带一次任务一次退出的入口(`dsh --profile headless "<task>"`);平台不认识它,只认配置里的命令。可直接用的命令与对应镜像见 [deploy/harness](../../deploy/harness/README.md)。
 
@@ -366,7 +368,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 一次事故 = 一个 `incident_id`(取工作流 id)+ 一行报告。告警工作流开始写一行 `open`,收尾改写同一行。
 
 - `status` 停在 `open` 说明该事故开了没收口。
-- 报告形状:`summary` / `steps` / `counts` / `exhausted` / `source`(`agent` 或 `declarative`)。外部 harness 回来照同一形状交。
+- 报告形状:`summary` / `steps` / `counts` / `exhausted` / `source`(`agent` 或 `declarative`) / `verification`(PR 与平台独立检查证据)。外部 harness 回来照同一形状交。
 - 变更与事故分开存:账本说哪几处被改了,事故说整场怎么了。两者用 `GET /api/changes?incident=` 串起来。
 - 后端与账本同一个开关:`file` 时报告落在账本文件同目录的 `incidents.jsonl`。
 
@@ -518,7 +520,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/changes/{id}/rollback` | 撤销已执行的单元,并追加一行审计 |
 | POST | `/api/changes/{id}/approve` | 放行一个阻断的单元,执行后照样读窗口与验证 |
 | POST | `/api/changes/{id}/veto` | 不做这次变更,追加一行否决 |
-| GET | `/api/incidents`、`/api/incidents/{id}` | 事故列表 / 单场事故的经过与结论 |
+| GET | `/api/incidents`、`/api/incidents/{id}` | 事故列表 / 单场事故的经过、结论与 `verification` 核验证据 |
 | GET | `/api/agent/exits` | 出口清单:沙箱里的 agent 能改什么、每个动作的参数名 |
 | POST | `/api/agent/exits/{name}` | 走一次出口;改世界的调用落成一个变更单元 |
 | GET | `/api/plugins/{name}/ui/{path}` | 插件 iframe 资产 |

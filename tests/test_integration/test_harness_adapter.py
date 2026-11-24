@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -142,7 +141,7 @@ def test_the_env_the_harness_needs_is_on_disk(tmp_path):
     workspace = tmp_path / "inc-env"
     env_file = workspace / ENV_FILE_NAME
 
-    result = asyncio.run(
+    asyncio.run(
         run_harness(
             command=(
                 f'"{sys.executable}" "{script}" '
@@ -179,6 +178,62 @@ def test_an_answer_without_a_report_file_is_taken_at_its_word(tmp_path):
     assert result.report["source"] == "harness"
 
 
+def test_platform_check_is_independent_evidence(tmp_path):
+    result = asyncio.run(
+        run_harness(
+            command=_writes({"summary": "agent done", "verification": {"status": "passed", "fake": True}}),
+            workspace=tmp_path / "verified",
+            task="x",
+            check_command=_py("print('real checks passed')"),
+        )
+    )
+    evidence = result.report["verification"]
+    assert evidence["status"] == "passed"
+    assert "real checks passed" in evidence["stdout_tail"]
+    assert "fake" not in evidence
+
+
+def test_missing_or_failed_checks_never_claim_verified(tmp_path):
+    missing = asyncio.run(
+        run_harness(command=_writes({"summary": "done"}), workspace=tmp_path / "missing", task="x")
+    )
+    assert missing.report["verification"]["status"] == "missing"
+    assert "代码未验证" in missing.report["verification"]["message"]
+    failed = asyncio.run(
+        run_harness(
+            command=_writes({"summary": "done"}),
+            workspace=tmp_path / "failed",
+            task="x",
+            check_command=_py("raise SystemExit(4)"),
+        )
+    )
+    assert failed.report["verification"]["status"] == "failed"
+    assert failed.report["verification"]["exit_code"] == 4
+
+
+def test_pr_evidence_requires_both_pr_and_passed_check(monkeypatch):
+    class Ledger:
+        async def latest(self, tenant="", limit=100):
+            return [
+                {"id": "unit-pr", "incident_id": "wf-pr", "effect": {"task": "pr.open"}, "verdict": "kept"}
+            ]
+
+    monkeypatch.setattr("engine.change_unit.create_ledger", lambda: Ledger())
+    report = asyncio.run(
+        pipeline._with_pr_evidence(
+            {"summary": "done", "verification": {"status": "passed"}},
+            {"repo_full_name": "acme/api", "tenant_slug": "acme"},
+            "wf-pr",
+        )
+    )
+    assert report["verification"]["pr"] == {"created": True, "unit_ids": ["unit-pr"]}
+    monkeypatch.setattr(pipeline, "DBOS", type("D", (), {"workflow_id": "wf-pr"}))
+    reply = pipeline._reply_body({}, report)
+    assert "PR 已创建,真实检查已通过" in reply
+    report["verification"]["status"] = "missing"
+    assert "PR 已创建,代码未验证" in pipeline._reply_body({}, report)
+
+
 def test_the_boot_noise_is_not_part_of_the_answer(tmp_path):
     """[plan] 开头的行是启动脚本说的,不是 agent 说的。"""
     result = asyncio.run(
@@ -192,8 +247,6 @@ def test_the_boot_noise_is_not_part_of_the_answer(tmp_path):
 
 
 def test_a_failing_harness_says_why(tmp_path):
-    import sys as _sys
-
     result = asyncio.run(
         run_harness(
             command=_py("import sys;print('boom', file=sys.stderr);raise SystemExit(3)"),

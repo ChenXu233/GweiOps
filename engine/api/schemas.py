@@ -618,6 +618,7 @@ class IncidentDTO(BaseModel):
     # 这一轮改了哪些文件,以及本打算做什么(一个候选都没落下时,只有它说得清经过)。
     diff: list[dict[str, Any]] = []
     intent: dict[str, Any] = {}
+    verification: dict[str, Any] = {}
     exhausted: bool = False
 
 
