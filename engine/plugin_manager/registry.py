@@ -1135,7 +1135,14 @@ class PluginRegistry:
             incident_id=incident_id,
             workflow_id=workflow_id,
         )
-        return await execute(provider, task, params, ctx)
+        from engine.llm.tenancy import reset_llm_tenant, use_llm_tenant
+        from engine.shared.config import config
+
+        token = use_llm_tenant(tenant or config.settings.default_tenant_slug)
+        try:
+            return await execute(provider, task, params, ctx)
+        finally:
+            reset_llm_tenant(token)
 
 
 # 生产用单例(app lifespan 调 discover/launch;runtime 与总线引用它)

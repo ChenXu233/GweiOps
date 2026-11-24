@@ -6,9 +6,10 @@ from dataclasses import dataclass, field
 from typing import Any
 from engine.shared.config import config
 from engine.shared.system_scopes import register_system_scopes
+from engine.llm.tenancy import current_llm_tenant
+from engine.shared.metrics import metrics
 
 register_system_scopes()
-from engine.shared.metrics import metrics
 
 try:
     from litellm import acompletion
@@ -37,12 +38,15 @@ class ToolChatResult:
 class LLMService:
     """LLM 调用封装。支持重试和指数退避。"""
 
-    def __init__(self, api_key: str | None = None, model: str | None = None):
+    def __init__(
+        self, api_key: str | None = None, model: str | None = None, tenant: str | None = None
+    ):
         settings = config.get_scope_config("llm")
         self.api_key = api_key or settings.get("llm_api_key")
         self.model = model or settings.get("llm_model")
         self.provider = settings.get("llm_provider")
         self.api_base = settings.get("llm_base_url") or None
+        self._tenant = tenant or ""
 
         # 是否启用真实调用
         self.enabled = HAS_LITELLM and bool(self.api_key)
@@ -71,6 +75,12 @@ class LLMService:
                     {"model": self.model},
                     amount=result.tokens_used,
                 )
+                if self.enabled:
+                    from engine.billing.metering import record_llm_tokens
+
+                    await record_llm_tokens(
+                        self._tenant or current_llm_tenant(), self.model, result.tokens_used
+                    )
                 return result
             except Exception as e:
                 last_error = e
@@ -146,6 +156,10 @@ class LLMService:
 
         tokens = response.usage.total_tokens if response.usage else 0
         metrics.increment("gwei_llm_tokens_total", {"model": self.model}, amount=tokens)
+        if self.enabled:
+            from engine.billing.metering import record_llm_tokens
+
+            await record_llm_tokens(self._tenant or current_llm_tenant(), self.model, tokens)
 
         return ToolChatResult(
             content=message.content or "",

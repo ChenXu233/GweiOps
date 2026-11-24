@@ -425,6 +425,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly Bill */
+        get: operations["monthly_bill_api_billing__month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/board": {
         parameters: {
             query?: never;
@@ -2292,6 +2309,55 @@ export interface components {
             items: components["schemas"]["AdminRequestDTO"][];
             /** Total */
             total: number;
+        };
+        /** BillingDTO */
+        BillingDTO: {
+            /** Lines */
+            lines: components["schemas"]["BillingLineDTO"][];
+            /** Mismatches */
+            mismatches: components["schemas"]["BillingMismatchDTO"][];
+            /** Month */
+            month: string;
+            /** Tenant */
+            tenant: string;
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
+        };
+        /** BillingLineDTO */
+        BillingLineDTO: {
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Occurred At */
+            occurred_at: string;
+            /** Quantity */
+            quantity: number;
+            /** Resource */
+            resource: string;
+            /** Unit */
+            unit: string;
+        };
+        /** BillingMismatchDTO */
+        BillingMismatchDTO: {
+            /** Actual */
+            actual: number;
+            /** Difference */
+            difference: number;
+            /** Expected */
+            expected: number;
+            /** Kind */
+            kind: string;
+            /** Reason */
+            reason: string;
+            /** Resource */
+            resource: string;
         };
         /** BootstrapCurrentWorkspaceDTO */
         BootstrapCurrentWorkspaceDTO: {
@@ -5305,6 +5371,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    monthly_bill_api_billing__month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

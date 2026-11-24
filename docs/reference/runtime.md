@@ -416,6 +416,8 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - `engine/llm/client.py` 经 LiteLLM 调用;重试 3 次,指数退避。
 - 指标:`gwei_llm_calls_total{model}`、`gwei_llm_tokens_total{model}`、`gwei_llm_call_duration_seconds{model}`。
 - AgentSession 的 state 记录 `llm_tokens`,作为计费聚合源。
+- 真实 LLM 响应的 `total_tokens` 同时按调用租户写入 `quota_usage`,资源为 `llm.tokens.<model>`(超长模型名用稳定哈希);禁用模型的模拟结果不计费。计量写入失败计入 `gwei_llm_metering_errors_total`,不冒充已持久化。
+- `GET /api/billing/{month}` 返回用量账单:每个变更事件一行(`unit=effect`),每笔 LLM 用量一行(`unit=token`),附 event/usage/unit 证据 id;当月进程内 LLM 累计值与持久化值不一致、账本缺少能力等无法对账项进入 `mismatches`,不静默丢弃。历史月份不使用进程内累计值冒充历史计量。
 
 ## 配置
 
@@ -484,6 +486,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | DELETE | `/api/invitations/{invite_id}` | 撤销一条还没接的邀请 |
 | GET | `/api/invitations/{token}` | 这条邀请现在什么情况。**不要求登录**(链接本身就是凭据) |
 | POST | `/api/invitations/{token}` | 接邀请:新邮箱可匿名设密码;已有账号必须登录同一 person,接完发会话 |
+| GET | `/api/metrics` | 指标快照 |
 | GET | `/api/quota` | 租户各资源在窗口内的用量与上限 |
 | GET | `/api/quota/parse` | 把 `2000/30d` 拆开看看 |
 | GET | `/api/settings/scopes` | 系统域与插件声明的配置项:要填什么、填了没有、缺什么、出厂默认;`owner` 分系统与插件两组。值只按字段自己的 `expose` 回显 |
@@ -499,7 +502,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/plugins/{name}/enable`、`/disable` | 只启停**本租户**授权,不操作共享运行时;平台没提供的返回 409 |
 | POST | `/api/instance/plugins/{name}/enable`、`/disable` | 部署维护身份启停共享运行时并持久化部署决定;保留各租户授权,权限为 `plugins.deployment.write` |
 | POST | `/api/plugins/rescan` | 部署维护身份重扫插件目录:新出现的按决定启用,删掉的停用 |
-| GET | `/api/metrics` | 指标快照 |
+| GET | `/api/billing/{month}` | 当前工作区自然月用量账单、逐条证据与 `mismatches`;month=YYYY-MM |
 | GET | `/api/workflows/definitions` | 当前工作区可见的启用 WorkflowDefinition、触发器、版本、步骤和作用域 |
 | GET | `/api/workflows/runs`、`/api/workflows/runs/{id}` | 固定定义快照、恢复游标、事件和连续 `unit_ids` |
 | POST | `/api/workflows/runs/{id}/resume` | 按运行时的定义版本与游标恢复;需 `changes.approve` |

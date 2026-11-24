@@ -27,7 +27,9 @@ class QuotaUsage(Base):
         Index("ix_quota_usage_subject", "subject_kind", "subject_id", "resource", "used_at"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(
+        BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True
+    )
     subject_kind: Mapped[str] = mapped_column(String(16), nullable=False)  # tenant | user
     subject_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     resource: Mapped[str] = mapped_column(String(64), nullable=False)

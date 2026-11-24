@@ -18,6 +18,7 @@ from engine.api.routes.ai_runs import router as ai_runs_router
 from engine.api.routes.workflows import router as workflows_router
 from engine.api.routes.plugins import router as plugins_router
 from engine.api.routes.quota import router as quota_router
+from engine.api.routes.billing import router as billing_router
 from engine.api.routes.agent import router as agent_router
 from engine.api.routes.changes import router as changes_router
 from engine.api.routes.incidents import router as incidents_router
@@ -264,6 +265,7 @@ app.include_router(bootstrap_router)
 app.include_router(registration_router)
 app.include_router(plugins_router)
 app.include_router(quota_router)
+app.include_router(billing_router)
 app.include_router(console_router)
 app.include_router(resources_router)
 app.include_router(goals_router)

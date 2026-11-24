@@ -133,11 +133,12 @@ async def record_for_user(user_id: uuid.UUID, resource: str, amount: int = 1) ->
     await record_usage("user", user_id, resource, amount)
 
 
-async def record_for_tenant(slug: str, resource: str, amount: int = 1) -> None:
+async def record_for_tenant(slug: str, resource: str, amount: int = 1) -> bool:
     tenant_id = await _subject_id("tenant", slug)
     if tenant_id is None:
-        return
+        return False
     await record_usage("tenant", tenant_id, resource, amount)
+    return True
 
 
 __all__ = [
