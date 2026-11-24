@@ -36,10 +36,10 @@ class FakeProvider:
         return {}
 
     async def window(self, effect, handle):
-        raise AssertionError("回滚不该读窗口")
+        return Window(unbounded=True, source="test")
 
     async def verify(self, effect, handle):
-        return True, {}
+        return False, {}
 
     async def execute(self, task, args):
         raise AssertionError("回滚不该执行")

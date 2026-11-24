@@ -371,17 +371,68 @@ async def rollback(
     reason: str = "人工回滚",
     by: str = "",
 ) -> ChangeUnit:
-    """人对账本按下撤销。没有句柄的单元不允许伪造回滚。"""
+    """撤销前重读窗口,撤销后验证;每个结论都落账,不把外呼成功当成已恢复。"""
+    if unit.idempotency_key:
+        replayed = await _replay(unit, ledger)
+        if replayed is not None:
+            return replayed
     provider = _resolve_target(unit, target)
     _assert_binding(unit, provider)
     if not unit.handle:
         raise ValueError("没有句柄的单元无法回滚")
 
-    # 窗口过去了就不该再兑现撤销:下游保留的旧状态已经不在保证范围内。
     state = undo_state(unit.to_dict())
     if not state.undoable:
         raise ValueError(f"这次变更已经不能撤:{state.reason}")
 
+    try:
+        unit.window = await provider.window(unit.effect, unit.handle)
+    except Exception as exc:  # noqa: BLE001 - 读不到窗口就不碰下游
+        unit.verdict = VERDICT_UNKNOWN
+        unit.reason = f"撤销前窗口读取失败,未执行撤销:{_brief(exc)}"
+        _merge(unit, _error_facts("window.rollback.pre", exc))
+        await _record(ledger, unit)
+        return unit
+    state = undo_state(unit.to_dict())
+    if not state.undoable:
+        raise ValueError(f"这次变更已经不能撤:{state.reason}")
     if by:
         _merge(unit, {"rolled_back_by": by})
-    return await _revert(unit, provider, ledger, "撤销时下游报错", ok_reason=reason)
+
+    try:
+        await provider.undo(unit.effect.undo_task, unit.effect.args, unit.handle)
+    except Exception as exc:  # noqa: BLE001 - 撤不掉必须如实说
+        unit.verdict = VERDICT_IRREVERSIBLE
+        unit.reason = f"撤销时下游报错:{_brief(exc)}"
+        _merge(unit, _error_facts("undo", exc))
+        await _record(ledger, unit)
+        return unit
+
+    try:
+        verify_undo = getattr(provider, "verify_undo", None)
+        if callable(verify_undo):
+            ok, facts = await verify_undo(unit.effect, unit.handle)
+        else:
+            original_ok, facts = await provider.verify(unit.effect, unit.handle)
+            ok = not original_ok
+            facts = {
+                **facts,
+                "undo_verification": {"method": "inverse_original", "original_ok": original_ok},
+            }
+        _merge(unit, facts)
+    except Exception as exc:  # noqa: BLE001 - 已执行但不能确认,状态就是 unknown
+        unit.verdict = VERDICT_UNKNOWN
+        unit.reason = f"撤销已执行,撤销后验证读取失败:{_brief(exc)}"
+        _merge(unit, _error_facts("verify.rollback", exc))
+        await _record(ledger, unit)
+        return unit
+    if not ok:
+        unit.verdict = VERDICT_UNKNOWN
+        unit.reason = "撤销已执行,但验证未确认目标已撤销"
+        await _record(ledger, unit)
+        return unit
+
+    unit.verdict = VERDICT_ROLLED_BACK
+    unit.reason = reason
+    await _record(ledger, unit)
+    return unit

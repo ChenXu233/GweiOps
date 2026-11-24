@@ -34,6 +34,7 @@ from .recommendation import (
     recommend_from_history,
 )
 from .runner import apply, approve, block, rollback, veto
+from .signal import rollback_candidate_for_signal
 from .undo import UndoState, undo_state
 from .ledger import JsonlLedger, Ledger, create_ledger
 
@@ -61,6 +62,7 @@ __all__ = [
     "SWITCH_FORM",
     "HistoryRecommendation",
     "recommend_from_history",
+    "rollback_candidate_for_signal",
     "HistoryComparison",
     "HistoryOutcome",
     "HistoryRatio",

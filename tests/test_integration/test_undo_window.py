@@ -121,6 +121,12 @@ class _Provider:
         self.undone += 1
         return {}
 
+    async def window(self, effect, handle):
+        return Window(unbounded=True, estimated=True, source="test")
+
+    async def verify(self, effect, handle):
+        return False, {}
+
 
 def _unit(window: Window | None, created_at: str) -> ChangeUnit:
     return ChangeUnit(

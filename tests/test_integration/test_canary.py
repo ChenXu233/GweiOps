@@ -41,6 +41,9 @@ class _Provider:
         stage = effect.args["stage"]
         return stage != self.fail_stage, {"stage": stage}
 
+    async def verify_undo(self, effect, handle):
+        return True, {"stage": effect.args["stage"], "undone": True}
+
 
 def _stages():
     return [
