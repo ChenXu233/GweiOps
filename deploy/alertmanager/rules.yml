@@ -1,0 +1,13 @@
+groups:
+  - name: gwei-acceptance
+    rules:
+      - alert: GweiAcceptanceHighMemory
+        expr: vector(1) > 0
+        for: 0s
+        labels:
+          severity: critical
+          service: gwei-acceptance
+        annotations:
+          summary: 内存占用过高
+          description: 真实 Alertmanager firing 验收,效果只落在独立 demo 卷。
+          gwei_effect: '{"capability":"scan.todos","args":{"path":"/data"}}'

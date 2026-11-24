@@ -1,0 +1,15 @@
+global:
+  resolve_timeout: 1m
+
+route:
+  receiver: gwei-acceptance
+  group_by: [alertname]
+  group_wait: 1s
+  group_interval: 5s
+  repeat_interval: 10s
+
+receivers:
+  - name: gwei-acceptance
+    webhook_configs:
+      - url: http://alertmanager-proxy:8080/webhook/alertmanager
+        send_resolved: true
