@@ -332,6 +332,7 @@ class PluginRegistry:
         _reject_external_inprocess(manifest_path, manifest, trusted)
         _check_data_declaration(manifest_path, manifest, module_name)
         if manifest.api_version == 3:
+            _register_scopes(manifest)
             self.releases.add_available(manifest, manifest_path.parent, module_name)
             return
         existing = self._available.get(manifest.name)
@@ -367,7 +368,12 @@ class PluginRegistry:
                     self.releases.records[release].error = "同名多个版本需要显式激活,未自动选择"
                 continue
             try:
-                self.releases.activate(releases[0])
+                record = self.releases.records[releases[0]]
+                self.releases.activate(
+                    releases[0],
+                    tenant=record.manifest.tenant,
+                    binding=record.manifest.binding,
+                )
             except Exception as exc:  # noqa: BLE001
                 self.releases.records[releases[0]].error = str(exc)
 
@@ -1029,6 +1035,7 @@ class PluginRegistry:
                 continue
             await self._push_config(key, instance)
         await self.releases.launch()
+        await self._push_release_configs()
         self._launched = True
 
     async def _push_config(self, key: str, instance: PluginBase) -> None:
@@ -1051,6 +1058,22 @@ class PluginRegistry:
             logger.warning("Plugin %s 的配置没推完:%s", name, ";".join(problems))
         else:
             self._config_errors.pop(name, None)
+
+    async def _push_release_configs(self, scope: str | None = None) -> dict[str, str]:
+        from . import scopes as plugin_scopes
+
+        failures: dict[str, str] = {}
+        for release, instance in self.releases.instances.items():
+            manifest = self.releases.records[release].manifest
+            if not manifest.scopes or (scope is not None and scope not in manifest.scopes):
+                continue
+            problems = await plugin_scopes.push(instance, manifest, manifest.tenant)
+            if problems:
+                failures[manifest.name] = ";".join(problems)
+                self._config_errors[manifest.name] = "配置没推下去:" + ";".join(problems)
+            else:
+                self._config_errors.pop(manifest.name, None)
+        return failures
 
     async def push_config(self, scope: str | None = None) -> dict[str, str]:
         """把配置重推给相关实例,返回 清单名 -> 失败说明。
@@ -1076,6 +1099,7 @@ class PluginRegistry:
             else:
                 # 推成功就把上一次的失败说明清掉,不然页面会一直挂着一句已经不成立的话
                 self._config_errors.pop(manifest.name, None)
+        failures.update(await self._push_release_configs(scope))
         return failures
 
 

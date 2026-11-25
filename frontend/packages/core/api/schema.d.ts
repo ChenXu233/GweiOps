@@ -1688,6 +1688,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/resources/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discover Inventory */
+        post: operations["discover_inventory_api_resources_discovery_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/resources/{resource_id}": {
         parameters: {
             query?: never;
@@ -2987,6 +3004,35 @@ export interface components {
         IncidentListDTO: {
             /** Items */
             items: components["schemas"]["IncidentDTO"][];
+            /** Total */
+            total: number;
+        };
+        /** InventoryErrorDTO */
+        InventoryErrorDTO: {
+            /** Error */
+            error: string;
+            /** Scope */
+            scope: string;
+            /** Target */
+            target: string;
+        };
+        /** InventoryRequestDTO */
+        InventoryRequestDTO: {
+            /**
+             * Scope
+             * @default inventory-ssh
+             */
+            scope: string;
+        };
+        /** InventoryResultDTO */
+        InventoryResultDTO: {
+            /**
+             * Errors
+             * @default []
+             */
+            errors: components["schemas"]["InventoryErrorDTO"][];
+            /** Items */
+            items: components["schemas"]["ResourceNodeDTO"][];
             /** Total */
             total: number;
         };
@@ -7469,6 +7515,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResourceNodeDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_inventory_api_resources_discovery_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryRequestDTO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryResultDTO"];
                 };
             };
             /** @description Validation Error */

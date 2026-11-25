@@ -1515,6 +1515,69 @@
         "title": "IncidentListDTO",
         "type": "object"
       },
+      "InventoryErrorDTO": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "scope",
+          "error"
+        ],
+        "title": "InventoryErrorDTO",
+        "type": "object"
+      },
+      "InventoryRequestDTO": {
+        "properties": {
+          "scope": {
+            "default": "inventory-ssh",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "title": "InventoryRequestDTO",
+        "type": "object"
+      },
+      "InventoryResultDTO": {
+        "properties": {
+          "errors": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InventoryErrorDTO"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceNodeDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "InventoryResultDTO",
+        "type": "object"
+      },
       "InviteAcceptDTO": {
         "description": "接邀请时他要设的密码。这个邮箱已经有人时不需要 —— 给了也不改他的。",
         "properties": {
@@ -8223,6 +8286,44 @@
           }
         },
         "summary": "Create"
+      }
+    },
+    "/api/resources/discovery": {
+      "post": {
+        "operationId": "discover_inventory_api_resources_discovery_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryRequestDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryResultDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discover Inventory"
       }
     },
     "/api/resources/{resource_id}": {

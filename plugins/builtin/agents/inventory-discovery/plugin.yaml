@@ -1,0 +1,27 @@
+apiVersion: v3
+name: inventory-discovery
+version: 1.0.0
+type: agent
+endpoint: 127.0.0.1:50061
+binding: local
+description: 通过 SSH 只读采集服务器身份、进程、服务、容器、端口与版本
+
+capabilities:
+  - inventory.read
+
+tasks:
+  inventory.read: discover
+
+scopes:
+  inventory-ssh:
+    prefix: INVENTORY_SSH_
+    required:
+      - targets
+      - key_file
+    optional:
+      - timeout_s
+
+requires:
+  core: ">=0.1.0 <0.2.0"
+
+default_enabled: true

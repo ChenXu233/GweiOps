@@ -10,6 +10,8 @@ from sqlalchemy import select
 
 from engine.api.auth import require, workspace_access
 from engine.api.schemas import (
+    InventoryRequestDTO,
+    InventoryResultDTO,
     ResourceCreateDTO,
     ResourceListDTO,
     ResourceNodeDTO,
@@ -17,8 +19,11 @@ from engine.api.schemas import (
 )
 from engine.db import async_session_factory
 from engine.db.models import Tenant
+from engine.plugin_manager import registry
 from engine.resources import (
     ResourceError,
+    apply_inventory,
+    mark_inventory_stale,
     create_resource,
     get_resource,
     link_resources,
@@ -62,6 +67,50 @@ async def list_all(request: Request, kind: str = "") -> ResourceListDTO:
             for resource in resources
         ]
     return ResourceListDTO(items=items, total=len(items))
+
+
+@router.post("/api/resources/discovery")
+async def discover_inventory(body: InventoryRequestDTO, request: Request) -> InventoryResultDTO:
+    if body.scope != "inventory-ssh":
+        raise HTTPException(status_code=422, detail="只支持 inventory-ssh 只读发现")
+    tenant = await _tenant(request)
+    require(request, "changes.approve")
+    try:
+        result = await registry.run_capability(
+            "inventory.read", {"scope": body.scope}, tenant=tenant.slug, binding="local"
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"只读发现不可用:{type(exc).__name__}: {exc}") from exc
+    resources = []
+    async with async_session_factory() as session:
+        try:
+            for inventory in result.get("inventories") or []:
+                resources.extend(await apply_inventory(session, tenant.id, inventory))
+            for error in result.get("errors") or []:
+                await mark_inventory_stale(
+                    session,
+                    tenant.id,
+                    scope=str(error.get("scope") or body.scope),
+                    target=str(error.get("target") or ""),
+                    reason=str(error.get("error") or "连接失败"),
+                )
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+        relations = await relations_for(session, tenant.id, [item.id for item in resources])
+    by_resource: dict[uuid.UUID, list] = {}
+    for relation in relations:
+        by_resource.setdefault(relation.from_resource_id, []).append(relation)
+        by_resource.setdefault(relation.to_resource_id, []).append(relation)
+    return InventoryResultDTO(
+        items=[
+            ResourceNodeDTO(**to_dict(resource, by_resource.get(resource.id, [])))
+            for resource in resources
+        ],
+        total=len(resources),
+        errors=result.get("errors") or [],
+    )
 
 
 @router.get("/api/resources/{resource_id}")

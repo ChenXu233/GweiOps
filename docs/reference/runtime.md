@@ -518,6 +518,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/resources`、`/api/resources/{id}` | 通用资源与关系读取;项目/仓库是兼容 kind,按 `changes.read` 与 RLS 收窄 |
 | POST | `/api/resources` | 创建任意 kind 的资源,可带父资源 contains 关系;按 `changes.approve` 与资源/父 slug 授权 |
 | POST | `/api/resources/{id}/relations` | 在当前工作区两个资源间建立有向关系;按 `changes.approve` 与源资源 slug 授权 |
+| POST | `/api/resources/discovery` | 调 `inventory.read` 只读采集并 upsert Resource/Relation;单台失败标 `stale`,响应 `errors` 带目标与原因,新资源默认 L0 |
 | GET | `/api/changes` | 变更账本当前状态(按单元折叠,可按 verdict / binding / incident 过滤) |
 | GET | `/api/dashboard/canary` | 进行中的金丝雀及阶段进度;完成、回滚、失败或否决后归零 |
 | GET | `/api/changes/{id}` | 单个单元的全部事件(执行与撤销) |

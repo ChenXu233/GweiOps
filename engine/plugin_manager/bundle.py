@@ -124,6 +124,11 @@ class ReleaseRegistry:
         if record.manifest.type == PluginType.BUNDLE:
             record.instance = _BundleInstance()
             return record.instance
+        if record.manifest.endpoint:
+            from .grpc_loader import GrpcPluginProxy
+
+            record.instance = GrpcPluginProxy(record.manifest, record.manifest.endpoint)
+            return record.instance
         module = importlib.import_module(record.module_name)
         record.instance = getattr(module, record.manifest.class_name)()
         return record.instance

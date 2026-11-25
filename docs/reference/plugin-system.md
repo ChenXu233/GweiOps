@@ -100,6 +100,7 @@ v2 清单继续走原有名称注册表;v3 进入 `ReleaseCatalog`,身份为 `na
 - `children[]` 必须有唯一 `id`、`name@version`、完整 `sha256:` 摘要和显式 `required`。解析器拒绝循环、超过 8 条边的嵌套、超过 128 个节点、摘要不符、核心不兼容与非法导出。
 - Bundle 的 `exports.capabilities` 只能来自子树公开能力;嵌套包只能再导出它自己的 exports。外部能力调用受激活的 exports 限制,内部能力不会仅因名字可猜而公开。这里的 digest 是规范化清单摘要,OCI 制品验签与文件摘要由分发层负责。
 - `install()` 在全图纯校验通过后才实例化;每个节点按依赖后序激活并生成独立 `activation_id`。能力解析按工作区/资源激活范围、租户授权、导出边界与 `capabilities_priority` 选择;最高优先级并列直接拒绝,不按名称或安装顺序猜。
+- 独立叶子可以是进程内类,也可以是 `endpoint` 进程外插件:激活时前者按清单 `class_name` 导入,后者接 `GrpcPluginProxy`。自动激活继承清单的 `tenant` / `binding`,启动与运行期配置重推都覆盖 v3 实例 —— 进程外 v3 插件因此能收到与 v2 相同的 scope 值。
 - `GET /api/plugins/bundles` 只列根包;`POST /api/plugins/bundles/install` 由 `plugins.deployment.write` 维护身份执行。必需子节点失败使父包异常,可选子节点失败明确降级。
 
 ## 运行期启停
@@ -263,6 +264,12 @@ scopes:
 - 没实现 `configure` 就不推:进程内插件自己读得到配置表,再送一份只是两份会漂移的事实。
 - **示例**:`deploy/grpc-plugin-demo/`(`server.py` + `plugin.yaml` + 说明),e2e 用例在 `tests/test_integration/test_grpc_plugins.py`。默认 `docker-compose.override.yml` 同时启动独立 demo 服务,通过 `/plugins-extra` 挂载清单并用 `PLUGINS_GRPC=demo-remote-scan=grpc-plugin-demo:50055` 覆盖为编排内网地址;引擎等待 demo 健康后启动。
 - `PLUGINS_GRPC="name=host:port,..."` 在清单激活前按插件名覆盖已有 `endpoint`,编排可因此保留清单的全部能力与效果声明;目录里没有同名清单时才退为临时连接,该接法没有能力声明,只能确认对面可达。
+
+## 服务器只读发现
+
+`inventory-discovery` 是 Manifest v3 进程外插件,通过 `inventory.read` 提供服务器清单,不作为进程内 SSH 逻辑进入核心。插件清单声明 `inventory-ssh` scope:`targets` 为逗号分隔的 SSH 目标(`user@host` 或 `user@host:port`),`key_file` 为凭据文件,`timeout_s` 可选;核心在启动时通过 gRPC `Configure` 把值推给插件,推送优先,独立进程(验收/调试)退回同名环境变量。端口在插件内转成 `-p`,因为 ssh/scp 不认 `host:port` 写法。
+
+采集只执行固定的只读命令:主机公钥、主机名、OS、`ps`、版本命令、`docker ps` 与 `netstat`,没有模型生成 Shell,也没有服务重启、容器变更或远程写文件。服务器外部身份取主机公钥 SHA-256,地址只是属性;进程、服务、容器和端口各映射为 Resource,`runs` / `listens` 映射为 Relation。`apply_inventory` 写采集时间并 upsert,断连或本次消失只标 `stale`;新资源默认 `automation_level=L0`,已有等级不被重新采集或动态分组抬高。验收脚本为 `python -m scripts.acceptance_inventory`。
 
 ## 周期巡检
 

@@ -572,6 +572,22 @@ class ResourceListDTO(BaseModel):
     total: int
 
 
+class InventoryRequestDTO(BaseModel):
+    scope: str = "inventory-ssh"
+
+
+class InventoryErrorDTO(BaseModel):
+    target: str
+    scope: str
+    error: str
+
+
+class InventoryResultDTO(BaseModel):
+    items: list[ResourceNodeDTO]
+    total: int
+    errors: list[InventoryErrorDTO] = []
+
+
 class CanaryItemDTO(BaseModel):
     id: str
     incident_id: str = ""
