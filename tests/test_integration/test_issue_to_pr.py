@@ -86,3 +86,38 @@ def test_fixer_without_model_reports_no_change(monkeypatch):
     )
     assert result["patches"] == []
     assert "模型" in result["reason"]
+
+def test_check_facts_say_exactly_what_was_verified():
+    from engine.workflows.pipeline import _pull_check_facts
+
+    class Provider:
+        def __init__(self, data):
+            self.data = data
+
+        async def list_checks(self, repo, ref):
+            return self.data
+
+    async def run(data):
+        return await _pull_check_facts(Provider(data), "ChenXu233/GweiOps", {"head_sha": "abc"})
+
+    passed = asyncio.run(run({"total": 1, "passed": 1, "failed": 0, "pending": 0}))
+    assert passed["verdict"] == "passed"
+    assert passed["summary"] == "PR 已创建,真实检查已通过"
+
+    failed = asyncio.run(run({"total": 1, "passed": 0, "failed": 1, "pending": 0}))
+    assert failed["summary"] == "PR 已创建,检查未通过"
+
+    none = asyncio.run(run({"total": 0, "passed": 0, "failed": 0, "pending": 0}))
+    assert none["verdict"] == "none"
+    assert none["summary"] == "PR 已创建,代码未验证"
+
+    class Broken:
+        async def list_checks(self, repo, ref):
+            raise RuntimeError("no permission")
+
+    unknown = asyncio.run(_pull_check_facts(Broken(), "ChenXu233/GweiOps", {"head_sha": "abc"}))
+    assert unknown["known"] is False
+    assert "no permission" in unknown["reason"]
+
+    no_sha = asyncio.run(_pull_check_facts(Provider({}), "ChenXu233/GweiOps", {}))
+    assert no_sha["known"] is False
