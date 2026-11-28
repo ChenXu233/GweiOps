@@ -1,6 +1,7 @@
 # engine/change_unit/__init__.py
 """变更单元 —— 平台唯一的状态对象。"""
 
+from .batch import BatchItem, BatchResult, run_batch
 from .canary import CanaryResult, CanaryStage, run_canary
 from .errors import EffectNotApplied
 from .evaluation import HistoryComparison, HistoryOutcome, HistoryRatio, compare_history
@@ -73,6 +74,9 @@ __all__ = [
     "DEFAULT_LOOKBACK",
     "EXECUTE",
     "BLOCK",
+    "BatchItem",
+    "BatchResult",
+    "run_batch",
     "UNDO_RETAINED",
     "UNDO_SYMMETRIC",
     "VERDICT_BLOCKED",
