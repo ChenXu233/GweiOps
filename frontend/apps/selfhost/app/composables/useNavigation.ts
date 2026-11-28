@@ -44,6 +44,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: '/setup', label: '开通向导', icon: 'settings', hint: '按真实检查完成来源接入' },
       { to: '/repos', label: '仓库', icon: 'repos', hint: '这个工作区里有哪些仓库' },
+      { to: '/servers', label: '服务器', icon: 'server', hint: '只读清单:进程、服务、容器、端口' },
       { to: '/signals', label: '信号源', icon: 'signals', hint: '从哪儿接收外部信号' },
       { to: '/marketplace', label: '插件', icon: 'plugins', hint: '能力由插件提供' },
       { to: '/mcp', label: 'MCP 接入', icon: 'key-round', hint: '给外界的 agent 发密钥' },

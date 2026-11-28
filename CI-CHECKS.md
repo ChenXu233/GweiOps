@@ -5,6 +5,8 @@
 > 口径:只写当前 HEAD 的校验长什么样。为什么这么设计见本文各节的括注。
 
 校验只有一处实现:`.cnb.yml` 末尾的校验作业,PR 与 master 推送都跑。
+master 的 push 下同时挂着"同步镜像"与"校验"两条并列作业:前者只同步、不校验,
+少了后者,直接推进 master 的提交就能把测试红着带上主干(PR 门禁只挡得住走 PR 的改动)。
 GitHub 上的 workflows 只构建镜像、部署、发 release,**不跑测试**。
 CI 部署通道由 `.cnb/tag_deploy.yml` 定义:生产 `stable`,测试 `test-stable`;
 两者分别触发 `.cnb.yml` 里的 `tag_deploy.dogfood` 与 `tag_deploy.test` 镜像指针流水线。

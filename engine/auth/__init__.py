@@ -42,6 +42,10 @@ PERMISSIONS: dict[str, str] = {
     "plugins.write": "启停插件、重扫插件目录",
     "keys.read": "看密钥清单(明文永不回显)",
     "keys.manage": "签发与吊销密钥",
+    # 只读接入服务器(清单、进程、日志)与"在它上面跑命令"是两件事:
+    # 能看清单的人不该顺手拿到一个 shell。所以终端单独一条权限,
+    # 而且不随任何只读权限带出来。
+    "servers.terminal": "在服务器上开远程终端、执行命令",
 }
 
 ALL_PERMISSIONS = frozenset(PERMISSIONS)
@@ -92,6 +96,7 @@ DEFAULT_ROLES: tuple[dict, ...] = (
 READ_PERMISSIONS = frozenset(
     {"changes.read", "settings.read", "users.read", "audit.read", "plugins.read", "keys.read"}
 )
+# `servers.terminal` 不在上面:它写世界,所以是写权限(见 is_write_permission)。
 
 # 可以只授给某几个仓库或项目的权限。**只有会落到具体仓库上的动作**进这张表:
 # 放行、撤销、执行都作用在一个仓库上;管人与管密钥是工作区级的事,收窄到仓库
