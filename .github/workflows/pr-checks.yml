@@ -1,0 +1,42 @@
+name: PR Checks
+
+# PR 上的真实检查:不依赖仓库密钥,只证明 python 能编译、清单能解析。
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML
+        run: pip install --disable-pip-version-check pyyaml
+      - name: Compile Python sources
+        run: |
+          set -e
+          for dir in engine plugins scripts; do
+            if [ -d "$dir" ]; then
+              python -m compileall -q "$dir"
+            fi
+          done
+      - name: Parse plugin manifests
+        run: |
+          python - <<'PY'
+          import pathlib
+          import yaml
+
+          paths = sorted(pathlib.Path("plugins").rglob("plugin.yaml")) if pathlib.Path("plugins").is_dir() else []
+          for path in paths:
+              data = yaml.safe_load(path.read_text(encoding="utf-8"))
+              assert isinstance(data, dict), path
+              assert data.get("name") and data.get("version"), path
+          print(f"parsed {len(paths)} manifests")
+          PY
