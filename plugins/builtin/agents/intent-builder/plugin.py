@@ -26,6 +26,25 @@ def _default_resolver() -> Resolver:
     return resolve
 
 
+def _pr_title(signal: dict[str, Any]) -> str:
+    """PR 标题:带上议题号,人在列表里一眼能对上是哪条。"""
+    title = str(signal.get("title") or "").strip()
+    number = signal.get("issue_number") or ""
+    return f"gwei: 处理 #{number} {title}".strip()
+
+
+def _pr_body(signal: dict[str, Any], patches: list[dict]) -> str:
+    """PR 描述:逐条列出改了哪些文件,并写清这是自动提交、需要人工复核。"""
+    number = signal.get("issue_number") or ""
+    repo = signal.get("repo") or ""
+    lines = [f"自动处理 {repo}#{number}。", "", "改动:"]
+    for patch in patches:
+        desc = str(patch.get("description") or "").strip() or "更新"
+        for item in patch.get("files") or []:
+            lines.append("- `" + str(item.get("path") or "") + "`: " + desc)
+    lines += ["", "由 GweiOps 自动提交;合并前请人工复核。"]
+    return "\n".join(lines)
+
 class IntentBuilder(PluginBase):
     def __init__(self, resolver: Optional[Resolver] = None) -> None:
         self._resolve = resolver or _default_resolver()
@@ -133,6 +152,25 @@ class IntentBuilder(PluginBase):
                 },
             }
         ]
+
+        # 有可提交的文件才提 PR:只有建议时提 PR 等于交一份空改动。
+        committable = [patch for patch in patches if patch.get("files")]
+        if committable:
+            files = [item for patch in committable for item in patch["files"]]
+            number = int(signal.get("issue_number") or 0)
+            effects.append(
+                {
+                    "capability": "pr.open",
+                    "args": {
+                        "repo": signal.get("repo", ""),
+                        "head": f"gwei/fix-{number}" if number else "gwei/fix",
+                        "title": _pr_title(signal),
+                        "body": _pr_body(signal, committable),
+                        "files": files,
+                        "message": f"gwei: 处理 #{number}".strip(),
+                    },
+                }
+            )
 
         return {
             "summary": f"针对 {signal.get('title', '')} 提出 {len(patches)} 个候选补丁" if patches

@@ -18,7 +18,7 @@
 | 工作流 | 触发 | 链路 |
 | --- | --- | --- |
 | `issue_triage_workflow` | issues opened/edited | Sensor 分析 → 落库 → `issue.triaged` Hook → `intent.propose` → 效果单元(回评,可撤销) |
-| `fix_suggestion_workflow` | 评论含来源声明的触发词(GitHub 是 `@gwei`,CNB 是 `@CodeBuddy`) | 落库 → 配了 `HARNESS_COMMAND` 就整场交给 harness(它改工作区里的代码,效果仍从出口落成,通常是 `pr.open`),收口后在原话题上回一句结果;没配才退回 补丁建议 → `patch.generated` transform → `intent.propose` → 回评 |
+| `fix_suggestion_workflow` | 评论含来源声明的触发词(GitHub 是 `@gwei`,CNB 是 `@CodeBuddy`) | 落库 → 配了 `HARNESS_COMMAND` 就整场交给 harness(它改工作区里的代码,效果仍从出口落成,通常是 `pr.open`),收口后在原话题上回一句结果;没配则 `patch.generate` 由模型按议题生成**可提交的完整文件**(不是模板 diff)→ `patch.generated` transform → `intent.propose`:有文件才提 `pr.open`,只有建议就只回评 |
 | `release_workflow` | 任何来源的合并事件(GitHub PR / GitLab MR / CNB PR) | 合并提交 → 发布意图(`compose.release`)→ 指定下游的变更单元 → 来源支持回评时回帖 |
 | `alert_triage_workflow` | 监控告警 firing | 归化信号 → 有 `incident.handle` 提供者就整场交给 agent,否则 `intent.propose` → 效果单元(没有补丁、没有回评) |
 | `scheduled_scan_workflow` | 清单里声明的周期(DBOS 调度器) | 跑到点的能力 → 有结果就转成 `source=scan` 的信号交给 `alert_triage_workflow`;没结果就什么都不做 |
@@ -361,6 +361,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - 报告里带 `sandbox`:`{provider, id, url}` 指明本次事故的沙箱。`cnb` 给的是构建号与构建页地址;`local` 给的是进程号。
 - `harness-env.check_command` 声明真实代码检查命令。agent 返回后平台在本地沙箱的改动工作区里独立执行并记录命令、退出码、超时和输出尾部;模型自报测试通过会被覆盖。未配置、非零退出、超时或当前沙箱不支持独立复检都不能算已核验。
 - 事故 `verification` 同时记录检查结论与本次 incident 的 `pr.open` 保留单元。只有 `status=passed` 且 `pr.created=true` 才是已核验 PR;其他情况回评明确写 `PR 已创建,代码未验证`,没有 PR 时不会用这句冒充已经创建。
+- 声明式路径同样读真实检查:`pr.open` 单元判定 `kept` 后,平台用下游的 `list_checks` 读这条头提交上的 check run 与 commit status,结论写进本轮 `applied[].checks`(含每项名称、状态、结论与运行链接)。三种结论分开说:`passed` = `PR 已创建,真实检查已通过`;`failed` = `PR 已创建,检查未通过`;`pending` = `PR 已创建,检查仍在运行`;`total=0` = `PR 已创建,代码未验证`。读不到检查记 `known=false` 与原因,不当作通过。
 - 它改世界仍然只能走[出口](#出口),所以变更、账本、可撤销性和进程内 agent 完全一样。
 - `dsh` 这类 harness 自带一次任务一次退出的入口(`dsh --profile headless "<task>"`);平台不认识它,只认配置里的命令。可直接用的命令与对应镜像见 [deploy/harness](../../deploy/harness/README.md)。
 

@@ -199,6 +199,10 @@ class GitHubAppAdapter(PluginBase):
 
         return await self.execute_task(task, args)
 
+    async def list_checks(self, repo: str, ref: str) -> Dict[str, Any]:
+        """这条提交上的真实检查;只读事实,结论由平台说。"""
+        return await self.client.list_checks(repo, ref)
+
     async def _open_pull(self, args: Dict[str, Any]) -> Dict[str, Any]:
         """把工作区里的改动变成一个 PR:建分支 → 提交 → 发起合并请求。
 

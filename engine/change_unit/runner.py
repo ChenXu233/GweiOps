@@ -9,6 +9,7 @@ provider 声明自己服务的 binding,与单元不一致时拒绝执行——�
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Protocol
 
 from .errors import EffectNotApplied
@@ -379,6 +380,11 @@ async def rollback(
     by: str = "",
 ) -> ChangeUnit:
     """撤销前重读窗口,撤销后验证;每个结论都落账,不把外呼成功当成已恢复。"""
+    # 撤销是一次独立的外部效果:它要有自己的幂等键。
+    # 沿用 apply 那把键会让“重放”直接命中原来那条 kept,回滚被自己的账吃掉。
+    # 复制一份再改:调用方手里那个单元(以及从它算出来的候选)保持原样。
+    if unit.idempotency_key and not unit.idempotency_key.endswith(":rollback"):
+        unit = replace(unit, idempotency_key=f"{unit.idempotency_key}:rollback")
     if unit.idempotency_key:
         replayed = await _replay(unit, ledger)
         if replayed is not None:

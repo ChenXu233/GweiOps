@@ -376,7 +376,13 @@ async def _generate_patches_impl(payload: dict) -> list[dict]:
     try:
         result = await registry.run_capability(
             "patch.generate",
-            {"title": payload["title"], "body": payload["body"], "file_path": ""},
+            {
+                "title": payload["title"],
+                "body": payload["body"],
+                "repo": payload.get("repo_full_name", ""),
+                "issue_number": payload.get("issue_number", 0),
+                "file_path": "",
+            },
             tenant=payload.get("tenant_slug", ""),
             workflow_id=DBOS.workflow_id,
         )
@@ -477,6 +483,27 @@ async def _propose_intent_impl(payload: dict, analysis: dict, patches: list[dict
         "rationale": "本地兜底:没有 intent 提供者时把既有结论转成效果。",
     }
 
+
+async def _pull_check_facts(provider: Any, repo_full_name: str, facts: dict) -> dict[str, Any]:
+    """读这条 PR 头提交上的真实检查。读不到就如实说读不到,不假装通过。"""
+    checks = getattr(provider, "list_checks", None)
+    if checks is None:
+        return {"known": False, "reason": "这个下游不提供检查读取"}
+    sha = str((facts or {}).get("head_sha") or "")
+    if not sha:
+        return {"known": False, "reason": "没有头提交 sha,无法读取检查"}
+    try:
+        data = await checks(repo_full_name, sha)
+    except Exception as exc:  # noqa: BLE001 - 读不到检查不是“检查通过”
+        return {"known": False, "reason": f"{type(exc).__name__}: {exc}"[:200]}
+    total = int(data.get("total") or 0)
+    if total == 0:
+        return {**data, "known": True, "verdict": "none", "summary": "PR 已创建,代码未验证"}
+    if int(data.get("failed") or 0) > 0:
+        return {**data, "known": True, "verdict": "failed", "summary": "PR 已创建,检查未通过"}
+    if int(data.get("pending") or 0) > 0:
+        return {**data, "known": True, "verdict": "pending", "summary": "PR 已创建,检查仍在运行"}
+    return {**data, "known": True, "verdict": "passed", "summary": "PR 已创建,真实检查已通过"}
 
 async def _apply_effects_impl(
     intent: dict,
@@ -609,14 +636,19 @@ async def _apply_effects_impl(
             )
         else:
             outcome = await apply_change_unit(unit, plan["provider"], ledger)
-        applied.append(
-            {
-                "capability": plan["capability"],
-                "verdict": outcome.verdict,
-                "handle": outcome.handle,
-                "reason": outcome.reason,
-            }
-        )
+        entry = {
+            "capability": plan["capability"],
+            "verdict": outcome.verdict,
+            "handle": outcome.handle,
+            "reason": outcome.reason,
+        }
+        # PR 开出之后才谈得上“验没验过”:把真实检查读回来,结论跟着这一条走。
+        if plan["capability"] == "pr.open" and outcome.verdict == "kept":
+            entry["checks"] = await _pull_check_facts(
+                plan["provider"], payload.get("repo_full_name") or "", getattr(outcome, "facts", {}) or {}
+            )
+            entry["reason"] = entry["checks"].get("summary") or entry["reason"]
+        applied.append(entry)
 
     # 单元都带着 intent;一个单元都没落下时(候选全被放弃),它是本轮唯一的
     # 记录——调用方把它写进事故,时间线才说得出"本打算做什么、为什么都没做"。

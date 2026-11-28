@@ -318,6 +318,56 @@ class GitHubAppClient:
         )
         return commit.parsed_data.sha
 
+    async def list_checks(self, repo: str, ref: str) -> dict[str, Any]:
+        """这条提交上的检查:GitHub Actions 的 check run 与旧式 commit status。
+
+        只读;不做结论,把原始事实交回去,由平台说“通过 / 未通过 / 没有检查”。
+        """
+        owner, repo_name = self._parse_repo(repo)
+        runs = (
+            await self.github.rest.checks.async_list_for_ref(
+                owner=owner, repo=repo_name, ref=ref, per_page=100
+            )
+        ).parsed_data.check_runs
+        statuses = (
+            await self.github.rest.repos.async_list_commit_statuses_for_ref(
+                owner=owner, repo=repo_name, ref=ref, per_page=100
+            )
+        ).parsed_data
+        items = [
+            {
+                "name": run.name,
+                "status": str(run.status),
+                "conclusion": str(run.conclusion or ""),
+                "url": run.details_url or "",
+            }
+            for run in runs
+        ]
+        for status in statuses:
+            items.append(
+                {
+                    "name": status.context,
+                    "status": "completed",
+                    "conclusion": str(status.state),
+                    "url": status.target_url or "",
+                }
+            )
+        total = len(items)
+        pending = [item for item in items if item["status"] != "completed"]
+        passed = [
+            item
+            for item in items
+            if item["conclusion"].lower() in ("success", "neutral", "skipped", "pass", "passing")
+        ]
+        failed = [item for item in items if item not in passed and item not in pending]
+        return {
+            "total": total,
+            "passed": len(passed),
+            "failed": len(failed),
+            "pending": len(pending),
+            "items": items,
+        }
+
     async def open_pull(
         self, repo: str, head: str, base: str, title: str, body: str = ""
     ) -> dict[str, Any]:
