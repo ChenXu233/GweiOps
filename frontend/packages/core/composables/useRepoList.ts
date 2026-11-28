@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { ReposApi, PluginsApi } from '../api/client'
+import { explainError } from '../api/explain'
 import { mockRepos, mockPlugins } from '../mock'
 import type { Repo, Plugin } from '../types/repos'
 import type { PluginManifestDTO } from '../types/plugin'
@@ -34,6 +35,7 @@ export function useRepoList() {
   const repos = ref<Repo[]>([])
   const plugins = ref<Plugin[]>([])
   const loading = ref(true)
+  /** 原始错误留着,原因由页面用 api/explain.ts 说;这里不自己拼文案 */
   const repoError = ref<unknown>(null)
   const pluginError = ref<unknown>(null)
 
@@ -74,7 +76,8 @@ export function useRepoList() {
       else await PluginsApi.disable(name)
       await fetch()
     } catch (e) {
-      actionError.value = e instanceof Error ? e.message : String(e)
+      const why = explainError(e)
+      actionError.value = `${why.message} ${why.next}`.trim()
     } finally {
       toggling.value = null
     }
@@ -87,7 +90,8 @@ export function useRepoList() {
       await PluginsApi.rescan()
       await fetch()
     } catch (e) {
-      actionError.value = e instanceof Error ? e.message : String(e)
+      const why = explainError(e)
+      actionError.value = `${why.message} ${why.next}`.trim()
     } finally {
       toggling.value = null
     }

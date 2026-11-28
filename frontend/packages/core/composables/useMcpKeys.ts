@@ -4,6 +4,7 @@
 // 三份都来自引擎 —— 资源名与工具清单是插件声明的,前端不自己编一套。
 import { computed, ref } from 'vue'
 import { ApiKeysApi } from '../api/client'
+import { explainError } from '../api/explain'
 
 /** 一把密钥的事实。明文只在签发那一次的响应里,这里永远没有。 */
 export interface McpKey {
@@ -94,11 +95,6 @@ export function useMcpKeys() {
   const loading = ref(false)
   const error = ref('')
 
-  // 接口给的是人话(哪里不合法);这里只去掉 "API error: 422" 这种前缀。
-  function friendly(raw: string): string {
-    return raw.replace(/^API error:\s*\d{3}\s*/, '').trim()
-  }
-
   async function load() {
     if (useMock) return
     loading.value = true
@@ -122,7 +118,8 @@ export function useMcpKeys() {
         permissions.value = permissionOptionsFromTools(tools.value)
       }
     } catch (e) {
-      error.value = friendly(e instanceof Error ? e.message : String(e))
+      const why = explainError(e)
+      error.value = `${why.message} ${why.next}`.trim()
     } finally {
       loading.value = false
     }
@@ -174,6 +171,5 @@ export function useMcpKeys() {
     revoke,
     permissionLabel,
     toolLabel,
-    friendly,
   }
 }

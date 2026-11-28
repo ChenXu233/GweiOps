@@ -1,5 +1,6 @@
 import { onMounted, ref } from 'vue'
 import { ChangesApi, IssuesApi } from '../api/client'
+import { explainError } from '../api/explain'
 import { mockTimelineFor } from '../mock'
 import type { IssueTimeline } from '../types/issues'
 
@@ -17,12 +18,14 @@ export function useIssueTimeline(id: string) {
   const useMock = useRuntimeConfig().public.useMock === true
   const data = ref<IssueTimeline | null>(null)
   const loading = ref(true)
-  const error = ref<string | null>(null)
+  const error = ref('')
   // 正在操作的那个单元:按钮就地转圈,不把整页变灰
   const busy = ref<string | null>(null)
 
   function fail(e: unknown) {
-    error.value = e instanceof Error ? e.message : String(e)
+    // 为什么 + 下一步,由 api/explain.ts 一处给出;这里不自己拼一遍
+    const why = explainError(e)
+    error.value = `${why.message} ${why.next}`.trim()
   }
 
   async function refresh() {
@@ -34,7 +37,7 @@ export function useIssueTimeline(id: string) {
       return
     }
     if (!data.value) loading.value = true
-    error.value = null
+    error.value = ''
     try {
       data.value = useMock ? mockTimelineFor(id) : await IssuesApi.timeline(id)
     } catch (e) {
@@ -48,7 +51,7 @@ export function useIssueTimeline(id: string) {
   async function act(unitId: string, action: TimelineAction) {
     if (!unitId) return
     busy.value = unitId
-    error.value = null
+    error.value = ''
     try {
       if (!useMock) await ChangesApi[action](unitId, REASON[action])
       await refresh()
@@ -64,7 +67,7 @@ export function useIssueTimeline(id: string) {
     const text = instruction.trim()
     if (!text) return
     busy.value = 'continue'
-    error.value = null
+    error.value = ''
     try {
       if (useMock) {
         // 演示模式没有引擎,这一轮不会真的开。宁可说清楚,也不要假装排队了。

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PluginsApi, SettingsScopesApi } from '@gwei/core/api/client'
+import { explainText } from '@gwei/core/api/explain'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 import type { PluginManifestDTO } from '@gwei/core/types/plugin'
 import { pluginAssetUrl } from '~/components/pluginFrameUtils'
@@ -53,8 +54,9 @@ const lifecycleRows = computed<Array<[string, { state: string }]>>(() => {
   return candidates.filter((entry): entry is [string, { state: string }] => Boolean(entry[1]))
 })
 
+/** 就地显示用:原因 + 下一步,统一由 api/explain.ts 给,不在这里剥前缀。 */
 function text(reason: unknown): string {
-  return reason instanceof Error ? reason.message.replace(/^API error:\s*\d{3}\s*/, '').trim() : String(reason)
+  return explainText(reason)
 }
 function draftValue(scope: string, field: string): string {
   return drafts[scope]?.[field] ?? ''
@@ -131,7 +133,13 @@ watch(name, load)
     <NuxtLink :to="scopedTo('/marketplace')" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-faint hover:text-ink">
       <AppIcon name="arrow-right" :size="13" class="rotate-180" /> 回到插件
     </NuxtLink>
-    <ApiRequestError v-if="error" :error="error" title="读取插件详情失败" fallback="只影响当前插件详情;仓库、议题和其他插件页面不受这个接口影响。" />
+    <ApiRequestError
+      v-if="error"
+      :error="error"
+      title="读取插件详情失败"
+      :retry="() => load()"
+      :retrying="loading"
+    />
     <div v-else-if="loading && !plugin" class="space-y-3"><div class="h-24 skeleton" /><div class="h-96 skeleton" /></div>
     <template v-else-if="plugin">
       <PageHeader :eyebrow="plugin.type" :title="plugin.name" :description="plugin.description">
@@ -222,6 +230,10 @@ watch(name, load)
       <section v-if="manifest && page && assetUrl" class="panel overflow-hidden">
         <header class="flex items-center justify-between border-b border-line p-4"><h2 class="text-[13px] font-semibold">{{ page.title }}</h2><span class="chip font-mono text-[10.5px]">沙箱运行</span></header>
         <PluginFrame :plugin="manifest.name" :entry="page.entry" :title="page.title" class="block h-[70vh] w-full" />
+      </section>
+      <!-- 清单读到了、但没有声明页面:这跟「读失败」是两件事,各说各的 -->
+      <section v-else-if="!manifest?.pages?.length" class="panel px-5 py-4 text-[12.5px] text-ink-faint">
+        这个插件在清单里,但没有声明任何页面。
       </section>
     </template>
   </div>

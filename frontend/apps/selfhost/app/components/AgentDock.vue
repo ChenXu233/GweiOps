@@ -21,9 +21,16 @@ const placeholder = computed(() =>
   agent.actionsLeft.value > 0 ? '输入消息…' : '本次对话改动次数已用完,请重新开始会话',
 )
 
+// 先确认会话开得起来再清输入框:清早了,会话没起来时打出去的字就凭空消失。
+// 开不起来时错误里已经写了原因,字原样留在框里。
 async function submit() {
   const text = draft.value.trim()
-  if (!text) return
+  if (!text || agent.busy.value) return
+  const current = await agent.ensureSession()
+  if (!current) {
+    agent.error.value = `${agent.error.value || '会话没起来'}这句话还在输入框里。`
+    return
+  }
   draft.value = ''
   await agent.send(text)
 }
@@ -42,7 +49,10 @@ async function toggle() {
   }
 }
 
+// 勾选态只读引擎那一份(session.tools),不在本地先改:
+// 先改再发的话,收窄失败时界面还在说「改了」。
 function toggleTool(name: string) {
+  if (agent.busy.value || agent.narrowing.value) return
   const current = new Set(agent.session.value?.tools ?? [])
   if (current.size === 0) {
     // 空 = 不限;首次取消勾选时把全部工具落成名单
@@ -130,7 +140,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
             <input
               type="checkbox"
               :checked="agent.session.value?.confirm ?? true"
-              :disabled="!agent.session.value || agent.busy.value"
+              :disabled="!agent.session.value || agent.busy.value || agent.narrowing.value"
               @change="agent.setConfirm(($event.target as HTMLInputElement).checked)"
             >
             改世界前需确认(关闭后直接执行,仍会记账)
@@ -145,7 +155,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
                   :key="t.name"
                   class="chip font-mono text-[10.5px] transition-colors"
                   :class="toolChecked(t.name) ? 'border-ink/30 bg-ink text-paper' : 'opacity-50'"
-                  :disabled="agent.busy.value"
+                  :disabled="agent.busy.value || agent.narrowing.value"
                   :title="`${t.description} · 需要 ${t.permission}`"
                   @click="toggleTool(t.name)"
                 >
@@ -161,7 +171,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
                   :key="t.name"
                   class="chip font-mono text-[10.5px] transition-colors"
                   :class="toolChecked(t.name) ? 'border-ink/30 bg-ink text-paper' : 'opacity-50'"
-                  :disabled="agent.busy.value"
+                  :disabled="agent.busy.value || agent.narrowing.value"
                   :title="t.description"
                   @click="toggleTool(t.name)"
                 >
@@ -173,7 +183,8 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
               当前身份没有可用工具。
             </p>
             <p class="text-[10.5px] leading-relaxed text-ink-faint">
-              取消勾选即收窄工具;收窄无需批准,放宽不会超出当前权限。
+              <span v-if="agent.narrowing.value">正在把工具设置交给引擎…</span>
+              <span v-else>取消勾选即收窄工具;收窄无需批准,放宽不会超出当前权限。</span>
             </p>
           </div>
         </div>
@@ -247,19 +258,37 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
           <div class="mt-1 font-mono text-[11.5px]">{{ agent.pending.value.name }}</div>
           <pre class="mt-1 max-h-24 overflow-auto rounded-card border border-line bg-well px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink-soft">{{ prettyArgs(JSON.stringify(agent.pending.value.args)) }}</pre>
           <div class="mt-2 flex items-center gap-2">
-            <button class="btn-solid h-7 px-2.5 text-[11.5px]" @click="agent.decide(true)">
-              允许并执行
+            <button
+              class="btn-solid h-7 px-2.5 text-[11.5px]"
+              :disabled="agent.deciding.value"
+              @click="agent.decide(true)"
+            >
+              {{ agent.deciding.value ? '提交中…' : '允许并执行' }}
             </button>
-            <button class="btn-outline h-7 px-2.5 text-[11.5px]" @click="agent.decide(false)">
+            <button
+              class="btn-outline h-7 px-2.5 text-[11.5px]"
+              :disabled="agent.deciding.value"
+              @click="agent.decide(false)"
+            >
               不允许
             </button>
             <span class="text-[10.5px] text-ink-faint">批准后仍需通过出口判定</span>
           </div>
+          <!-- 决定失败时卡片留着:卡片消失会让人以为已经执行了 -->
+          <p
+            v-if="agent.error.value"
+            class="mt-2 rounded-card border border-coral/30 bg-coral/5 px-2 py-1.5 text-[11px] text-coral"
+          >
+            {{ agent.error.value }}
+          </p>
         </div>
 
         <!-- 输入 -->
         <footer class="border-t border-line px-3 py-2.5">
-          <p v-if="agent.error.value" class="mb-1.5 text-[11px] text-coral">{{ agent.error.value }}</p>
+          <p v-if="agent.error.value && !agent.pending.value" class="mb-1.5 text-[11px] text-coral">{{ agent.error.value }}</p>
+          <p v-else-if="agent.busy.value" class="mb-1.5 text-[11px] text-ink-faint">
+            引擎正在跑这一轮。输入框暂时锁住,想中断就点「停」。
+          </p>
           <textarea
             v-model="draft"
             :placeholder="allowed ? placeholder : '无使用权限'"

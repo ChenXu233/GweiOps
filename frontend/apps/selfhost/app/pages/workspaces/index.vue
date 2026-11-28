@@ -111,11 +111,13 @@ watch(() => current.value?.slug, () => loadOnboarding())
       </template>
     </PageHeader>
 
+    <!-- 读失败给原因 + 重试;「确实没有工作区」是下面的空状态,两者不能混 -->
     <ApiRequestError
       v-if="error || onboardingError"
       :error="error || onboardingError"
       :title="error ? '拉不到工作区列表' : '读不到开通进度'"
-      :fallback="error ? '确认引擎在跑，或开启 mock 模式。' : '请稍后重试。'"
+      :retry="() => refreshAll()"
+      :retrying="loading || bootstrapLoading"
     />
 
     <!-- 我进得去的工作区:这里是导航,不是汇总面板。切过去就是换一整套账。 -->

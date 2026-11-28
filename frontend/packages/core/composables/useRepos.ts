@@ -4,6 +4,7 @@
 // 换档只是把同一批数据收窄。所以它们跟工作区走,不跟范围闸走。
 import { computed, ref } from 'vue'
 import { ProjectsApi, ReposApi } from '../api/client'
+import { explainError } from '../api/explain'
 import { mockProjects, mockRepos } from '../mock'
 import type { Project, Repo } from '../types/repos'
 
@@ -13,11 +14,12 @@ export function useRepos() {
   const repos = ref<Repo[]>([])
   const projects = ref<Project[]>([])
   const loading = ref(true)
-  const error = ref<unknown>(null)
+  /** 人话:页面那一行要显示原因,不是「确认引擎在跑」 */
+  const error = ref('')
 
   async function fetch() {
     loading.value = true
-    error.value = null
+    error.value = ''
     try {
       if (useMock) {
         repos.value = mockRepos
@@ -31,7 +33,8 @@ export function useRepos() {
         projects.value = p.items ?? []
       }
     } catch (e) {
-      error.value = e
+      const why = explainError(e)
+      error.value = `${why.message} ${why.next}`.trim()
     } finally {
       loading.value = false
     }

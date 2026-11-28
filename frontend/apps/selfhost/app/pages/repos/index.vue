@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ReposApi } from '@gwei/core/api/client'
+import { explainError } from '@gwei/core/api/explain'
 import { useRepoList } from '@gwei/core/composables/useRepoList'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
@@ -53,6 +54,9 @@ const fullName = ref('')
 const formError = ref('')
 const formNote = ref('')
 const busy = ref(false)
+/** 来源读不到与「这个部署一个来源都没装」不是一件事,分开存 */
+const sourcesError = ref('')
+const sourcesLoading = ref(false)
 
 async function loadSources() {
   if (useMock) {
@@ -64,12 +68,19 @@ async function loadSources() {
     pickedSource.value = 'github'
     return
   }
+  sourcesLoading.value = true
+  sourcesError.value = ''
   try {
     sources.value = await ReposApi.sources()
     pickedSource.value = pickedSource.value || sources.value[0]?.source || ''
-  } catch {
-    // 拉不到来源就说不清"能接什么",表单留着让人重试,不猜一张默认表
+  } catch (e) {
+    // 拉不到来源就说不清"能接什么":说原因、给重试,不猜一张默认表,
+    // 也不能让下拉显示成「没有可用的来源」—— 那是另一件事。
+    const why = explainError(e)
+    sourcesError.value = `来源清单没读出来:${why.message} ${why.next}`.trim()
     sources.value = []
+  } finally {
+    sourcesLoading.value = false
   }
 }
 
@@ -89,7 +100,8 @@ async function submit() {
     fullName.value = ''
     await refresh()
   } catch (e) {
-    formError.value = e instanceof Error ? e.message : String(e)
+    const why = explainError(e)
+    formError.value = `接入失败:${why.message} ${why.next}`.trim()
   } finally {
     busy.value = false
   }
@@ -118,7 +130,8 @@ async function pullIssues(repo: { slug: string; source: string; name: string }) 
     formNote.value = `${repo.name}:${syncNote(result) || '读完了。'}`
     await refresh()
   } catch (e) {
-    formError.value = e instanceof Error ? e.message : String(e)
+    const why = explainError(e)
+    formError.value = `${repo.name} 的已有议题没读出来:${why.message} ${why.next}`.trim()
   } finally {
     pulling.value = ''
   }
@@ -133,7 +146,8 @@ async function disconnect(repo: { slug: string; source: string; name: string }) 
     await ReposApi.disconnect(repo.source, repo.name)
     await refresh()
   } catch (e) {
-    formError.value = e instanceof Error ? e.message : String(e)
+    const why = explainError(e)
+    formError.value = `解除接入失败:${why.message} ${why.next}`.trim()
   } finally {
     removing.value = ''
   }
@@ -161,7 +175,8 @@ onMounted(loadSources)
       v-if="repoError"
       :error="repoError"
       title="拉不到仓库列表"
-      fallback="确认引擎在跑，或开启 mock 模式。"
+      :retry="() => refresh()"
+      :retrying="loading"
     />
 
     <!-- 接入:这一步之前投递一律不处理,所以它排在最上面 -->
@@ -174,8 +189,14 @@ onMounted(loadSources)
       </div>
 
       <form class="flex flex-wrap items-start gap-2" @submit.prevent="submit">
-        <select v-model="pickedSource" class="field h-9 w-[140px] text-[12.5px]" :disabled="busy">
-          <option v-if="!sources.length" value="">没有可用的来源</option>
+        <select
+          v-model="pickedSource"
+          class="field h-9 w-[140px] text-[12.5px]"
+          :disabled="busy || sourcesLoading"
+        >
+          <option v-if="sourcesLoading" value="">正在读来源…</option>
+          <option v-else-if="sourcesError" value="">来源没读到(点右边重试)</option>
+          <option v-else-if="!sources.length" value="">这个部署没装来源适配器</option>
           <option v-for="s in sources" :key="s.source" :value="s.source">
             {{ s.label || s.source }}
           </option>
@@ -189,8 +210,15 @@ onMounted(loadSources)
         <button class="btn-outline btn-sm h-9" type="submit" :disabled="busy || !sources.length">
           {{ busy ? '接入中…' : '接入' }}
         </button>
+        <button
+          v-if="sourcesError"
+          class="btn-ghost btn-sm h-9"
+          type="button"
+          @click="loadSources"
+        >重试读来源</button>
       </form>
 
+      <p v-if="sourcesError" class="text-[12px] text-coral">{{ sourcesError }}</p>
       <p v-if="formError" class="text-[12px] text-coral">{{ formError }}</p>
       <p v-if="formNote" class="text-[12px] text-ink-soft">{{ formNote }}</p>
     </section>

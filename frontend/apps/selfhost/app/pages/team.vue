@@ -4,8 +4,15 @@
 // 工作区在路径里,所以这里的每个调用都过 `scopePath`:它读的是选择器里那一个,
 // 不是自己拼一次查询串 —— 一份东西两个写法的下场是两边说不到一起。
 import { scopePath } from '@gwei/core/api/typed'
+import { explainError, explainPermissionGap } from '@gwei/core/api/explain'
 
 const { user: me, can } = useAuth()
+
+/** 任何一处失败都说成「为什么 + 下一步」,别把 err.data.detail 猜一遍。 */
+function why(e: unknown): string {
+  const x = explainError(e)
+  return `${x.message} ${x.next}`.trim()
+}
 
 interface Permission { key: string, description: string }
 interface Role { id: string, key: string, name: string, description: string, permissions: string[], is_system: boolean, user_count?: number }
@@ -23,7 +30,14 @@ const loading = ref(true)
 const error = ref<unknown>(null)
 
 const canManageUsers = computed(() => can('users.manage'))
+const canManageRoles = computed(() => can('roles.manage'))
 const canReadAudit = computed(() => can('audit.read'))
+
+// 角色不够时按钮不再直接消失:禁掉 + 说清缺哪条,人还能读到为什么。
+const usersGap = explainPermissionGap('users.manage', '加人、停用、删人')
+const rolesGap = explainPermissionGap('roles.manage', '建角色、改权限')
+const usersGapTitle = computed(() => (canManageUsers.value ? '' : usersGap.message))
+const rolesGapTitle = computed(() => (canManageRoles.value ? '' : rolesGap.message))
 
 // 能只授给某几个仓库的权限。判据在引擎侧(engine/auth/__init__.py 的
 // SCOPED_PERMISSIONS),这里只决定勾选框旁边给不给仓库选择 —— 界面不给的话,
@@ -48,7 +62,6 @@ function toggleScopeRepo(key: string, slug: string) {
   if (i >= 0) picked.splice(i, 1)
   else picked.push(slug)
 }
-const canManageRoles = computed(() => can('roles.manage'))
 
 async function loadAll() {
   loading.value = true
@@ -95,9 +108,14 @@ function toggleInviteRole(id: string) {
 // 只能靠带外通道告诉他,还得在两处维护 —— 邀请链接把这两件事一起拿掉。
 const inviteLink = ref('')
 async function submitInvite() {
-  inviteBusy.value = true
+  if (inviteBusy.value) return
   inviteError.value = ''
   inviteLink.value = ''
+  if (!invite.email.trim()) {
+    inviteError.value = '先填邮箱 —— 邀请链接是发给这个地址的。'
+    return
+  }
+  inviteBusy.value = true
   try {
     const res = await $fetch<{ invitation: Invite, token: string }>(
       scopePath('/api/invitations'),
@@ -110,8 +128,7 @@ async function submitInvite() {
     invite.role_ids = []
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    inviteError.value = err.data?.detail || '发不出去'
+    inviteError.value = `发送失败:${why(e)}`
   } finally {
     inviteBusy.value = false
   }
@@ -127,13 +144,21 @@ async function copyInviteLink() {
   }
 }
 
+/** 撤销邀请:按钮自己转圈,失败原因就写在这一行上,不写到页面顶端。 */
+const revokingInvite = ref<string | null>(null)
+const inviteRowError = reactive<Record<string, string>>({})
+
 async function revokeInvite(row: Invite) {
+  if (revokingInvite.value) return
+  inviteRowError[row.id] = ''
+  revokingInvite.value = row.id
   try {
     await $fetch(scopePath(`/api/invitations/${row.id}`), { method: 'DELETE' })
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    inviteError.value = err.data?.detail || '撤不回来'
+    inviteRowError[row.id] = why(e)
+  } finally {
+    revokingInvite.value = null
   }
 }
 
@@ -192,8 +217,7 @@ async function saveRole() {
     editing.value = null
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    roleError.value = err.data?.detail || '保存失败'
+    roleError.value = `保存失败:${why(e)}`
   } finally {
     roleBusy.value = false
   }
@@ -202,8 +226,15 @@ async function saveRole() {
 // 新建角色
 const newRoleOpen = ref(false)
 const newRole = reactive({ key: '', name: '', description: '' })
+const newRoleBusy = ref(false)
 async function createRole() {
+  if (newRoleBusy.value) return
   roleError.value = ''
+  if (!newRole.key.trim() || !newRole.name.trim()) {
+    roleError.value = 'key 与显示名都要填 —— key 是角色在权限里的名字。'
+    return
+  }
+  newRoleBusy.value = true
   try {
     await $fetch(scopePath('/api/roles'), {
       method: 'POST',
@@ -215,8 +246,9 @@ async function createRole() {
     newRole.description = ''
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    roleError.value = err.data?.detail || '建不出来'
+    roleError.value = `建不出来:${why(e)}`
+  } finally {
+    newRoleBusy.value = false
   }
 }
 
@@ -251,8 +283,11 @@ function toggleMemberRole(id: string) {
   else memberRoleIds.value.push(id)
 }
 
+const memberBusy = ref(false)
 async function saveMemberRoles() {
-  if (!memberForRoles.value) return
+  if (!memberForRoles.value || memberBusy.value) return
+  memberError.value = ''
+  memberBusy.value = true
   try {
     // 工作区级那份照旧;带范围的那份拼成 `权限@范围`,与角色里的写法一致
     const whole = memberForRoles.value.permissions.filter((p) => !p.includes('@'))
@@ -267,12 +302,20 @@ async function saveMemberRoles() {
     memberForRoles.value = null
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    memberError.value = err.data?.detail || '保存失败'
+    memberError.value = `保存失败:${why(e)}`
+  } finally {
+    memberBusy.value = false
   }
 }
 
+/** 每一行自己的忙碌与失败:错误写在那一行,不写到页面顶端。 */
+const memberBusyId = ref<string | null>(null)
+const memberRowError = reactive<Record<string, string>>({})
+
 async function toggleStatus(m: Member) {
+  if (memberBusyId.value) return
+  memberRowError[m.id] = ''
+  memberBusyId.value = m.id
   try {
     await $fetch(scopePath(`/api/users/${m.id}`), {
       method: 'PUT',
@@ -280,19 +323,24 @@ async function toggleStatus(m: Member) {
     })
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    error.value = err.data?.detail || '改不了状态'
+    memberRowError[m.id] = `改不了状态:${why(e)}`
+  } finally {
+    memberBusyId.value = null
   }
 }
 
 async function removeMember(m: Member) {
+  if (memberBusyId.value) return
   if (!window.confirm(`删掉 ${m.display_name || m.email}?这个动作不可撤销。`)) return
+  memberRowError[m.id] = ''
+  memberBusyId.value = m.id
   try {
     await $fetch(scopePath(`/api/users/${m.id}`), { method: 'DELETE' })
     await loadAll()
   } catch (e) {
-    const err = e as { data?: { detail?: string } }
-    error.value = err.data?.detail || '删不掉'
+    memberRowError[m.id] = `删不掉:${why(e)}`
+  } finally {
+    memberBusyId.value = null
   }
 }
 
@@ -320,16 +368,21 @@ onMounted(loadAll)
         <p class="mt-1 text-[12.5px] text-ink-soft">角色是数据:能建、能改权限、能删。子账号的权限不会超过建它的人。</p>
       </div>
       <div class="flex items-center gap-2">
+        <!-- 没有权限时按钮不消失:禁掉并说明缺哪一条,人还能读懂为什么不给点 -->
         <button
-          v-if="tab === 'members' && canManageUsers"
+          v-if="tab === 'members'"
           class="btn-solid h-8 px-3 text-[12px]"
+          :disabled="!canManageUsers"
+          :title="usersGapTitle"
           @click="inviteOpen = !inviteOpen"
         >
           添加成员
         </button>
         <button
-          v-if="tab === 'roles' && canManageRoles"
+          v-if="tab === 'roles'"
           class="btn-solid h-8 px-3 text-[12px]"
+          :disabled="!canManageRoles"
+          :title="rolesGapTitle"
           @click="newRoleOpen = !newRoleOpen"
         >
           新建角色
@@ -349,7 +402,27 @@ onMounted(loadAll)
       </button>
     </div>
 
-    <ApiRequestError v-if="error" :error="error" title="读不到成员与角色" />
+    <ApiRequestError
+      v-if="error"
+      :error="error"
+      title="读不到成员与角色"
+      :retry="() => loadAll()"
+      :retrying="loading"
+    />
+
+    <!-- 角色不够时先说清缺哪条,别让人对着一排灰按钮猜 -->
+    <p
+      v-if="tab === 'members' && !canManageUsers && !error"
+      class="rounded-card border border-amber/40 bg-amber/5 px-3 py-2 text-[12px] text-ink-soft"
+    >
+      {{ usersGap.message }} {{ usersGap.next }}
+    </p>
+    <p
+      v-if="tab === 'roles' && !canManageRoles && !error"
+      class="rounded-card border border-amber/40 bg-amber/5 px-3 py-2 text-[12px] text-ink-soft"
+    >
+      {{ rolesGap.message }} {{ rolesGap.next }}
+    </p>
 
     <!-- 成员 -->
     <section v-if="tab === 'members'" class="flex flex-col gap-3">
@@ -406,43 +479,78 @@ onMounted(loadAll)
       <!-- 发出去还没接的邀请。用它回答"我上礼拜明明发了邀请"。 -->
       <div v-if="invites.filter((i) => i.state === 'pending').length" class="panel flex flex-col divide-y divide-line/60">
         <div class="px-3.5 py-2 text-[11.5px] text-ink-soft">还没接的邀请</div>
-        <div v-for="i in invites.filter((x) => x.state === 'pending')" :key="i.id" class="flex items-center gap-3 px-3.5 py-2.5">
-          <span class="min-w-0 flex-1 truncate text-[12.5px]">{{ i.email }}</span>
-          <span class="chip">{{ STATE_LABEL[i.state] }}</span>
-          <span class="hidden text-[11px] text-ink-faint sm:block">{{ when(i.expires_at) }} 到期</span>
-          <button v-if="canManageUsers" class="btn-outline h-7 px-2 text-[11.5px] text-coral" @click="revokeInvite(i)">
-            撤销
-          </button>
+        <div v-for="i in invites.filter((x) => x.state === 'pending')" :key="i.id" class="flex flex-col gap-1 px-3.5 py-2.5">
+          <div class="flex items-center gap-3">
+            <span class="min-w-0 flex-1 truncate text-[12.5px]">{{ i.email }}</span>
+            <span class="chip">{{ STATE_LABEL[i.state] }}</span>
+            <span class="hidden text-[11px] text-ink-faint sm:block">{{ when(i.expires_at) }} 到期</span>
+            <button
+              class="btn-outline h-7 px-2 text-[11.5px] text-coral"
+              :disabled="!canManageUsers || revokingInvite === i.id"
+              :title="usersGapTitle"
+              @click="revokeInvite(i)"
+            >
+              {{ revokingInvite === i.id ? '撤销中…' : '撤销' }}
+            </button>
+          </div>
+          <!-- 撤销失败写在这一行:写到页面顶端等于没写 -->
+          <p v-if="inviteRowError[i.id]" class="text-[11.5px] text-coral">{{ inviteRowError[i.id] }}</p>
         </div>
       </div>
 
-      <div v-for="m in members" :key="m.id" class="panel flex items-center gap-3 p-3.5">
-        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink text-[12px] font-semibold text-paper">
-          {{ (m.display_name || m.email).slice(0, 1) }}
-        </span>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <span class="truncate text-[13px] font-medium">{{ m.display_name || m.email }}</span>
-            <span v-if="m.is_sub_user" class="chip">子账号</span>
-            <span v-if="m.status !== 'active'" class="chip border-coral/40 text-coral">已停用</span>
-            <span v-if="me?.user_id === m.id" class="chip">你</span>
+      <template v-for="m in members" :key="m.id">
+        <div class="panel flex flex-col gap-1 p-3.5">
+          <div class="flex items-center gap-3">
+            <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink text-[12px] font-semibold text-paper">
+              {{ (m.display_name || m.email).slice(0, 1) }}
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="truncate text-[13px] font-medium">{{ m.display_name || m.email }}</span>
+                <span v-if="m.is_sub_user" class="chip">子账号</span>
+                <span v-if="m.status !== 'active'" class="chip border-coral/40 text-coral">已停用</span>
+                <span v-if="me?.user_id === m.id" class="chip">你</span>
+              </div>
+              <div class="mt-0.5 truncate text-[11.5px] text-ink-faint">{{ m.email }}</div>
+            </div>
+            <div class="hidden flex-wrap justify-end gap-1 sm:flex">
+              <span v-for="r in m.roles" :key="r.id" class="chip">{{ r.name }}</span>
+            </div>
+            <div class="w-32 shrink-0 text-right text-[11px] text-ink-faint">
+              {{ m.last_login_at ? when(m.last_login_at) : '从未登录' }}
+            </div>
+            <div
+              v-if="me?.user_id !== m.id"
+              class="flex shrink-0 items-center gap-1"
+            >
+              <button
+                class="btn-outline h-7 px-2 text-[11.5px]"
+                :disabled="!canManageUsers || memberBusyId === m.id"
+                :title="usersGapTitle"
+                @click="openMemberRoles(m)"
+              >角色</button>
+              <button
+                class="btn-outline h-7 px-2 text-[11.5px]"
+                :disabled="!canManageUsers || memberBusyId === m.id"
+                :title="usersGapTitle"
+                @click="toggleStatus(m)"
+              >
+                {{ memberBusyId === m.id ? '…' : (m.status === 'active' ? '停用' : '启用') }}
+              </button>
+              <button
+                class="btn-outline h-7 px-2 text-[11.5px] text-coral"
+                :disabled="!canManageUsers || memberBusyId === m.id"
+                :title="usersGapTitle"
+                @click="removeMember(m)"
+              >删除</button>
+            </div>
           </div>
-          <div class="mt-0.5 truncate text-[11.5px] text-ink-faint">{{ m.email }}</div>
+          <!-- 行内失败原因:改状态 / 删人失败就写在那一行里面 -->
+          <p v-if="memberRowError[m.id]" class="rounded-card border border-coral/30 bg-coral/5 px-2.5 py-1.5 text-[11.5px] text-coral">
+            {{ memberRowError[m.id] }}
+          </p>
         </div>
-        <div class="hidden flex-wrap justify-end gap-1 sm:flex">
-          <span v-for="r in m.roles" :key="r.id" class="chip">{{ r.name }}</span>
-        </div>
-        <div class="w-32 shrink-0 text-right text-[11px] text-ink-faint">
-          {{ m.last_login_at ? when(m.last_login_at) : '从未登录' }}
-        </div>
-        <div v-if="canManageUsers && me?.user_id !== m.id" class="flex shrink-0 items-center gap-1">
-          <button class="btn-outline h-7 px-2 text-[11.5px]" @click="openMemberRoles(m)">角色</button>
-          <button class="btn-outline h-7 px-2 text-[11.5px]" @click="toggleStatus(m)">
-            {{ m.status === 'active' ? '停用' : '启用' }}
-          </button>
-          <button class="btn-outline h-7 px-2 text-[11.5px] text-coral" @click="removeMember(m)">删除</button>
-        </div>
-      </div>
+      </template>
     </section>
 
     <!-- 角色 -->
@@ -452,9 +560,12 @@ onMounted(loadAll)
         <input v-model="newRole.name" required placeholder="显示名" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
         <input v-model="newRole.description" placeholder="一句话说明" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
         <div class="flex gap-2">
-          <button type="submit" class="btn-solid h-8 px-3 text-[12px]">创建</button>
+          <button type="submit" class="btn-solid h-8 px-3 text-[12px]" :disabled="newRoleBusy">
+            {{ newRoleBusy ? '创建中…' : '创建' }}
+          </button>
           <button type="button" class="btn-outline h-8 px-3 text-[12px]" @click="newRoleOpen = false">取消</button>
         </div>
+        <p v-if="roleError" class="text-[11.5px] text-coral">{{ roleError }}</p>
         <p class="text-[11px] text-ink-faint">建完在卡片上勾权限。</p>
       </form>
 
@@ -470,7 +581,12 @@ onMounted(loadAll)
           <span v-for="p in r.permissions" :key="p" class="chip font-mono text-[10.5px]">{{ p.replace('@', ' · ') }}</span>
           <span v-if="!r.permissions.length" class="text-[11px] text-ink-faint">还没有权限</span>
         </div>
-        <button v-if="canManageRoles" class="btn-outline mt-1 h-7 w-fit px-2.5 text-[11.5px]" @click="openRole(r)">
+        <button
+          class="btn-outline mt-1 h-7 w-fit px-2.5 text-[11.5px]"
+          :disabled="!canManageRoles"
+          :title="rolesGapTitle"
+          @click="openRole(r)"
+        >
           编辑权限
         </button>
       </div>
@@ -548,7 +664,9 @@ onMounted(loadAll)
 
         <p v-if="memberError" class="mt-2 text-[11.5px] text-coral">{{ memberError }}</p>
         <div class="mt-4 flex items-center gap-2">
-          <button class="btn-solid h-8 px-3 text-[12px]" @click="saveMemberRoles">保存</button>
+          <button class="btn-solid h-8 px-3 text-[12px]" :disabled="memberBusy" @click="saveMemberRoles">
+            {{ memberBusy ? '保存中…' : '保存' }}
+          </button>
           <button class="btn-outline h-8 px-3 text-[12px]" @click="memberForRoles = null">取消</button>
         </div>
       </div>

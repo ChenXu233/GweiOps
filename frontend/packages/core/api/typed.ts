@@ -92,25 +92,43 @@ function withQuery(url: string, query?: CallOptions<string>['query']): string {
   return qs ? `${url}?${qs}` : url
 }
 
-/** 与旧 apiClient 完全一致的错误形状:上层用 /API error: (\d{3})/ 取状态码。 */
+/**
+ * 接口失败的统一形状。status 与 detail 都留着,是因为上层要按状态码分类
+ * (见 api/explain.ts);message 只是它们的拼法,别拿去给人看。
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+  ) {
+    super(`API error: ${status} ${detail}`)
+    this.name = 'ApiError'
+  }
+}
+
+/** 从一次失败的响应里取出人话。自己写 fetch 的调用点(SSE、PATCH)也用它,别各写一份。 */
+export async function detailOfResponse(res: Response): Promise<string> {
+  // 引擎的 422 会把"哪个字段、为什么不合法"写在 detail 里;只报状态码等于把原因丢掉。
+  let detail = res.statusText
+  try {
+    const body = (await res.clone().json()) as {
+      detail?: unknown
+      data?: { detail?: unknown }
+    }
+    // 直连引擎时是 detail;经 Nitro 代理转发时被包在 data 里
+    const raw = body?.detail ?? body?.data?.detail
+    if (typeof raw === 'string' && raw) detail = raw
+    else if (raw) detail = JSON.stringify(raw)
+  } catch {
+    // 不是 JSON 就保留 statusText
+  }
+  return detail
+}
+
 async function send<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(BASE + url, init)
   if (!res.ok) {
-    // 引擎的 422 会把"哪个字段、为什么不合法"写在 detail 里;只报状态码等于把原因丢掉。
-    let detail = res.statusText
-    try {
-      const body = (await res.clone().json()) as {
-        detail?: unknown
-        data?: { detail?: unknown }
-      }
-      // 直连引擎时是 detail;经 Nitro 代理转发时被包在 data 里
-      const raw = body?.detail ?? body?.data?.detail
-      if (typeof raw === 'string' && raw) detail = raw
-      else if (raw) detail = JSON.stringify(raw)
-    } catch {
-      // 不是 JSON 就保留 statusText
-    }
-    throw new Error(`API error: ${res.status} ${detail}`)
+    throw new ApiError(res.status, await detailOfResponse(res))
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T

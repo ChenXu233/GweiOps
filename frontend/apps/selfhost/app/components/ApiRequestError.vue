@@ -1,31 +1,50 @@
 <script setup lang="ts">
-import { describeApiRequestError } from '~/utils/apiRequestError'
+// 读失败的那一块。原因一律来自 api/explain.ts:那里是全站唯一剥前缀、
+// 也是唯一把原因归成「没权限 / 没配好 / 后端不在 / 校验没过」的地方。
+//
+// 传原始错误:这里按状态码分类,标题与下一步都跟着分类走。
+// 传现成的一句话:说明调用方已经用 explainText 归纳过(例如 composable 里),原样显示。
+//
+// retry 是可选的。画一个点了没反应的按钮,正是这张单要修的病。
+import { explainError } from '@gwei/core/api/explain'
 
 const props = withDefaults(defineProps<{
   error: unknown
   title?: string
-  fallback?: string
+  /** 给一次重试的机会;不传就不画按钮 */
+  retry?: (() => void) | null
+  retrying?: boolean
 }>(), {
   title: '数据读取失败',
-  fallback: '请求失败，请稍后重试。',
+  retry: null,
+  retrying: false,
 })
 
-const info = computed(() => describeApiRequestError(props.error, props.fallback))
-const hasSpecificReason = computed(() =>
-  !!info.value.message && !/^(forbidden|http 403|403)$/i.test(info.value.message),
-)
+const why = computed(() => explainError(props.error))
+const alreadyExplained = computed(() => typeof props.error === 'string')
+/** 403 有两种:人不够权限,或者这台实例没开这个功能。标题要分开说。 */
+const heading = computed(() => {
+  if (alreadyExplained.value) return props.title
+  if (why.value.kind === 'permission') return '没有权限'
+  if (why.value.kind === 'config') return '这一项还没配好'
+  return props.title
+})
+const body = computed(() => (alreadyExplained.value ? String(props.error) : why.value.message))
+const next = computed(() => (alreadyExplained.value ? '' : why.value.next))
 </script>
 
 <template>
   <div class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral" role="alert">
-    <p class="font-medium">{{ info.forbidden ? '没有查看权限（403）' : title }}</p>
-    <p v-if="info.forbidden" class="mt-1 leading-relaxed">
-      当前账号没有访问这部分数据的权限。
-      <span v-if="hasSpecificReason">{{ info.message }}</span>
-    </p>
-    <p v-else class="mt-1 leading-relaxed">{{ info.message }}</p>
-    <p v-if="info.forbidden" class="mt-1 leading-relaxed">
-      请联系工作区管理员检查并开通相应权限。
-    </p>
+    <p class="font-medium">{{ heading }}</p>
+    <p class="mt-1 leading-relaxed">{{ body }}</p>
+    <p v-if="next" class="mt-1 leading-relaxed">{{ next }}</p>
+    <button
+      v-if="retry"
+      class="mt-2 underline disabled:opacity-60"
+      :disabled="retrying"
+      @click="retry()"
+    >
+      {{ retrying ? '重试中…' : '重试' }}
+    </button>
   </div>
 </template>

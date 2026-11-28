@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useGoals } from '@gwei/core/composables/useGoals'
 import { SettingsScopesApi } from '@gwei/core/api/client'
+import { explainText } from '@gwei/core/api/explain'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
 const {
@@ -42,7 +43,7 @@ async function saveForm(step: { id: string; form: Record<string, unknown> }) {
     delete drafts[step.id]
     await recheck(step.id)
   } catch (reason) {
-    actionError.value = reason instanceof Error ? reason.message : String(reason)
+    actionError.value = explainText(reason)
   } finally {
     saving.value = ''
   }
@@ -69,7 +70,7 @@ function statusClass(status: string) {
       </template>
     </PageHeader>
 
-    <ApiRequestError :error="error" title="读取 Goal 失败" fallback="插件清单可能未启用,或 Goal 名称不存在。" />
+    <ApiRequestError :error="error" title="读取 Goal 失败" :retry="() => refresh()" />
     <div v-if="actionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">{{ actionError }}</div>
 
     <section v-if="plan" class="space-y-4">

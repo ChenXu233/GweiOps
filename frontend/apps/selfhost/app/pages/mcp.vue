@@ -11,6 +11,8 @@ import {
   type McpKeyDraft,
 } from '@gwei/core/composables/useMcpKeys'
 
+import { explainError, explainPermissionGap } from '@gwei/core/api/explain'
+
 const { can } = useAuth()
 const {
   useMock,
@@ -25,11 +27,13 @@ const {
   issue,
   revoke,
   permissionLabel,
-  friendly,
 } = useMcpKeys()
 
 const canRead = computed(() => can('keys.read'))
 const canManage = computed(() => can('keys.manage'))
+// 签发区不能整块消失:禁掉 + 说清缺 keys.manage,人还读得到为什么
+const issueGap = explainPermissionGap('keys.manage', '签密钥、吊销密钥')
+const issueGapTitle = computed(() => (canManage.value ? '' : issueGap.message))
 
 const draft = reactive<McpKeyDraft>({
   name: '',
@@ -44,6 +48,8 @@ const fresh = ref<{ name: string, key: string } | null>(null)
 const issuing = ref(false)
 const revoking = ref<string | null>(null)
 const formError = ref('')
+/** 吊销是行内的事:失败原因写在那把密钥下面,不写到签发区顶部 */
+const revokeError = reactive<Record<string, string>>({})
 
 const preview = computed(() => visibleTools(tools.value, draft))
 
@@ -66,7 +72,12 @@ const mutatingTools = computed(() => toolsOnSelectedResources().filter((t) => t.
 const readonlyTools = computed(() => toolsOnSelectedResources().filter((t) => !t.mutating))
 
 async function submit() {
+  if (issuing.value) return
   formError.value = ''
+  if (!draft.name.trim()) {
+    formError.value = '先给这把密钥起个名字,写清它给谁用。'
+    return
+  }
   issuing.value = true
   try {
     const issued = await issue(draft)
@@ -74,19 +85,24 @@ async function submit() {
     // 只清名字:接着签第二把常常是同一套权限换一个客户端,重勾一遍纯属浪费
     draft.name = ''
   } catch (e) {
-    formError.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    formError.value = `签发失败:${why.message} ${why.next}`.trim()
   } finally {
     issuing.value = false
   }
 }
 
 async function onRevoke(key: McpKey) {
+  if (revoking.value) return
   if (!window.confirm(`吊销「${key.name || key.hint}」?之后它的每个请求都是 401,记录留着。`)) return
+  revokeError[key.id] = ''
   revoking.value = key.id
   try {
     await revoke(key.id)
   } catch (e) {
-    formError.value = friendly(e instanceof Error ? e.message : String(e))
+    // 点了之后要有回应:原因就在这把密钥下面,按钮还能再点
+    const why = explainError(e)
+    revokeError[key.id] = `吊销失败:${why.message} ${why.next}`.trim()
   } finally {
     revoking.value = null
   }
@@ -147,8 +163,10 @@ onMounted(load)
     </div>
 
     <template v-else>
+      <!-- 读失败:原因 + 重试;「确实没有密钥」是下面那个空状态,两者不能混 -->
       <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-        {{ error }}
+        密钥清单没读出来:{{ error }}
+        <button class="ml-2 underline" @click="load">重试</button>
       </div>
 
       <!-- 一、贴进客户端的两样东西 -->
@@ -200,13 +218,20 @@ onMounted(load)
         </div>
       </section>
 
-      <!-- 二、签一把 -->
-      <section v-if="canManage" class="panel overflow-hidden">
+      <!-- 二、签一把。没有 keys.manage 时整块不禁掉消失:先说清缺什么 -->
+      <section class="panel overflow-hidden">
         <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
           <AppIcon name="key-round" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">签一把密钥</h2>
           <span class="eyebrow ml-auto">ISSUE</span>
         </div>
+
+        <p
+          v-if="!canManage"
+          class="border-b border-amber/30 bg-amber/5 px-5 py-3 text-[12px] text-ink-soft"
+        >
+          {{ issueGap.message }} {{ issueGap.next }}
+        </p>
 
         <div class="space-y-4 px-5 py-4">
           <div class="grid gap-3 sm:grid-cols-2">
@@ -217,7 +242,9 @@ onMounted(load)
               <input
                 v-model="draft.name"
                 placeholder="例:claude-code 本机"
-                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+                :disabled="!canManage"
+                :title="issueGapTitle"
+                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong disabled:opacity-60"
                 autocomplete="off"
               >
             </label>
@@ -228,7 +255,9 @@ onMounted(load)
               <input
                 v-model="draft.expires_at"
                 type="datetime-local"
-                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+                :disabled="!canManage"
+                :title="issueGapTitle"
+                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong disabled:opacity-60"
               >
             </label>
           </div>
@@ -355,7 +384,8 @@ onMounted(load)
           <div class="flex items-center gap-2">
             <button
               class="btn-solid h-9 px-3.5 text-[12.5px]"
-              :disabled="issuing || !draft.name.trim()"
+              :disabled="issuing || !canManage"
+              :title="issueGapTitle"
               @click="submit"
             >
               {{ issuing ? '签发中…' : '签发' }}
@@ -403,14 +433,16 @@ onMounted(load)
               <span v-if="k.last_used_at" class="chip ml-auto">最近用过 {{ when(k.last_used_at) }}</span>
               <span v-else class="chip ml-auto">没用过</span>
               <button
-                v-if="canManage"
                 class="btn-ghost h-7 px-2 text-[11.5px] text-coral"
-                :disabled="revoking === k.id"
+                :disabled="!canManage || revoking === k.id"
+                :title="issueGapTitle"
                 @click="onRevoke(k)"
               >
                 {{ revoking === k.id ? '吊销中…' : '吊销' }}
               </button>
             </div>
+            <!-- 吊销失败就写在这一把下面:签发区顶部那行在这儿看不见 -->
+            <p v-if="revokeError[k.id]" class="mt-1.5 text-[11.5px] text-coral">{{ revokeError[k.id] }}</p>
 
             <div class="mt-2 flex flex-wrap items-center gap-1">
               <span class="mono-label mr-1">资源</span>
@@ -428,6 +460,13 @@ onMounted(load)
             </div>
           </article>
         </div>
+
+        <EmptyState
+          v-else-if="error"
+          icon="key-round"
+          title="密钥清单没读到"
+          hint="引擎没有回应。确认它在跑,然后点上面的重试 —— 这不等于「还没有密钥」。"
+        />
 
         <EmptyState
           v-else

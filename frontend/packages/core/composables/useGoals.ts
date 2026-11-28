@@ -1,4 +1,5 @@
 import { GoalsApi } from '../api/client'
+import { explainText } from '../api/explain'
 import type { components } from '../api/schema'
 
 type Plan = components['schemas']['SetupPlanDTO']
@@ -40,7 +41,7 @@ export function useGoals() {
     try {
       plan.value = await GoalsApi.recheck(goal.value, step)
     } catch (e) {
-      actionError.value = e instanceof Error ? e.message : String(e)
+      actionError.value = explainText(e)
     } finally {
       busy.value = ''
     }
@@ -53,7 +54,7 @@ export function useGoals() {
       await GoalsApi.requestAdmin(goal.value, step)
       requests.value = await GoalsApi.requests()
     } catch (e) {
-      actionError.value = e instanceof Error ? e.message : String(e)
+      actionError.value = explainText(e)
     } finally {
       busy.value = ''
     }
@@ -66,7 +67,7 @@ export function useGoals() {
       await GoalsApi.completeRequest(id)
       requests.value = await GoalsApi.requests()
     } catch (e) {
-      actionError.value = e instanceof Error ? e.message : String(e)
+      actionError.value = explainText(e)
     } finally {
       busy.value = ''
     }

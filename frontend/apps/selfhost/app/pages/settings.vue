@@ -3,6 +3,7 @@ import { useSettings } from '@gwei/core/composables/useSettings'
 import { useTheme } from '@gwei/core/composables/useTheme'
 import { SettingsScopesApi, ReleaseSettingsApi } from '@gwei/core/api/client'
 import { scopePath } from '@gwei/core/api/typed'
+import { explainError, explainPermissionGap } from '@gwei/core/api/explain'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
 interface ScopeField {
@@ -27,7 +28,7 @@ interface Scope {
 }
 
 const { hrefFor: scopedTo } = useWorkspaces()
-const { data, loading, error } = useSettings()
+const { data, loading, error, refresh } = useSettings()
 const { mode, set } = useTheme()
 
 // 发布配置:租户默认与仓库行,一层一份 JSON 声明;生效值由引擎四层合并算好。
@@ -48,8 +49,16 @@ interface ReleaseConfig {
 
 const release = ref<ReleaseConfig | null>(null)
 const releaseLoading = ref(false)
+// 读失败与「哪一行存不下去」要分开:一行失败不该把整块说成读不到
 const releaseError = ref('')
 const releaseSaved = ref<string | null>(null)
+/** 正在存的那一行(`*` 是租户默认)。存着的时候再点不重复提交 */
+const releaseSaving = ref<string | null>(null)
+/** 每一行自己的失败原因,就地显示在它的保存按钮旁边 */
+const releaseRowError = reactive<Record<string, string>>({})
+/** 空提交时的提示:点了不能什么都不发生 */
+const releaseRowHint = reactive<Record<string, string>>({})
+const newRepoError = ref('')
 const releaseDrafts = reactive<Record<string, Record<string, string>>>({})
 const newRepo = ref('')
 const releaseExpanded = reactive<Record<string, boolean>>({})
@@ -74,18 +83,26 @@ async function loadRelease() {
   try {
     release.value = (await ReleaseSettingsApi.get()) as unknown as ReleaseConfig
   } catch (e) {
-    releaseError.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    releaseError.value = `${why.message} ${why.next}`.trim()
   } finally {
     releaseLoading.value = false
   }
 }
 
 async function saveReleaseRow(key: string) {
+  if (releaseSaving.value) return
+  releaseRowError[key] = ''
+  releaseRowHint[key] = ''
   const values = Object.fromEntries(
     Object.entries(releaseDrafts[key] || {}).filter(([, v]) => v !== ''),
   )
-  if (!Object.keys(values).length) return
-  releaseError.value = ''
+  // 空提交不静默 return:说了"至少填一项",才知道点了是有回应的
+  if (!Object.keys(values).length) {
+    releaseRowHint[key] = '至少填一项再保存。留空的项不产生覆盖。'
+    return
+  }
+  releaseSaving.value = key
   try {
     if (key === '*') await ReleaseSettingsApi.putTenantDefault(values)
     else await ReleaseSettingsApi.putRepo(key, values)
@@ -96,25 +113,46 @@ async function saveReleaseRow(key: string) {
       if (releaseSaved.value === key) releaseSaved.value = null
     }, 2000)
   } catch (e) {
-    releaseError.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    releaseRowError[key] = `${why.message} ${why.next}`.trim()
+  } finally {
+    releaseSaving.value = null
   }
 }
 
 async function removeReleaseRow(key: string) {
-  releaseError.value = ''
+  if (releaseSaving.value) return
+  releaseRowError[key] = ''
+  releaseRowHint[key] = ''
+  releaseSaving.value = key
   try {
     if (key === '*') await ReleaseSettingsApi.deleteTenantDefault()
     else await ReleaseSettingsApi.deleteRepo(key)
     delete releaseDrafts[key]
     await loadRelease()
   } catch (e) {
-    releaseError.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    releaseRowError[key] = `${why.message} ${why.next}`.trim()
+  } finally {
+    releaseSaving.value = null
   }
 }
 
 function addRepoRow() {
   const repo = newRepo.value.trim()
-  if (!repo || !repo.includes('/') || repo in (release.value?.repos ?? {})) return
+  newRepoError.value = ''
+  if (!repo) {
+    newRepoError.value = '先填一个仓库全名,写成 `所有者/名字`。'
+    return
+  }
+  if (!repo.includes('/')) {
+    newRepoError.value = '仓库全名要带斜杠,例如 `acme/api`。'
+    return
+  }
+  if (repo in (release.value?.repos ?? {})) {
+    newRepoError.value = '这一仓已经有行,展开它改就行。'
+    return
+  }
   newRepo.value = ''
   releaseExpanded[repo] = true
   loadRelease().then(() => {
@@ -166,18 +204,23 @@ async function loadRegistration() {
 }
 
 async function saveRegistration() {
-  const values = Object.fromEntries(Object.entries(regDraft).filter(([, v]) => v !== ''))
-  if (!Object.keys(values).length) return
-  regBusy.value = true
   regErr.value = ''
   regMsg.value = ''
+  const values = Object.fromEntries(Object.entries(regDraft).filter(([, v]) => v !== ''))
+  if (!Object.keys(values).length) {
+    regErr.value = '至少填一项再保存。留空表示不改。'
+    return
+  }
+  if (regBusy.value) return
+  regBusy.value = true
   try {
     await SettingsScopesApi.put('registration', values)
     regMsg.value = '已保存,下一次请求就按新策略走'
     for (const k of Object.keys(regDraft)) delete regDraft[k]
     await loadRegistration()
   } catch (e) {
-    regErr.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    regErr.value = `${why.message} ${why.next}`.trim()
   } finally {
     regBusy.value = false
   }
@@ -189,6 +232,7 @@ interface QuotaItem { resource: string, used: number, limit: number, window_hour
 const quota = ref<{ tenant: string, items: QuotaItem[] } | null>(null)
 const quotaDraft = reactive<Record<string, string>>({})
 const quotaErr = ref('')
+const quotaBusy = ref(false)
 // 只管这三个:别的资源要限量时在配置里加键,页面不重新发明一遍
 const QUOTA_FIELDS = ['issues', 'llm_tokens', 'agent_runs'] as const
 const quotaMsg = ref('')
@@ -208,22 +252,32 @@ async function loadQuota() {
       }
     }
   } catch (e) {
-    quotaErr.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    quotaErr.value = `${why.message} ${why.next}`.trim()
   }
 }
 
 async function saveQuota() {
-  const values = Object.fromEntries(Object.entries(quotaDraft).filter(([, v]) => v !== ''))
-  if (!Object.keys(values).length) return
+  if (quotaBusy.value) return
   quotaErr.value = ''
   quotaMsg.value = ''
+  const values = Object.fromEntries(Object.entries(quotaDraft).filter(([, v]) => v !== ''))
+  // 空提交要有一句回应,不是点了没反应
+  if (!Object.keys(values).length) {
+    quotaErr.value = '至少填一项再保存,例如 `2000/30d`;留空表示用平台默认。'
+    return
+  }
+  quotaBusy.value = true
   try {
     await SettingsScopesApi.put('quota', values)
     quotaMsg.value = '已保存'
     for (const k of Object.keys(quotaDraft)) delete quotaDraft[k]
     await loadQuota()
   } catch (e) {
-    quotaErr.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    quotaErr.value = `${why.message} ${why.next}`.trim()
+  } finally {
+    quotaBusy.value = false
   }
 }
 
@@ -254,16 +308,12 @@ function draftValue(scope: string, field: string): string {
   return drafts[scope]?.[field] ?? ''
 }
 
-// 接口给的是人话(字段 + 应该怎么填);这里只去掉 "API error: 422" 前缀。
-function friendly(raw: string): string {
-  return raw.replace(/^API error:\s*\d{3}\s*/, '').trim()
-}
-
 async function loadScopes() {
   try {
     scopes.value = (await SettingsScopesApi.list()) as unknown as Scope[]
   } catch (e) {
-    scopeErrorText.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    scopeErrorText.value = `${why.message} ${why.next}`.trim()
   }
 }
 
@@ -275,18 +325,29 @@ onMounted(() => {
   loadQuota()
 })
 
-// 没有写权限就只读:按钮禁掉,后端也会拦(403)
+// 没有写权限就只读:按钮禁掉,后端也会拦(403)。
+// 禁用必须说得出缺哪一条 —— 哑掉的按钮只会让人猜。
 const { can } = useAuth()
 const canWriteSettings = computed(() => can('settings.write'))
+const readOnlyGap = explainPermissionGap('settings.write', '改这里的任何一项')
+/** 禁用的控件都挂这一句:鼠标停上去就知道缺什么 */
+const readOnlyTitle = computed(() => (canWriteSettings.value ? '' : readOnlyGap.message))
+const readOnlyLine = computed(() =>
+  canWriteSettings.value ? '' : `${readOnlyGap.message} ${readOnlyGap.next}`,
+)
 
 async function onSave(name: string) {
+  scopeErrorText.value = ''
+  pushWarning.value = ''
   const values = Object.fromEntries(
     Object.entries(drafts[name] || {}).filter(([, v]) => v !== ''),
   )
-  if (!Object.keys(values).length) return
+  if (!Object.keys(values).length) {
+    scopeErrorText.value = `「${name}」这一组:至少填一项再保存,留空表示不改。`
+    return
+  }
+  if (saving.value) return
   saving.value = name
-  scopeErrorText.value = ''
-  pushWarning.value = ''
   try {
     const saved = (await SettingsScopesApi.put(name, values)) as unknown as {
       push_error?: string
@@ -301,7 +362,8 @@ async function onSave(name: string) {
     }, 2000)
   } catch (e) {
     pushWarning.value = ''
-    scopeErrorText.value = friendly(e instanceof Error ? e.message : String(e))
+    const why = explainError(e)
+    scopeErrorText.value = `${why.message} ${why.next}`.trim()
   } finally {
     saving.value = null
   }
@@ -363,8 +425,18 @@ const sections = computed(() => {
       description="当前租户的运行参数与接入方式。"
     />
 
+    <!-- 读失败说原因 + 重试;写死一句「确认引擎在跑」等于没说 -->
     <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-      拉不到设置。确认引擎在跑，或开启 mock 模式。
+      设置没读出来:{{ error }}
+      <button class="ml-2 underline" @click="refresh">重试</button>
+    </div>
+
+    <!-- 只读的时候把「缺哪条权限」写在页面上,别只把按钮变灰 -->
+    <div
+      v-if="readOnlyLine && data"
+      class="panel border-amber/30 bg-amber/5 px-4 py-3 text-[12.5px] text-ink-soft"
+    >
+      {{ readOnlyLine }}
     </div>
 
     <div v-if="loading && !data" class="grid gap-4 sm:grid-cols-2">
@@ -482,9 +554,10 @@ const sections = computed(() => {
               <button
                 v-if="release.tenant_default.set"
                 class="ml-auto text-[11.5px] text-coral hover:underline"
-                :disabled="!canWriteSettings"
+                :disabled="!canWriteSettings || releaseSaving === '*'"
+                :title="readOnlyTitle"
                 @click="removeReleaseRow('*')"
-              >删除此层</button>
+              >{{ releaseSaving === '*' ? '处理中…' : '删除此层' }}</button>
             </div>
             <div v-if="releaseExpanded['*']" class="mt-3 grid gap-2 sm:grid-cols-2">
               <label v-for="(desc, field) in release.fields" :key="field" class="block">
@@ -493,17 +566,23 @@ const sections = computed(() => {
                   :value="releaseDraft('*', field)"
                   @input="setReleaseDraft('*', field, ($event.target as HTMLInputElement).value)"
                   :placeholder="release.tenant_default.values[field] || releaseEffective('*')[field] || ''"
-                  class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong"
+                  :disabled="!canWriteSettings"
+                  :title="readOnlyTitle"
+                  class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
                   autocomplete="off"
                   spellcheck="false"
                 >
               </label>
-              <div class="sm:col-span-2">
+              <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
                 <button
                   class="btn-solid h-8 px-3 text-[12px]"
-                  :disabled="!canWriteSettings"
+                  :disabled="!canWriteSettings || releaseSaving === '*'"
+                  :title="readOnlyTitle"
                   @click="saveReleaseRow('*')"
-                >保存租户默认</button>
+                >{{ releaseSaving === '*' ? '保存中…' : '保存租户默认' }}</button>
+                <span v-if="releaseSaved === '*'" class="text-[11.5px] text-ink-faint">已保存</span>
+                <span v-if="releaseRowHint['*']" class="text-[11.5px] text-ink-soft">{{ releaseRowHint['*'] }}</span>
+                <span v-if="releaseRowError['*']" class="text-[11.5px] text-coral">{{ releaseRowError['*'] }}</span>
               </div>
             </div>
           </div>
@@ -526,9 +605,10 @@ const sections = computed(() => {
               <button
                 v-if="row.set"
                 class="ml-auto text-[11.5px] text-coral hover:underline"
-                :disabled="!canWriteSettings"
+                :disabled="!canWriteSettings || releaseSaving === repo"
+                :title="readOnlyTitle"
                 @click="removeReleaseRow(repo)"
-              >删除此行</button>
+              >{{ releaseSaving === repo ? '处理中…' : '删除此行' }}</button>
             </div>
             <div v-if="releaseExpanded[repo]" class="mt-3 grid gap-2 sm:grid-cols-2">
               <label v-for="(desc, field) in release.fields" :key="field" class="block">
@@ -537,38 +617,49 @@ const sections = computed(() => {
                   :value="releaseDraft(repo, field)"
                   @input="setReleaseDraft(repo, field, ($event.target as HTMLInputElement).value)"
                   :placeholder="row.values[field] || row.effective[field] || ''"
-                  class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong"
+                  :disabled="!canWriteSettings"
+                  :title="readOnlyTitle"
+                  class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
                   autocomplete="off"
                   spellcheck="false"
                 >
               </label>
-              <div class="sm:col-span-2">
+              <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
                 <button
                   class="btn-solid h-8 px-3 text-[12px]"
-                  :disabled="!canWriteSettings"
+                  :disabled="!canWriteSettings || releaseSaving === repo"
+                  :title="readOnlyTitle"
                   @click="saveReleaseRow(repo)"
-                >保存 {{ repo }}</button>
-                <span v-if="releaseSaved === repo" class="ml-2 text-[11.5px] text-ink-faint">已保存</span>
+                >{{ releaseSaving === repo ? '保存中…' : `保存 ${repo}` }}</button>
+                <span v-if="releaseSaved === repo" class="text-[11.5px] text-ink-faint">已保存</span>
+                <span v-if="releaseRowHint[repo]" class="text-[11.5px] text-ink-soft">{{ releaseRowHint[repo] }}</span>
+                <span v-if="releaseRowError[repo]" class="text-[11.5px] text-coral">{{ releaseRowError[repo] }}</span>
               </div>
             </div>
           </div>
 
           <!-- 新增仓库行 -->
-          <div class="flex items-center gap-2 border-b border-line/60 px-5 py-4 last:border-0">
-            <input
-              v-model="newRepo"
-              placeholder="owner/repo — 给单个仓库加覆盖行"
-              class="w-64 rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong"
-              autocomplete="off"
-              spellcheck="false"
-              @keyup.enter="addRepoRow"
-            >
-            <button
-              class="btn-solid h-8 px-3 text-[12px]"
-              :disabled="!canWriteSettings || !newRepo.includes('/')"
-              @click="addRepoRow"
-            >展开新仓库行</button>
-            <span class="text-[11.5px] text-ink-faint">行保存后才真正落库</span>
+          <div class="border-b border-line/60 px-5 py-4 last:border-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                v-model="newRepo"
+                placeholder="owner/repo — 给单个仓库加覆盖行"
+                :disabled="!canWriteSettings"
+                :title="readOnlyTitle"
+                class="w-64 rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+                autocomplete="off"
+                spellcheck="false"
+                @keyup.enter="addRepoRow"
+              >
+              <button
+                class="btn-solid h-8 px-3 text-[12px]"
+                :disabled="!canWriteSettings"
+                :title="readOnlyTitle"
+                @click="addRepoRow"
+              >展开新仓库行</button>
+              <span class="text-[11.5px] text-ink-faint">行保存后才真正落库</span>
+            </div>
+            <p v-if="newRepoError" class="mt-1.5 text-[11.5px] text-coral">{{ newRepoError }}</p>
           </div>
         </template>
 
@@ -576,7 +667,8 @@ const sections = computed(() => {
           v-if="releaseError"
           class="mx-5 my-3 rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
         >
-          {{ releaseError }}
+          发布配置没读出来:{{ releaseError }}
+          <button class="ml-2 underline" @click="loadRelease">重试</button>
         </div>
       </section>
 
@@ -607,7 +699,8 @@ const sections = computed(() => {
               :value="regDraft[f.key] ?? ''"
               :placeholder="f.hint"
               :disabled="!canWriteSettings"
-              class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+              :title="readOnlyTitle"
+              class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong disabled:opacity-60"
               autocomplete="off"
               @input="regDraft[f.key] = ($event.target as HTMLInputElement).value"
             >
@@ -615,7 +708,12 @@ const sections = computed(() => {
         </div>
 
         <div class="flex items-center gap-2 px-5 pb-4">
-          <button class="btn-solid h-8 px-3 text-[12px]" :disabled="regBusy || !canWriteSettings" @click="saveRegistration">
+          <button
+            class="btn-solid h-8 px-3 text-[12px]"
+            :disabled="regBusy || !canWriteSettings"
+            :title="readOnlyTitle"
+            @click="saveRegistration"
+          >
             {{ regBusy ? '保存中…' : '保存注册设置' }}
           </button>
           <span v-if="regMsg" class="text-[11.5px] text-ink-faint">{{ regMsg }}</span>
@@ -657,7 +755,8 @@ const sections = computed(() => {
               :value="quotaDraft[item] ?? ''"
               placeholder="2000/30d"
               :disabled="!canWriteSettings"
-              class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong"
+              :title="readOnlyTitle"
+              class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
               autocomplete="off"
               @input="quotaDraft[item] = ($event.target as HTMLInputElement).value"
             >
@@ -665,7 +764,12 @@ const sections = computed(() => {
         </div>
 
         <div class="flex items-center gap-2 px-5 pb-4">
-          <button class="btn-solid h-8 px-3 text-[12px]" :disabled="!canWriteSettings" @click="saveQuota">保存配额</button>
+          <button
+            class="btn-solid h-8 px-3 text-[12px]"
+            :disabled="!canWriteSettings || quotaBusy"
+            :title="readOnlyTitle"
+            @click="saveQuota"
+          >{{ quotaBusy ? '保存中…' : '保存配额' }}</button>
           <span v-if="quotaMsg" class="text-[11.5px] text-ink-faint">{{ quotaMsg }}</span>
           <span class="text-[11.5px] text-ink-faint">留空 = 用平台默认</span>
         </div>
@@ -754,6 +858,7 @@ const sections = computed(() => {
             <button
               class="btn-solid h-8 px-3 text-[12px]"
               :disabled="saving === s.name || !canWriteSettings"
+              :title="readOnlyTitle"
               @click="onSave(s.name)"
             >
               {{ saving === s.name ? '保存中…' : '保存' }}
@@ -844,6 +949,7 @@ const sections = computed(() => {
             <button
               class="btn-solid h-8 px-3 text-[12px]"
               :disabled="saving === s.name || !canWriteSettings"
+              :title="readOnlyTitle"
               @click="onSave(s.name)"
             >
               {{ saving === s.name ? '保存中…' : '保存' }}

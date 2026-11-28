@@ -1,5 +1,6 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ObservabilityApi } from '../api/observability'
+import { explainError } from '../api/explain'
 import { mockMetrics } from '../mock/observability'
 import type { MetricGroup, MetricRow, MetricSample } from '../types/observability'
 
@@ -82,7 +83,7 @@ export function useObservability() {
   const samples = ref<MetricSample[]>([])
   const loading = ref(true)
   const refreshing = ref(false)
-  const error = ref<string | null>(null)
+  const error = ref('')
   const fetchedAt = ref<Date | null>(null)
 
   let inflight = false
@@ -91,14 +92,15 @@ export function useObservability() {
     if (inflight) return
     inflight = true
     if (!silent) refreshing.value = true
-    error.value = null
+    error.value = ''
     try {
       // mock 分支也走一次 await,让"读取中"这一帧真的画得出来
       const rows = useMock ? await Promise.resolve(mockMetrics) : await ObservabilityApi.list()
       samples.value = rows
       fetchedAt.value = new Date()
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      const why = explainError(e)
+      error.value = `${why.message} ${why.next}`.trim()
     } finally {
       inflight = false
       loading.value = false

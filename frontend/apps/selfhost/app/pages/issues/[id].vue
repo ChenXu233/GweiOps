@@ -252,8 +252,9 @@ const needsHuman = computed(() =>
       <div class="h-4 w-1/3 animate-pulse rounded bg-well" />
     </div>
 
+    <!-- 读失败与「找不到」必须长得不一样 -->
     <div v-else-if="error && !data" class="panel p-6">
-      <p class="text-[13px] font-medium">读不到这个议题</p>
+      <p class="text-[13px] font-medium text-coral">议题时间线没读出来</p>
       <p class="mt-1 text-[12px] text-ink-soft">{{ error }}</p>
       <button class="btn-outline btn-sm mt-3" @click="refresh()">重试</button>
     </div>
@@ -311,6 +312,7 @@ const needsHuman = computed(() =>
 
       <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
         {{ error }}
+        <button class="ml-2 underline" @click="refresh()">重试</button>
       </div>
 
       <div class="grid grid-cols-12 items-start gap-4">

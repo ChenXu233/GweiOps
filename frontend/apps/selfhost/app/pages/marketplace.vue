@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRepoList } from '@gwei/core/composables/useRepoList'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
+import { explainPermissionGap } from '@gwei/core/api/explain'
 import { useBundles } from '@gwei/core/composables/useBundles'
 
 const { plugins, loading, pluginError, actionError, toggling, setEnabled, rescan, refresh: refreshPlugins } =
@@ -13,6 +14,9 @@ const { hrefFor: scopedTo } = useWorkspaces()
 
 const { can } = useAuth()
 const canManage = computed(() => can('plugins.write'))
+// 开关按钮与其禁用理由:缺哪一条权限,写成一句挂得上 title、也摆在页面上
+const gap = explainPermissionGap('plugins.write', '启停插件')
+
 const LIFECYCLE_LABELS: Record<string, string> = {
   not_installed: '待安装',
   needs_configuration: '待配置',
@@ -65,7 +69,7 @@ async function installBundle(release: string) {
           <button
             class="btn-ghost inline-flex items-center gap-1.5 text-[12px]"
             :disabled="!canManage || toggling === '*'"
-            :title="canManage ? '重新扫描插件目录' : '需要 plugins.write 权限'"
+            :title="canManage ? '重新扫描插件目录' : gap.message"
             @click="rescan"
           >
             <AppIcon name="refresh" :size="13" :class="toggling === '*' ? 'animate-spin' : ''" />
@@ -88,7 +92,8 @@ async function installBundle(release: string) {
       v-if="pluginError"
       :error="pluginError"
       title="拉不到插件清单"
-      fallback="确认引擎在跑，或开启 mock 模式。"
+      :retry="() => refreshPlugins()"
+      :retrying="loading"
     />
 
     <div
@@ -98,11 +103,18 @@ async function installBundle(release: string) {
       {{ actionError }}
     </div>
 
+    <!-- 没有 plugins.write:先说清缺什么,别让人对着一排灰按钮猜 -->
+    <div
+      v-if="!canManage && !pluginError"
+      class="panel border-amber/30 bg-amber/5 px-4 py-3 text-[12.5px] text-ink-soft"
+    >
+      {{ gap.message }} {{ gap.next }}
+    </div>
+
     <ApiRequestError
       v-if="bundleError"
       :error="bundleError"
       title="拉不到能力包"
-      fallback="只影响 Bundle 展示，普通插件与仓库仍可独立使用。"
     />
     <div v-if="bundleActionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
       {{ bundleActionError }}
@@ -234,7 +246,7 @@ async function installBundle(release: string) {
             :disabled="!canManage || toggling === plugin.id || !plugin.platform_available"
             :title="!plugin.platform_available
               ? '平台没提供这个插件,先在部署里打开它'
-              : canManage ? '' : '需要 plugins.write 权限'"
+              : canManage ? '' : gap.message"
             @click="setEnabled(plugin.id, !plugin.tenant_enabled)"
           >
             {{ toggling === plugin.id ? '…' : plugin.tenant_enabled ? '撤销授权' : '授权' }}

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { SignalsApi } from '../api/signals'
+import { explainError } from '../api/explain'
 import { mockSignalPlugins, mockSignalRepos } from '../mock/signals'
 import type { PluginManifestDTO } from '../types/plugin'
 import type { Repo } from '../types/repos'
@@ -16,7 +17,7 @@ export function useSignals() {
   const plugins = ref<PluginManifestDTO[]>([])
   const sources = ref<SourceDescription[]>([])
   const loading = ref(true)
-  const error = ref<unknown>(null)
+  const error = ref('')
 
   // 每个已启用来源只有一个通用入口;路径、显示名都由引擎的适配器目录回答。
   const entries = computed<SignalEntry[]>(() => sources.value.map((item) => ({
@@ -30,7 +31,7 @@ export function useSignals() {
 
   async function fetch() {
     loading.value = true
-    error.value = null
+    error.value = ''
     try {
       if (useMock) {
         repos.value = mockSignalRepos
@@ -47,7 +48,9 @@ export function useSignals() {
         sources.value = sourceCatalog
       }
     } catch (e) {
-      error.value = e
+      // 存人话而不是原始对象:模板里那一行要显示原因,不是「确认引擎在跑」
+      const why = explainError(e)
+      error.value = `${why.message} ${why.next}`.trim()
     } finally {
       loading.value = false
     }

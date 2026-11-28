@@ -2,7 +2,7 @@
 //
 // 控制台助手的接口。SSE 与 PATCH 不在 typed.ts 的方法里,故用 fetch;
 // 路径与响应体以 ../../../contracts/openapi.json 为准。
-import { api } from './typed'
+import { api, ApiError, detailOfResponse } from './typed'
 
 /** 助手可见的一个工具;判据与 MCP 密钥那一栏相同。 */
 export interface ConsoleTool {
@@ -66,7 +66,7 @@ export const ConsoleAgentApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    if (!res.ok) throw new Error(await detailOf(res))
+    if (!res.ok) throw new ApiError(res.status, await detailOfResponse(res))
     return (await res.json()) as ConsoleSession
   },
 
@@ -85,16 +85,6 @@ export const ConsoleAgentApi = {
   catalog: () => api.get('/api/console/tools'),
 }
 
-async function detailOf(res: Response): Promise<string> {
-  try {
-    const body = (await res.json()) as { detail?: unknown }
-    if (typeof body.detail === 'string') return body.detail
-  } catch {
-    // 非 JSON 响应退回状态码
-  }
-  return `HTTP ${res.status}`
-}
-
 /**
  * 发一句话,边收事件边回调。SSE 而非 WebSocket:一问一答,断线重发即可。
  * 返回的 abort 用于停止。
@@ -107,7 +97,8 @@ export function streamTurn(
     tool?: (name: string, args: string) => void
     toolResult?: (result: string) => void
     done?: (steps: number) => void
-    error?: (message: string) => void
+    /** 传 Error 而不是字符串:上层要用 ApiError 的 status 分类 */
+    error?: (error: unknown) => void
   },
 ): { abort: () => void; finished: Promise<void> } {
   const controller = new AbortController()
@@ -122,7 +113,8 @@ export function streamTurn(
       },
     )
     if (!res.ok || !res.body) {
-      on.error?.(await detailOf(res))
+      // 带上状态码:上层要按它分「没权限 / 没配好 / 后端不在」
+      on.error?.(new ApiError(res.status, await detailOfResponse(res)))
       return
     }
     const reader = res.body.getReader()
@@ -146,7 +138,7 @@ export function streamTurn(
       else if (kind === 'tool') on.tool?.(String(payload.name ?? ''), String(payload.args ?? ''))
       else if (kind === 'tool_result') {
         on.toolResult?.(JSON.stringify(payload.results ?? []))
-      } else if (kind === 'error') on.error?.(String(payload.message ?? '事件流缺少 message 字段'))
+      } else if (kind === 'error') on.error?.(new Error(String(payload.message ?? '事件流缺少 message 字段')))
       else if (kind === 'done') on.done?.(Number(payload.actions ?? 0))
     }
     for (;;) {
@@ -162,7 +154,7 @@ export function streamTurn(
     }
     if (buffer.trim()) dispatch(buffer)
   })().catch((e: unknown) => {
-    if ((e as Error)?.name !== 'AbortError') on.error?.(String((e as Error)?.message ?? e))
+    if ((e as Error)?.name !== 'AbortError') on.error?.(e)
   })
 
   return { abort: () => controller.abort(), finished }

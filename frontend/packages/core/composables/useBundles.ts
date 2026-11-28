@@ -1,4 +1,5 @@
 import { BundlesApi } from '../api/client'
+import { explainText } from '../api/explain'
 
 export function useBundles() {
   const useMock = useRuntimeConfig().public.useMock === true
@@ -28,7 +29,7 @@ export function useBundles() {
       await fetch()
       return true
     } catch (e) {
-      actionError.value = e instanceof Error ? e.message : String(e)
+      actionError.value = explainText(e)
       return false
     } finally {
       installing.value = ''

@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { IssuesApi } from '../api/client'
+import { explainError } from '../api/explain'
 import { mockIssueBoard } from '../mock'
 import type { IssueBoard } from '../types/issues'
 
@@ -15,11 +16,11 @@ export function useIssueBoard() {
   const { project, repo } = useScope()
   const data = ref<IssueBoard | null>(null)
   const loading = ref(true)
-  const error = ref<string | null>(null)
+  const error = ref('')
 
   async function refresh() {
     if (!data.value) loading.value = true
-    error.value = null
+    error.value = ''
     try {
       if (useMock) {
         data.value = mockIssueBoard
@@ -32,7 +33,8 @@ export function useIssueBoard() {
         })
       }
     } catch (e) {
-      error.value = e instanceof Error ? e.message : String(e)
+      const why = explainError(e)
+      error.value = `${why.message} ${why.next}`.trim()
     } finally {
       loading.value = false
     }

@@ -123,7 +123,8 @@ function formatSync(value: string): string {
       v-if="error"
       :error="error"
       title="拉不到接入口数据"
-      fallback="确认引擎在跑，或开启 mock 模式。"
+      :retry="() => refresh()"
+      :retrying="loading"
     />
 
     <!-- 一眼看完的四个数 -->

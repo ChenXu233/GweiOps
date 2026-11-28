@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChangesApi } from '@gwei/core/api/client'
+import { explainError } from '@gwei/core/api/explain'
 import { useChanges } from '@gwei/core/composables/useChanges'
 import type { ChangeRow, ChangeVerdict } from '@gwei/core/types/changes'
 
@@ -10,6 +11,9 @@ const selected = ref<ChangeRow | null>(null)
 const detail = ref<{ latest: ChangeRow; history: ChangeRow[] } | null>(null)
 const detailLoading = ref(false)
 const confirming = ref(false)
+/** 抽屉里的失败:列表页顶部那一行在这个位置看不见,等于没写 */
+const drawerError = ref('')
+const detailError = ref('')
 
 const verdictMeta: Record<ChangeVerdict, { label: string; cls: string }> = {
   kept: { label: '已执行 · 可撤', cls: 'chip-lime' },
@@ -67,10 +71,15 @@ async function open(row: ChangeRow) {
   detail.value = null
   detailLoading.value = true
   confirming.value = false
+  drawerError.value = ''
+  detailError.value = ''
   try {
     detail.value = await ChangesApi.get(row.id)
-  } catch {
+  } catch (e) {
+    // 读不到历史不等于这条变更不存在:说清是读失败,列表那一行先顶住
     detail.value = { latest: row, history: [] }
+    const why = explainError(e)
+    detailError.value = `${why.message} ${why.next}`.trim()
   } finally {
     detailLoading.value = false
   }
@@ -80,17 +89,30 @@ function close() {
   selected.value = null
   detail.value = null
   confirming.value = false
+  drawerError.value = ''
+  detailError.value = ''
 }
 
 async function onRollback() {
-  if (!selected.value) return
+  if (!selected.value || rollingBack.value) return
   if (!confirming.value) {
     confirming.value = true
+    drawerError.value = ''
     return
   }
-  await rollback(selected.value.id)
+  const ok = await rollback(selected.value.id)
   confirming.value = false
+  // 失败就留在抽屉里:关掉的话人以为撤了
+  if (!ok) {
+    drawerError.value = error.value || '撤销没有成功。'
+    return
+  }
   close()
+}
+
+/** 读历史失败后的一次重试。 */
+function retryDetail() {
+  if (selected.value) void open(selected.value)
 }
 
 function onKey(e: KeyboardEvent) {
@@ -134,7 +156,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       </button>
     </div>
 
-    <ApiRequestError v-if="error" :error="error" title="拉不到变更账本" />
+    <ApiRequestError v-if="error" :error="error" title="拉不到变更账本" :retry="() => refresh()" />
 
     <div class="panel overflow-hidden">
       <div v-if="loading && !items.length" class="space-y-px">
@@ -233,6 +255,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           </div>
 
           <div class="flex-1 space-y-5 overflow-auto px-5 py-5">
+            <!-- 读历史失败:说原因 + 重试,不假装只有这一条 -->
+            <div
+              v-if="detailError"
+              class="rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+            >
+              这条变更的完整历史没读出来:{{ detailError }}
+              <button class="ml-2 underline" @click="retryDetail">重试</button>
+            </div>
+
             <div v-if="detailLoading" class="space-y-2">
               <div v-for="i in 6" :key="i" class="h-9 animate-pulse rounded-lg bg-well/70" />
             </div>
@@ -283,6 +314,13 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           </div>
 
           <div class="border-t border-line/60 px-5 py-4">
+            <!-- 撤销失败:原地出现原因,按钮还能再点一次 -->
+            <p
+              v-if="drawerError"
+              class="mb-3 rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+            >
+              {{ drawerError }}
+            </p>
             <template v-if="canRollback(current)">
               <button
                 class="btn w-full"
@@ -296,7 +334,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 {{ rollingBack === selected?.id ? '正在回滚…' : confirming ? '再点一次确认撤销' : '撤销这次变更' }}
               </button>
               <p class="mt-2 text-center text-[11.5px] text-ink-faint">
-                撤销本身也会作为一条事件记进账本。
+                撤销本身也会作为一条事件记进账本。失败时抽屉不会关,原因就在上面。
               </p>
             </template>
             <p v-else class="text-center text-[12px] text-ink-faint">

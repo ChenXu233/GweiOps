@@ -99,7 +99,7 @@ const counts = computed(() => data.value?.counts ?? {})
     <!-- 范围闸:整张板子收窄到某个项目或某个仓库。板子只有一个,档是筛上去的 -->
     <ScopePicker />
 
-    <ApiRequestError v-if="error" :error="error" title="拉不到议题板" />
+    <ApiRequestError v-if="error" :error="error" title="拉不到议题板" :retry="() => refresh()" />
 
     <div v-if="loading && !data" class="panel space-y-px overflow-hidden">
       <div v-for="i in 6" :key="i" class="h-[64px] animate-pulse bg-well/50" />
