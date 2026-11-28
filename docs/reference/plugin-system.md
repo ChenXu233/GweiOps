@@ -68,6 +68,7 @@ ui:
 | `workflows` | WorkflowDefinition 映射:id → `version / triggers / steps[] / priority`,可带 `tenant / binding`;step 声明 `id / capability / args`,由核心固定版本执行与恢复 |
 | `effects` | 效果声明:execute / undo / window / verify,核心加载期校验 |
 | `default_enabled` | 部署未显式选择时是否加载;false 表示备选项 |
+| `deployments` | 只在这几种部署档位里加载(`saas` / `self-hosted`);空 = 哪一档都装。档位不匹配的清单不注册、不导入,状态里带 `platform_available=false` 与原因 |
 
 `setup.steps` 形成依赖 DAG,未知检查、缺失依赖与循环都在计划生成时拒绝。检查包括 `always / scope_configured / repo_connected / issues_synced / actor_permission / pr_verified`;权限阻断先于事实成功,AI 不能替人满足 L1。`GET /api/goals/{goal}/plan` 用当前工作区配置、仓库、议题、最近事故核验证据和 Actor 权限现算状态;缓存过期只标 `stale`,`recheck` 才重新检查。表单 scope 可直接提交并触发重查,不再只是 JSON 声明。权限不足时生成 `admin_requests` 持久化协作请求。新来源插件只声明目标、步骤、表单和检查即可复用 `/setup` 向导与全站唯一推荐动作。内置 `github-issue-verified-pr` 依次覆盖来源、真实仓库、模型与检查命令、L1 和真实 Issue 试跑;只同步 Issue 不算完成,`status=passed` 且 PR 已创建才完成。
 

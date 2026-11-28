@@ -86,6 +86,16 @@ def _state_of(name: str, tenant: str = ""):
     return None
 
 
+@router.get("/api/plugins/catalog")
+async def plugin_catalog(request: Request) -> dict:
+    """远程目录的状态。离线档没有目录不是故障;不可达也不影响离线安装。"""
+    require(request, "plugins.read")
+    from engine.plugin_manager.catalog import catalog_status
+    from engine.shared.config import config
+
+    status = catalog_status(getattr(config.settings, "catalog_url", "") or "")
+    return {**status, "install_source": "offline" if not status["reachable"] else "catalog+offline"}
+
 @router.get("/api/plugins")
 async def list_plugins(request: Request) -> list[PluginDTO]:
     """发现到的全部清单,含未启用的。

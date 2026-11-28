@@ -184,6 +184,9 @@ class Manifest:
     bindings: dict[str, BindingDecl] = field(default_factory=dict)
     tenant: str = ""
     default_enabled: bool = True  # 部署未显式选择时是否加载;false 表示备选项
+    # 这个插件属于哪种部署档位(saas / self-hosted)。空 = 哪一档都装,
+    # 非空时不在列表里的档位不加载,而不是加载后再靠权限挡住。
+    deployments: tuple[str, ...] = ()
     triggers: list[dict[str, Any]] = field(default_factory=list)  # 原样保留,索引见下
     schedules: tuple[ScheduleDecl, ...] = ()  # triggers 里 type: schedule 的解析结果
     capabilities: list[str] = field(default_factory=list)
@@ -388,6 +391,7 @@ class Manifest:
             bindings=_parse_bindings(path, raw.get("bindings")),
             tenant=str(raw.get("tenant") or "").strip(),
             default_enabled=bool(raw.get("default_enabled", True)),
+        deployments=tuple(str(item).strip() for item in (raw.get("deployments") or []) if str(item).strip()),
             triggers=list(raw.get("triggers") or []),
             schedules=schedules,
             capabilities=list(raw.get("capabilities") or []),

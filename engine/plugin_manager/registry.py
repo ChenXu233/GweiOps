@@ -156,6 +156,8 @@ class PluginRegistry:
         self._instances: dict[str, PluginBase] = {}
         self._instance_names: dict[str, str] = {}  # 实例键 -> 清单名
         self._dirs: dict[str, Path] = {}
+        # 清单声明了只服务别的部署档位:装不了要说得出为什么,而不是凭空消失。
+        self._skipped: dict[str, tuple[Manifest, str]] = {}
         self._event_index: dict[str, list[str]] = {}
         self._capability_index: dict[str, list[_CapabilityProvider]] = {}
         self._effect_index: dict[str, list[_CapabilityProvider]] = {}
@@ -329,6 +331,18 @@ class PluginRegistry:
     def _record(self, manifest_path: Path, module_name: str, *, trusted: bool = True) -> None:
         """读清单并登记为"发现到"。同名清单只认第一个,重复是配置错误。"""
         manifest = Manifest.from_yaml(manifest_path)
+        # 档位不匹配的插件根本不加载:靠权限挡住等于把它带进来再拦,
+        # 而本地实例不该带 SaaS 组件(反之亦然)。
+        from engine.shared.config import config as _config
+
+        deployed_mode = str(getattr(_config.settings, "deployment_mode", "") or "").strip().lower()
+        allowed_modes = {str(item).strip().lower() for item in manifest.deployments}
+        if allowed_modes and deployed_mode and deployed_mode not in allowed_modes:
+            self._skipped[manifest.name] = (
+                manifest,
+                f"只安装于 {' / '.join(sorted(allowed_modes))},当前是 {deployed_mode}",
+            )
+            return
         _reject_external_inprocess(manifest_path, manifest, trusted)
         _check_data_declaration(manifest_path, manifest, module_name)
         if manifest.api_version == 3:
@@ -578,6 +592,7 @@ class PluginRegistry:
         self._instance_names.clear()
         self._sources.clear()
         self._dirs.clear()
+        self._skipped.clear()
         self._event_index.clear()
         self._capability_index.clear()
         self._effect_index.clear()
@@ -614,6 +629,16 @@ class PluginRegistry:
         # 直接 register() 进来的(进程外代理、单测手工挂的)也列出来
         for name in sorted(set(self._manifests) - set(self._available)):
             out.append(self._state_of(self._manifests[name], name, tenant))
+        for name, (manifest, reason) in sorted(self._skipped.items()):
+            out.append(
+                PluginState(
+                    manifest=manifest,
+                    enabled=False,
+                    reason=reason,
+                    platform_available=False,
+                    tenant_enabled=False,
+                )
+            )
         out.extend(self.releases.states(tenant, stopped=self._stopped_for(tenant)))
         return out
 

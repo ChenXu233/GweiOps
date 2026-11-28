@@ -459,6 +459,9 @@ class Settings(BaseSettings):
 
     # ---- 部署配置 ----
     deployment_mode: str = "saas"  # saas or self-hosted
+    # 官方插件目录的地址。离线发行不配它:这一档只用离线包安装,
+    # 配了但连不上也照样能装离线包,只是目录不可达要如实说。
+    catalog_url: str = ""
 
     # ---- 租户 ----
     default_tenant_slug: str = "default"  # webhook 事件的缺省租户(多租户映射接入前)

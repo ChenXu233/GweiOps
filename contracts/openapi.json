@@ -7294,6 +7294,27 @@
         "summary": "Install Bundle"
       }
     },
+    "/api/plugins/catalog": {
+      "get": {
+        "description": "远程目录的状态。离线档没有目录不是故障;不可达也不影响离线安装。",
+        "operationId": "plugin_catalog_api_plugins_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Plugin Catalog Api Plugins Catalog Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Plugin Catalog"
+      }
+    },
     "/api/plugins/rescan": {
       "post": {
         "description": "重扫插件目录:新出现的按决定启用,磁盘上没了的停用,已在跑且没变的不动。",

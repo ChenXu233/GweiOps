@@ -493,6 +493,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/settings/scopes` | 系统域与插件声明的配置项:要填什么、填了没有、缺什么、出厂默认;`owner` 分系统与插件两组。值只按字段自己的 `expose` 回显 |
 | PUT | `/api/settings/scopes/{scope}` | 写一组配置值,存业务库、推给声明该 scope 的插件并立即生效;`push_error` 说推失败的原因(值仍然存下了) |
 | DELETE | `/api/settings/scopes/{scope}/{key}` | 删掉一个键并重推;删的是调用方租户的覆盖值,读的时候落回公共值 |
+| GET | `/api/plugins/catalog` | 远程目录状态:`configured` / `reachable` / `reason`;没配目录是离线档的常态,不可达也不影响离线包安装 |
 | GET | `/api/plugins`、`/api/plugins/widgets` | 插件清单(含未启用的,带 `enabled` / `platform_available` / `tenant_enabled` / `reason` 与生命周期读模型)/ 两层都成立的插件的插槽声明 |
 | GET | `/api/plugins/{name}/lifecycle` | 六类生命周期对象及当前工作区的可用性、阻塞原因和下一步;只读,需 `plugins.read` |
 | GET | `/api/plugins/{name}/detail` | 清单、生命周期、配置、相关审计、Bundle 树与版本;配置/审计故障分别降级,需 `plugins.read` |
