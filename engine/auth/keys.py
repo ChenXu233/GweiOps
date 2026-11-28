@@ -34,6 +34,14 @@ READ_SUFFIX = ".read"
 READ_TOOL_PERMISSION = "changes.read"
 EFFECT_PERMISSION = "changes.execute"
 
+# 终端类能力要单独一条权限。它们改世界,但不该和别的效果共用 `changes.execute`:
+# 有 `changes.execute` 的人能点一次可撤销的变更,不等于能在一台机器上开个 shell。
+# 只读接入服务器(清单、进程、日志)与"在它上面跑命令"是两件事,这就是那道分界。
+TERMINAL_CAPABILITIES: frozenset[str] = frozenset(
+    {"server.terminal", "server.exec", "terminal.exec"}
+)
+TERMINAL_PERMISSION = "servers.terminal"
+
 # 精确表:能力名与权限目录里的名字对不上时写在这里。
 CAPABILITY_PERMISSIONS: dict[str, str] = {
     # 账本、事故、话题是同一件事的三个切面:看得到账就看得全
@@ -47,6 +55,8 @@ CAPABILITY_PERMISSIONS: dict[str, str] = {
 
 def permission_for_tool(tool: str) -> str:
     """一个工具需要什么权限。判据只此一处。"""
+    if tool in TERMINAL_CAPABILITIES:
+        return TERMINAL_PERMISSION
     if tool in CAPABILITY_PERMISSIONS:
         return CAPABILITY_PERMISSIONS[tool]
     if tool in ALL_PERMISSIONS:

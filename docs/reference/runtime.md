@@ -179,6 +179,9 @@ flowchart LR
 | `audit.read` | 看审计日志 |
 | `plugins.read` | 看插件与能力 |
 | `keys.read` / `keys.manage` | 看密钥清单 / 签发与吊销 |
+| `servers.terminal` | 在服务器上开远程终端、执行命令;单独一条,不由任何只读权限带出 |
+
+`servers.terminal` 是写权限,但**不**与 `changes.execute` 合并:能点一次可撤销的变更,不等于能在一台机器上开个 shell。终端类能力(`server.terminal` / `server.exec` / `terminal.exec`)在 `engine/auth/keys.py` 的 `TERMINAL_CAPABILITIES` 里映射到这一条,判据同样只有一处(`permission_for_tool`)。只读接入服务器(清单、进程、日志、端口)不要这条权限,它读的是 `changes.read`。
 
 预设角色 `owner` 拿全量;`operator` 能看账本、放行与撤销变更、读配置,并且能签发与吊销 MCP 密钥(`keys.read` + `keys.manage`),但拿不到管人、管角色的权限;`viewer` 只有读,连密钥清单都看不到。三者权限都可以改,`is_system` 只保证删不掉。
 
@@ -458,7 +461,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/health` | 存活探测。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
-| GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康、按权限过滤的 `features` 和唯一 `recommended_action`。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
+| GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康、按权限过滤的 `features` 和唯一 `recommended_action`。`features` 是导航与命令面板的唯一来源:`servers`(服务器清单)按 `changes.read` 可见,终端不在其中 —— 一个页面不该因为服务器可见就顺带把终端也打开。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
 | GET | `/api/board` | 议题板:三段(等我 / 在跑 / 落了)与三个数,首页就是它。`?project=<slug>` / `?repo=<slug>` 是范围闸的两档(项目 / 仓库),仓库档优先。工作区在路径里,查询串的 `tenant` 不再生效 — 见上面的「工作区怎么带」 |
 | GET | `/api/issues/{id}/timeline` | 议题时间线:三个状态 + 各轮次的分段证据(见下) |
 | POST | `/api/issues/{id}/continue` | 接着该议题再改一轮:与 `@gwei` 评论同一条工作流,分支沿用、PR 不新开 |
@@ -517,7 +520,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/goals/requests` | 当前工作区管理员协作请求 |
 | POST | `/api/goals/{goal}/steps/{step}/admin-requests` | 权限不足时生成可追踪请求;同一步 pending 请求幂等复用 |
 | POST | `/api/goals/requests/{id}/complete` | 管理员将请求标为 completed |
-| GET | `/api/resources`、`/api/resources/{id}` | 通用资源与关系读取;项目/仓库是兼容 kind,按 `changes.read` 与 RLS 收窄 |
+| GET | `/api/resources`、`/api/resources/{id}` | 通用资源与关系读取;项目/仓库是兼容 kind,按 `changes.read` 与 RLS 收窄。服务器页按 `kind=server` 取服务器、按运行资源的 `server_external_id` 认领它名下的进程/服务/容器/端口 |
 | POST | `/api/resources` | 创建任意 kind 的资源,可带父资源 contains 关系;按 `changes.approve` 与资源/父 slug 授权 |
 | POST | `/api/resources/{id}/relations` | 在当前工作区两个资源间建立有向关系;按 `changes.approve` 与源资源 slug 授权 |
 | POST | `/api/resources/discovery` | 调 `inventory.read` 只读采集并 upsert Resource/Relation;单台失败标 `stale`,响应 `errors` 带目标与原因,新资源默认 L0 |

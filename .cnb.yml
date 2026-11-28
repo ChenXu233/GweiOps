@@ -28,6 +28,20 @@ master:
             force: true
             push_tags: true
 
+    # 主干也要过校验。上面那条只管同步镜像、不跑测试,所以直接推进 master 的提交
+    # 能把测试红着带上主干:PR 门禁挡得住走 PR 的改动,挡不住直接推的。
+    # 两条并列各自独立,镜像照同步,校验红了自己红。
+    - stages:
+        - name: engine tests
+          image: python:3.12
+          script: bash .ci/engine-tests.sh
+        - name: web checks
+          image: node:22
+          script: |
+            corepack enable
+            corepack prepare pnpm@10.15.0 --activate
+            bash .ci/web-checks.sh
+
 # 打 tag 时三件事都要做:同步镜像仓、发制品、正式版自动部署。v* 这个事件下的
 # 每个 tag_push 条目都是并列的,不是覆盖——各自独立触发,一个红不拦另一个。
 #
@@ -174,6 +188,10 @@ master:
 # ---------------------------------------------------------------------------
 # 校验作业:PR 与 master 推送都跑,不合就红。
 # 这是合入门槛的唯一实现——GitHub 侧的 workflows 只构建、不校验。
+#
+# master 的 push 也要跑:只挡 PR 的话,直接进 master 的提交能把测试红着带上主干
+# (2026-11 的六处红就是这么来的)。两条 push 配置并列存在——一条同步镜像、
+# 一条跑校验——所以失败互不牵连:镜像照同步,校验红了自己红。
 #
 # 两段各用各的现成镜像,不现建 docker 镜像:
 # - Python 段在 python:3.12 里跑,依赖由 uv 按 engine/uv.lock 装；

@@ -157,6 +157,8 @@ def test_repo_and_project_grants_do_not_leak_across():
 
 def test_read_permissions_are_not_writes():
     assert not is_write_permission("changes.read")
+    # 清单是只读的,终端不是:同一条「服务器」线上两件事,权限不能合并
+    assert is_write_permission("servers.terminal")
     assert not is_write_permission("audit.read")
     assert is_write_permission("changes.approve")
     assert is_write_permission("settings.write")

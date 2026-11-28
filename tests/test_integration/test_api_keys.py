@@ -56,6 +56,20 @@ def test_an_effect_wants_the_exit_permission():
     assert permission_for_tool("pr.open") == "changes.execute"
 
 
+def test_the_terminal_wants_its_own_permission():
+    """终端不该和别的效果共用 changes.execute:能点一次可撤销的变更,
+    不等于能在一台机器上开个 shell。"""
+    for tool in ("server.terminal", "server.exec", "terminal.exec"):
+        assert permission_for_tool(tool) == "servers.terminal"
+
+
+def test_the_terminal_permission_is_not_a_read_permission():
+    """它写世界,所以是写权限:只读身份拿着它也不会被当成只读。"""
+    from engine.auth import is_write_permission
+
+    assert is_write_permission("servers.terminal")
+
+
 def test_an_unknown_read_suffix_falls_back_to_read():
     """新增一个只读能力不必回来改表:后缀就是判据。"""
     assert permission_for_tool("whatever.read") == "changes.read"

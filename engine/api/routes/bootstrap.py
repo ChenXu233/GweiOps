@@ -29,6 +29,10 @@ _FEATURES = (
     ("changes", "变更账本", "/changes", "changes.read"),
     ("setup", "开通向导", "/setup", "settings.read"),
     ("repos", "仓库", "/repos", "settings.read"),
+    # 只读服务器清单不额外要一条权限:看得见账的人看得见自己机器上的运行资源。
+    # 在服务器上跑命令是另一条(`servers.terminal`),它不出现在这张功能表里 ——
+    # 一个页面不该因为"服务器可见"就顺带把终端也打开。
+    ("servers", "服务器", "/servers", "changes.read"),
     ("signals", "信号源", "/signals", "settings.read"),
     ("marketplace", "插件", "/marketplace", "plugins.read"),
     ("mcp", "MCP 接入", "/mcp", "keys.read"),

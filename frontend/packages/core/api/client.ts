@@ -134,6 +134,31 @@ export const BundlesApi = {
   install: (release: string) => api.post('/api/plugins/bundles/install', { body: { release } }),
 }
 
+// 通用资源:服务器、进程、服务、容器、端口都是 kind。页面按 kind 筛,不新造接口。
+// `inventory` 是只读采集本身 —— 它改的是平台里的清单,不是服务器上的东西。
+export const ResourcesApi = {
+  list: (kind?: string) => api.get('/api/resources', { query: { kind } }),
+  get: (id: string) => api.get('/api/resources/{resource_id}', { path: { resource_id: id } }),
+  discover: () => api.post('/api/resources/discovery', { body: { scope: 'inventory-ssh' } }),
+}
+
+// 出口清单:这个身份够得着的能力。与 /mcp 的 tools/list 同一条判据 ——
+// 够不着的工具根本不出现,所以"清单里没有"与"我没权限"要分开说。
+export interface ExitSpec {
+  type?: string
+  function?: { name?: string; description?: string }
+}
+
+export const AgentApi = {
+  // 引擎这一条没声明 response_model(它回的是拼出来的字典),所以类型在这里收一次:
+  // 形状由 engine/api/routes/agent.py 的 list_exits 决定。
+  exits: async (): Promise<{ tools: ExitSpec[]; resources: string[] }> => {
+    const raw = await api.get('/api/agent/exits')
+    const payload = raw as { tools?: ExitSpec[]; resources?: string[] }
+    return { tools: payload.tools ?? [], resources: payload.resources ?? [] }
+  },
+}
+
 export const MetricsApi = {
   list: (prefix?: string) => api.get('/api/metrics', { query: { prefix } }),
 }

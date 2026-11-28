@@ -2,9 +2,17 @@
 import { ChangesApi } from '@gwei/core/api/client'
 import { explainError } from '@gwei/core/api/explain'
 import { useChanges } from '@gwei/core/composables/useChanges'
+import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 import type { ChangeRow, ChangeVerdict } from '@gwei/core/types/changes'
 
-const { items, total, loading, error, rollingBack, refresh, rollback } = useChanges()
+const { hrefFor: scopedTo } = useWorkspaces()
+
+// 服务器详情页带 ?binding= 过来:那个人要看的不是全站的账,是这台机器的。
+// 它是这次读取的范围,不是页面上的一个筛选器,所以放在读取处而不是 computed 里。
+const route = useRoute()
+const reading = String(route.query.binding ?? '')
+
+const { items, total, loading, error, rollingBack, refresh, rollback } = useChanges(() => reading)
 
 const filter = ref<'all' | ChangeVerdict>('all')
 const selected = ref<ChangeRow | null>(null)
@@ -155,6 +163,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         <span class="num font-mono text-[11px] opacity-60">{{ error || (loading && !items.length) ? '—' : (counts[v] ?? 0) }}</span>
       </button>
     </div>
+
+    <!-- 范围是从服务器详情页带过来的:不说清的话,人以为自己看到的是全站的账 -->
+    <p v-if="reading" class="text-[12px] leading-relaxed text-ink-faint">
+      只读下游目标 <span class="font-mono">{{ reading }}</span> 上的变更。
+      <NuxtLink :to="scopedTo('/changes')" class="underline">看全部</NuxtLink>
+    </p>
 
     <ApiRequestError v-if="error" :error="error" title="拉不到变更账本" :retry="() => refresh()" />
 
