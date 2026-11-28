@@ -46,6 +46,17 @@ async def _tenant(request: Request) -> Tenant:
         return tenant
 
 
+def _ensure_fresh(resource, action: str) -> None:
+    """过期清单不能当写入目标:它是上一次采集的事实,不是现在的世界。"""
+    attributes = dict(getattr(resource, "attributes", None) or {})
+    if attributes.get("stale") or str(attributes.get("health") or "") == "stale":
+        reason = attributes.get("stale_reason") or "断连或未再出现"
+        raise HTTPException(
+            status_code=409,
+            detail=f"{resource.slug} 的清单已过期({reason}),不能对它{action};先重新采集",
+        )
+
+
 async def _payload(session, tenant_id, resource) -> ResourceNodeDTO:
     relations = await relations_for(session, tenant_id, [resource.id])
     return ResourceNodeDTO(**to_dict(resource, relations))
@@ -140,6 +151,8 @@ async def create(body: ResourceCreateDTO, request: Request) -> ResourceNodeDTO:
                 parent = None
             if parent is None:
                 raise HTTPException(status_code=404, detail="父资源不存在或不在当前工作区")
+        if parent is not None:
+            _ensure_fresh(parent, "挂子资源")
         repo, project = body.slug, (parent.slug if parent else "")
         require(request, "changes.approve", repo, project)
         try:
@@ -180,6 +193,7 @@ async def relate(resource_id: str, body: ResourceRelationCreateDTO, request: Req
         target = await get_resource(session, tenant.id, target_id)
         if source is None or target is None:
             raise HTTPException(status_code=404, detail="关系两端必须都在当前工作区")
+        _ensure_fresh(source, "加关系")
         require(request, "changes.approve", source.slug, "")
         try:
             await link_resources(
