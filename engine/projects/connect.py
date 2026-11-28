@@ -268,6 +268,7 @@ async def sync_issues(
             known.add(ref.number)
             session.add(
                 Issue(
+                    tenant_id=tenant_id,
                     github_id=0,
                     project_id=project.id,
                     number=int(ref.number),

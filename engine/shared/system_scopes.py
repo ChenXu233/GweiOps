@@ -177,6 +177,20 @@ class QuotaScope(BaseModel):
     )
 
 
+class AutonomyScope(BaseModel):
+    """自动收敛范围(L1 授权):哪些能力可以不经过人直接执行。
+
+    空 = 一律等人。写 `*` = 不筛(只建议在完全可信的部署里用)。
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    capabilities: str = Field(
+        "",
+        description="允许自动执行的能力,逗号分隔,例如 comment.create,pr.open;空 = 一律等人;* = 不筛",
+        json_schema_extra={"expose": "always"},
+    )
+
 def register_system_scopes() -> None:
     """注册系统域 scope。重复导入不重复注册;同名已有(不该发生)也不覆盖。
 
@@ -189,6 +203,7 @@ def register_system_scopes() -> None:
         ("oidc", OidcScope),
         ("llm", LlmScope),
         ("quota", QuotaScope),
+        ("autonomy", AutonomyScope),
     ):
         if config.get_scope(name) is None:
             config.register_model_scope(name, model)

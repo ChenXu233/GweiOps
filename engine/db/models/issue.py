@@ -27,9 +27,11 @@ except ImportError:
 
 class Issue(Base):
     __tablename__ = "issues"
-    __table_args__ = (UniqueConstraint("project_id", "github_id"),)
+    __table_args__ = (UniqueConstraint("project_id", "number"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # 迁移 020 给这张表加了非空的租户列并挂了隔离策略;模型缺这一列,写入就必然撞非空约束。
+    tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     github_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id"))
     number: Mapped[int] = mapped_column(Integer, nullable=False)

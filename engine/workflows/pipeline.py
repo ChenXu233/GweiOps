@@ -198,6 +198,7 @@ async def _persist_pulled_impl(
                 known.add(ref.number)
                 session.add(
                     Issue(
+                        tenant_id=tenant.id,
                         github_id=0,
                         project_id=project.id,
                         number=int(ref.number),
@@ -219,6 +220,7 @@ async def _persist_pulled_impl(
             for number in missing:
                 session.add(
                     Issue(
+                        tenant_id=tenant.id,
                         github_id=0,
                         project_id=project.id,
                         number=number,
@@ -300,6 +302,7 @@ async def _persist_triage_impl(payload: dict, analysis: dict, status: str) -> di
                 if fresh is None:
                     session.add(
                         Issue(
+                            tenant_id=tenant.id,
                             github_id=payload.get("issue_github_id") or 0,
                             project_id=project.id,
                             number=payload["issue_number"],
@@ -323,6 +326,7 @@ async def _persist_triage_impl(payload: dict, analysis: dict, status: str) -> di
             issue = await _find_issue(session, project.id, payload)
             if issue is None:
                 issue = Issue(
+                    tenant_id=tenant.id,
                     github_id=payload["issue_github_id"],
                     project_id=project.id,
                     number=payload["issue_number"],

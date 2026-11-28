@@ -425,7 +425,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 **文件与环境**:`Settings`(`engine/shared/config.py`)按「进程环境变量 → `config.yaml` → `.env` → 字段默认值」合并,同一个键高层覆盖低层。`config.yaml` 放这台机器长期的值(`GWEI_CONFIG_FILE` 可换路径);`.env` 只留给部署侧的临时覆盖与敏感值;文件不存在或读不出来就是没有那一层,不因此起不来。
 
-**运行期**:除少数进程起来之前就要有的键(`database_url`、`app_name` 这类),平台自身的运行参数都注册成系统域 scope(`engine/shared/system_scopes.py`):`registration`(注册策略)、`email` / `sms`(核验通道)、`oidc`(单点登录)、`llm`(模型凭据)、`quota`(限量)。读取方(注册策略、通道投递、OIDC、配额判定)统一走 `config.get_scope_config()`,「库覆盖 → Settings → 环境 → .env」在那一层合并好,页面上改完立即生效,不用重启。四个部署期才能定的注册键(`registration_trust_invited` / `registration_tenant` / `registration_signup_role` / `registration_test_code`)不进 scope:它们决定"这台实例的注册怎么落地",运行期改了救不了已经按旧规则落地的数据。
+**运行期**:除少数进程起来之前就要有的键(`database_url`、`app_name` 这类),平台自身的运行参数都注册成系统域 scope(`engine/shared/system_scopes.py`):`registration`(注册策略)、`email` / `sms`(核验通道)、`oidc`(单点登录)、`llm`(模型凭据)、`quota`(限量)、`autonomy`(L1 授权:哪些能力可不经人自动执行,空 = 一律等人)。读取方(注册策略、通道投递、OIDC、配额判定、变更闸门)统一走 `config.get_scope_config()`,「库覆盖 → Settings → 环境 → .env」在那一层合并好,页面上改完立即生效,不用重启。四个部署期才能定的注册键(`registration_trust_invited` / `registration_tenant` / `registration_signup_role` / `registration_test_code`)不进 scope:它们决定"这台实例的注册怎么落地",运行期改了救不了已经按旧规则落地的数据。
 
 运行期配置存 `plugin_settings`,主键是 `(tenant, scope, key)`,索引是 `(tenant, scope)`。启动时 `ensure_schema()` 会先建表或升级旧表,再做隔离检查:只有 `(scope, key)` 主键的旧表在事务内重建,原配置全部归到公共租户空串,重复启动只核对形状;已有 `tenant_isolation` 策略时随新表恢复,不要求手工 `DROP TABLE`。
 

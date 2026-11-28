@@ -259,13 +259,20 @@ async def _run(
 
 
 def _default_policy() -> Policy:
-    """部署里声明的自动收敛范围。空 = 一律等人:要自动,先点名。
+    """自动收敛范围:页面上配的 autonomy scope 优先,没配才看部署环境变量。
 
-    每次推进读一次配置,人在页面上改完不用重启;代价是一次字符串切分。
+    空 = 一律等人(要自动,先点名)。每次推进读一次,改完不用重启。
     """
     from engine.shared.config import config
 
-    raw = config.settings.autonomous_capabilities or ""
+    raw = ""
+    try:
+        values = config.get_scope_config("autonomy", config.settings.default_tenant_slug)
+        raw = str(values.get("capabilities") or "")
+    except KeyError:
+        raw = ""
+    if not raw.strip():
+        raw = config.settings.autonomous_capabilities or ""
     return Policy(
         autonomous_capabilities=tuple(
             part.strip() for part in raw.split(",") if part.strip()
