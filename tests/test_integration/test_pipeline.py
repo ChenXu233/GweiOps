@@ -289,7 +289,17 @@ class TestPipelineImpls:
         assert [p["type"] for p in patches] == ["HOTFIX"]
         # workflow_id 取自当前工作流上下文(不在工作流里跑时是 None),这里不钉死它
         _args, kwargs = run_capability.await_args
-        assert _args == ("patch.generate", {"title": "T", "body": "B", "file_path": ""})
+        # repo 与 issue_number 一起传:fixer 没有仓库身份就不生成补丁(见 _patch_payload)
+        assert _args == (
+            "patch.generate",
+            {
+                "title": "T",
+                "body": "B",
+                "repo": "",
+                "issue_number": 0,
+                "file_path": "",
+            },
+        )
         assert kwargs["tenant"] == ""
 
     @pytest.mark.asyncio
@@ -532,6 +542,19 @@ async def _ready_workspace(_payload) -> dict:
 
 
 class TestAgentPath:
+    @pytest.fixture(autouse=True)
+    def _file_ledger(self, tmp_path, monkeypatch):
+        """这几条验的是 harness 的结论怎么变成回报,不是账本怎么落库。
+
+        默认账本是业务库,那要一份真的 Postgres;门控之外的用例不该因为没连库而红。
+        """
+        from engine.shared.config import config
+
+        monkeypatch.setattr(config.settings, "change_ledger_backend", "file")
+        monkeypatch.setattr(
+            config.settings, "change_ledger_path", str(tmp_path / "ledger.jsonl")
+        )
+
     def _stub_steps(self, monkeypatch):
         from engine.workflows import pipeline as pipeline_module
 

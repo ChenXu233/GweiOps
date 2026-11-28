@@ -91,10 +91,14 @@ def test_run_capability_routes_to_target_and_uses_its_task_name():
     assert result == {"tag": "b", "task": "scale_b"}
 
 
-def test_run_capability_without_target_keeps_legacy_priority():
+def test_run_capability_without_target_has_nobody_to_call():
+    """不给 (租户, 目标) 就是不指定谁干活:两个提供者都只服务各自的目标,一个都不该被选中。
+
+    这里不按优先级挑一个:挑中的那个会拿别人的账去动别人的环境。
+    """
     reg = _registry_with_two_targets()
-    result = asyncio.run(reg.run_capability("compose.scale", {}))
-    assert result["tag"] == "b"  # 全局优先级最高的仍是 b
+    with pytest.raises(LookupError, match="available"):
+        asyncio.run(reg.run_capability("compose.scale", {}))
 
 
 def test_capability_bindings_lists_all_providers():
