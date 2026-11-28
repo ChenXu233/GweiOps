@@ -78,6 +78,10 @@ cd frontend && pnpm install && pnpm dev:selfhost
 docker compose up
 ```
 
+`cnb` 是源、GitHub 是镜像:推 `cnb` 会以本地历史覆盖 GitHub 的 `master`。在 GitHub 上直接合并过 PR 之后,
+先 `git fetch origin && git merge --ff-only origin/master` 再 `git push cnb master`;否则那次合并连同它新增的
+文件会被下一次推送抹掉,而 PR 仍显示已合并。
+
 ## 5. 改代码后必须同步的文档
 
 | 改了什么 | 同步到 |
