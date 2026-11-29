@@ -1036,7 +1036,10 @@ async def _locate_incident_impl(payload: dict) -> dict:
         if tenant is None:
             return {"kind": "none", "reason": "工作区 " + (tenant_slug or "(空)") + " 不存在,无法定位"}
         resources = [to_dict(item) for item in await list_resources(session, tenant.id)]
-    return locate_signal(signal_from_payload(payload), resources)
+    signal = signal_from_payload(payload)
+    located = locate_signal(signal, resources)
+    logger.debug("locate: tenant=%s resources=%s labels=%s -> %s", tenant_slug, len(resources), list((signal.get("extra") or {}).get("labels") or {}), located)
+    return located
 
 async def _open_incident_impl(payload: dict) -> dict:
     from engine.incidents import create_incident_store
@@ -1071,6 +1074,18 @@ async def open_incident_step(payload: dict) -> dict:
 @DBOS.step()
 async def close_incident_step(payload: dict, report: dict) -> dict:
     return await _close_incident_impl(payload, report)
+
+
+def _with_evidence(report: dict, location: dict, evidence: list[dict]) -> dict:
+    """无论谁收口,报告都带上"对到哪、采到什么" —— 两条路径不能有两种报告形状。"""
+    merged = dict(report or {})
+    # 以平台自己采到的为准:agent 的报告里可能带着空壳(location={}),覆盖它。
+    if location:
+        merged["location"] = location
+    if evidence:
+        merged["evidence"] = evidence
+    merged["exhausted"] = str((merged.get("location") or {}).get("kind") or "") in ("none", "ambiguous")
+    return merged
 
 
 def declarative_report(intent: dict, applied: dict) -> dict:
@@ -1122,7 +1137,7 @@ async def alert_triage_workflow(payload: dict) -> dict:
 
     harnessed = await run_harness_step(payload)
     if harnessed is not None:
-        await close_incident_step(payload, harnessed)
+        await close_incident_step(payload, _with_evidence(harnessed, location, evidence))
         return harnessed
 
     handled = await handle_incident_step(payload)
@@ -1132,7 +1147,10 @@ async def alert_triage_workflow(payload: dict) -> dict:
         agent_error = str(handled["agent_failed"])
         handled = None
     if handled is not None:
-        await close_incident_step(payload, {**handled, "source": handled.get("source") or "agent"})
+        await close_incident_step(
+            payload,
+            _with_evidence({**handled, "source": handled.get("source") or "agent"}, location, evidence),
+        )
         return handled
 
     intent = await propose_alert_intent_step(payload)
