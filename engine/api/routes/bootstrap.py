@@ -27,6 +27,8 @@ router = APIRouter()
 _FEATURES = (
     ("issues", "议题", "/issues", "changes.read"),
     ("changes", "变更账本", "/changes", "changes.read"),
+    # 交给 AI 的落点:计划与只读检查对看得见账的人开放;放行是 changes.approve
+    ("runs", "交给 AI", "/runs", "changes.read"),
     ("setup", "开通向导", "/setup", "settings.read"),
     ("repos", "仓库", "/repos", "settings.read"),
     # 只读服务器清单不额外要一条权限:看得见账的人看得见自己机器上的运行资源。

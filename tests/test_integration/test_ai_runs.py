@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine.agent import console
+from engine.ai import runs as domain
 from engine.ai.runs import AIRunStore, control_run, create_run, execute_run, generate_plan
 
 
@@ -273,3 +274,146 @@ def test_missing_ai_planner_fails_instead_of_fabricating_a_plan():
 
     with pytest.raises(LookupError):
         asyncio.run(generate_plan("goal", tenant="acme", binding="", registry=Empty()))
+
+
+def test_checkpoint_approval_is_once_and_rechecks_permissions(monkeypatch):
+    """等人的那一步:批准这一次,权限在批准那一刻重新求交。"""
+    registry, memory = Registry(), MemoryStore()
+    store = AIRunStore(memory)
+    steps = [
+        {"id": "inspect", "capability": "changes.read", "risk": "read"},
+        {"id": "production", "capability": "changes.approve", "risk": "high"},
+    ]
+    run = asyncio.run(_create(registry, store, steps))
+    waiting = asyncio.run(execute_run(run, actor=Role(), store=store, registry=registry))
+    assert waiting.status == "waiting_human"
+    assert waiting.pending_step == "production"
+
+    # 没有等人的 Run 不能放行
+    other = asyncio.run(_create(registry, store, [{"id": "read", "capability": "changes.read", "risk": "read"}]))
+    with pytest.raises(ValueError):
+        asyncio.run(
+            domain.approve_checkpoint(
+                other, store=store, actor=Role(), session_allows_fn=lambda *a: True
+            )
+        )
+
+    # 权限交集不满足:不能放行 —— 批准即授权,旧权限不能延长到执行
+    with pytest.raises(ValueError) as caught:
+        asyncio.run(
+            domain.approve_checkpoint(
+                waiting, store=store, actor=Role(permissions=frozenset()), session_allows_fn=lambda *a: False
+            )
+        )
+    assert "权限不足" in str(caught.value)
+
+    approved = asyncio.run(
+        domain.approve_checkpoint(
+            waiting, store=store, actor=Role(), session_allows_fn=lambda *a: True
+        )
+    )
+    assert approved.status == "planned"
+    assert approved.pending_step == ""
+    assert approved.steps[1].result["approved_by"] == "值班人"
+    assert any(event["kind"] == "step.approved" for event in approved.events)
+    # 放行后重新执行:风险评估照走,high 依旧等人 —— 批准一次不变成永久
+    again = asyncio.run(execute_run(approved, actor=Role(), store=store, registry=registry))
+    assert again.status == "waiting_human"
+    assert again.steps[1].status == "awaiting_human"
+
+
+def test_plan_revision_replaces_pending_steps_and_keeps_done(monkeypatch):
+    """计划实质变化:未执行步骤整段替换,已完成保留;等待状态解除。"""
+    registry, memory = Registry(), MemoryStore()
+    store = AIRunStore(memory)
+    steps = [
+        {"id": "inspect", "capability": "changes.read", "risk": "read"},
+        {"id": "production", "capability": "changes.approve", "risk": "high"},
+    ]
+    run = asyncio.run(_create(registry, store, steps))
+    waiting = asyncio.run(execute_run(run, actor=Role(), store=store, registry=registry))
+    assert waiting.status == "waiting_human"
+
+    revised = asyncio.run(
+        domain.revise_plan(
+            waiting,
+            [{"id": "read-more", "capability": "changes.read", "risk": "read"}],
+            store=store,
+            registry=registry,
+        )
+    )
+    assert revised.status == "planned"
+    assert revised.pending_step == ""
+    assert [step.id for step in revised.steps] == ["inspect", "read-more"]
+    assert revised.steps[0].status == "done"
+    assert any(event["kind"] == "plan.revised" for event in revised.events)
+
+    finished = asyncio.run(execute_run(revised, actor=Role(), store=store, registry=registry))
+    assert finished.status == "completed"
+
+    # 已结束的 Run 不能修订
+    with pytest.raises(ValueError):
+        asyncio.run(
+            domain.revise_plan(
+                finished,
+                [{"id": "x", "capability": "changes.read", "risk": "read"}],
+                store=store,
+                registry=registry,
+            )
+        )
+
+
+def test_checkpoint_approval_api_wires_permissions(monkeypatch):
+    """API:批准走 changes.approve 权限;计划修订走 422 报形状问题。"""
+    from engine.api.routes import ai_runs as routes
+    from engine.api.schemas import AIStepCreateDTO
+    from engine.ai import runs as domain
+
+    memory = MemoryStore()
+    store = AIRunStore(memory)
+    registry = Registry()
+    monkeypatch.setattr(routes, "runs", store)
+    monkeypatch.setattr(routes, "registry", registry)
+    monkeypatch.setattr(routes, "workspace_access", lambda _request: "acme")
+    monkeypatch.setattr(routes, "actor_of", lambda _request: Role())
+    monkeypatch.setattr(routes, "require", lambda *args: None)
+
+    steps = [
+        {"id": "inspect", "capability": "changes.read", "risk": "read"},
+        {"id": "production", "capability": "changes.approve", "risk": "high"},
+    ]
+    run = asyncio.run(
+        create_run(
+            actor=Role(permissions=frozenset({"changes.read", "changes.approve"})),
+            tenant="acme",
+            goal="inspect and propose",
+            raw_steps=steps,
+            store=store,
+            registry=registry,
+            permissions=["changes.read", "changes.approve"],
+            session_storage=False,
+        )
+    )
+    waiting = asyncio.run(routes.execute(run.id, object()))
+    assert waiting.status == "waiting_human"
+
+    # 批准人自己也要持着那份权限:批准即授权,没有权限的人批不了
+    approver = Role(permissions=frozenset({"changes.read", "changes.approve"}))
+    monkeypatch.setattr(routes, "actor_of", lambda _request: approver)
+    approved = asyncio.run(routes.approve(run.id, object()))
+    assert approved.status == "planned"
+
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as caught:
+        asyncio.run(
+            routes.revise(
+                run.id,
+                object(),
+                routes.AIRunPlanDTO(
+                    steps=[AIStepCreateDTO(capability="no-such-capability", risk="read")]
+                ),
+            )
+        )
+    # 未知能力被 parse_steps 的风险判据拦住(read 只能给 .read)
+    assert caught.value.status_code == 422

@@ -882,7 +882,9 @@ AI Run
 
 AI 输出只是计划或建议,不是授权。所有写操作通过核心 Effect 闸门;设置写操作通过受审计的设置命令;读取操作仍按当前身份过滤。AI 不能批准自己的动作、提高自己的自动化等级或修改本次执行所使用的风险策略。
 
-`engine/ai/runs.py` 将这一契约落为 `planned / running / paused / waiting_human / completed / failed / stopped` 状态机。`ai.plan` 返回结构化 steps、模型名与用量;能力不可用时明确失败,仍允许人提交结构化 steps。Run 创建控制台会话并求权限、工具和资源交集,执行只调用 `call_tool → run_tool`,没有模拟点击通道。`high` 风险只进入 `waiting_human`,不调用工具;变更单元返回 blocked 也同样等待既有人的审批路径。
+`engine/ai/runs.py` 将这一契约落为 `planned / running / paused / waiting_human / completed / failed / stopped` 状态机。`ai.plan` 返回结构化 steps、模型名与用量;能力不可用时明确失败,仍允许人提交结构化 steps(内置提供者见 `plugins/builtin/agents/planner/`:能力菜单来自出口清单,声明之外的能力与参数被剔除并留痕,答不出来就报错,不编)。Run 创建控制台会话并求权限、工具和资源交集,执行只调用 `call_tool → run_tool`,没有模拟点击通道。`high` 风险只进入 `waiting_human`,不调用工具;变更单元返回 blocked 也同样等待既有人的审批路径。
+
+等人的检查点由 `POST /api/ai/runs/{id}/approve` 放行:`changes.approve` 权限、批准者在批准那一刻的权限交集、只放行 `pending_step` 指名的那一步,然后按原计划继续 —— 风险链照走,批准一次不批准永远。计划实质变化(改主意、换参数)走 `POST /api/ai/runs/{id}/plan`:未执行步骤整段替换、已完成步骤保留不重放、等待状态解除;目标本身不变,改目标开新 Run。
 
 Run 与事件以 JSON 存在租户隔离的 `ai-runs` settings scope,并追加控制台审计记录;每步记录实际解析的插件版本、开始/结束、用量和结果。暂停、恢复、停止均落事件;停止与暂停是合作式的,阻止后续步骤,不撤销已经到达下游的效果。
 

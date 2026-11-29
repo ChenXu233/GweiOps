@@ -463,6 +463,8 @@ class AIRunDTO(BaseModel):
     session_id: str
     steps: list[AIStepDTO]
     status: str
+    # 等人的那一步 id;空 = 没有检查点在等
+    pending_step: str = ""
     model: str
     permissions: list[str] = []
     bindings: list[str] = []
