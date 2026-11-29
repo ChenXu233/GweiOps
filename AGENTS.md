@@ -82,6 +82,17 @@ docker compose up
 先 `git fetch origin && git merge --ff-only origin/master` 再 `git push cnb master`;否则那次合并连同它新增的
 文件会被下一次推送抹掉,而 PR 仍显示已合并。
 
+## 4.1 等外部任务时用后台脚本
+
+需要等外部系统完成(CI 排队、NPC 执行、构建、回滚观察窗)时,起 `scripts/watch.py` 把状态写进 `var/watch/*.log`,
+不要用对话轮次反复查同一件事。它在终态时自动补一次结果并退出,失败或超时都留在日志里。
+
+```bash
+python -m scripts.watch --repo ChenXu233/gweiops --sn cnb-xxx --issue 64
+```
+
+派发这类"等一会儿再说"的任务就走这里;要人当场看结论的活仍然留在对话里。
+
 ## 5. 改代码后必须同步的文档
 
 | 改了什么 | 同步到 |
