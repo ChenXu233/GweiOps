@@ -1435,6 +1435,15 @@
             "title": "Diff",
             "type": "array"
           },
+          "evidence": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
           "exhausted": {
             "default": false,
             "title": "Exhausted",
@@ -1454,6 +1463,21 @@
             "default": {},
             "title": "Intent",
             "type": "object"
+          },
+          "location": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Location",
+            "type": "object"
+          },
+          "notifications": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Notifications",
+            "type": "array"
           },
           "signal_source": {
             "default": "",

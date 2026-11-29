@@ -217,3 +217,23 @@ def test_closing_keeps_what_the_round_was_going_to_do(store):
 def test_an_incident_without_an_intent_reports_an_empty_object(store):
     _opened(store)
     assert asyncio.run(store.close("inc-1", report=REPORT))["intent"] == {}
+
+def test_close_keeps_location_evidence_and_notifications(tmp_path):
+    """报告的可展开部分必须原样留下:否则"采到了证据"只是内存里的一句话。"""
+    from engine.incidents.store import JsonlIncidentStore
+
+    store = JsonlIncidentStore(tmp_path / "incidents.jsonl")
+    asyncio.run(store.open(incident_id="inc-loc", tenant="t", signal={}))
+    closed = asyncio.run(
+        store.close(
+            "inc-loc",
+            report={
+                "location": {"kind": "service", "ref": "gwei-acceptance"},
+                "evidence": [{"source": "inventory", "ref": "gwei-acceptance"}],
+                "notifications": [{"sent": False, "reason": "没有通道"}],
+            },
+        )
+    )
+    assert closed["location"]["kind"] == "service"
+    assert closed["evidence"][0]["source"] == "inventory"
+    assert closed["notifications"][0]["sent"] is False

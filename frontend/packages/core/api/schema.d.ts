@@ -3005,6 +3005,27 @@ export interface components {
              * Exhausted
              * @default false
              */
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Location
+             * @default {}
+             */
+            location: {
+                [key: string]: unknown;
+            };
+            /**
+             * Notifications
+             * @default []
+             */
+            notifications: {
+                [key: string]: unknown;
+            }[];
             exhausted: boolean;
             /**
              * Finished At

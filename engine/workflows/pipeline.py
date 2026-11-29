@@ -769,19 +769,24 @@ async def _handle_incident_impl(payload: dict) -> dict | None:
     if registry.best_capability_provider("incident.handle") is None:
         return None
     signal = signal_from_payload(payload)
-    return await registry.run_capability(
-        "incident.handle",
-        {
-            "signal": signal,
-            "incident_id": DBOS.workflow_id,
-            "tenant": payload.get("tenant_slug", ""),
-            "binding": config.settings.default_binding,
-            "idem_base": f"{DBOS.workflow_id}:incident",
-        },
-        tenant=payload.get("tenant_slug", ""),
-        incident_id=DBOS.workflow_id,
-        workflow_id=DBOS.workflow_id,
-    )
+    try:
+        return await registry.run_capability(
+            "incident.handle",
+            {
+                "signal": signal,
+                "incident_id": DBOS.workflow_id,
+                "tenant": payload.get("tenant_slug", ""),
+                "binding": config.settings.default_binding,
+                "idem_base": f"{DBOS.workflow_id}:incident",
+            },
+            tenant=payload.get("tenant_slug", ""),
+            incident_id=DBOS.workflow_id,
+            workflow_id=DBOS.workflow_id,
+        )
+    except Exception as exc:  # noqa: BLE001 - agent 崩了不该把事故挂死
+        # 退回声明式路径继续处理,但把失败原因带出去:静默降级等于假装 agent 没出错。
+        logger.warning("agent 处理失败,退回声明式:%s", exc)
+        return {"agent_failed": f"{type(exc).__name__}: {exc}"[:300]}
 
 
 async def _thread_for(payload: dict) -> dict | None:
@@ -1121,6 +1126,11 @@ async def alert_triage_workflow(payload: dict) -> dict:
         return harnessed
 
     handled = await handle_incident_step(payload)
+    agent_error = ""
+    if handled is not None and handled.get("agent_failed"):
+        # 记下来:这一轮是"agent 没做成,退回声明式",不是"本来就没有 agent"。
+        agent_error = str(handled["agent_failed"])
+        handled = None
     if handled is not None:
         await close_incident_step(payload, {**handled, "source": handled.get("source") or "agent"})
         return handled
@@ -1130,6 +1140,8 @@ async def alert_triage_workflow(payload: dict) -> dict:
     report = declarative_report(intent, applied)
     report["location"] = location
     report["evidence"] = evidence
+    if agent_error:
+        report["agent_error"] = agent_error
     if applied.get("notifications"):
         report["notifications"] = applied["notifications"]
     # 对不上资源时不该自动动手:这份报告以"转人工"收口,而不是空跑一轮。

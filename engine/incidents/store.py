@@ -61,6 +61,9 @@ def _blank(
         "intent": {},
         "verification": {},
         "exhausted": False,
+        "location": {},
+        "evidence": [],
+        "notifications": [],
     }
 
 
@@ -77,6 +80,9 @@ def _apply_report(row: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]
             "intent": dict(report.get("intent") or {}),
             "verification": dict(report.get("verification") or {}),
             "exhausted": bool(report.get("exhausted")),
+            "location": dict(report.get("location") or {}),
+            "evidence": list(report.get("evidence") or []),
+            "notifications": list(report.get("notifications") or []),
         }
     )
     return out
@@ -229,6 +235,9 @@ def _row_of(model: Any) -> dict[str, Any]:
         "intent": dict(getattr(model, "intent", None) or {}),
         "verification": dict(getattr(model, "verification", None) or {}),
         "exhausted": bool(model.exhausted),
+        "location": dict(getattr(model, "location", None) or {}),
+        "evidence": list(getattr(model, "evidence", None) or []),
+        "notifications": list(getattr(model, "notifications", None) or []),
     }
 
 
@@ -260,7 +269,13 @@ async def ensure_schema() -> None:
             "DEFAULT '[]'",
             "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS intent JSON NOT NULL "
             "DEFAULT '{}'",
-            "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS verification JSON NOT NULL "
+            "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS location JSON NOT NULL "
+        "DEFAULT '{}'",
+        "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS evidence JSON NOT NULL "
+        "DEFAULT '[]'",
+        "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS notifications JSON NOT NULL "
+        "DEFAULT '[]'",
+        "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS verification JSON NOT NULL "
             "DEFAULT '{}'",
         ):
             await conn.execute(text(ddl))

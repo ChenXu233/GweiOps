@@ -638,6 +638,10 @@ class IncidentDTO(BaseModel):
     intent: dict[str, Any] = {}
     verification: dict[str, Any] = {}
     exhausted: bool = False
+    # 告警处理前对到哪、采到了什么,以及撤销或转人工后通知了谁。
+    location: dict[str, Any] = {}
+    evidence: list[dict[str, Any]] = []
+    notifications: list[dict[str, Any]] = []
 
 
 class IncidentListDTO(BaseModel):
