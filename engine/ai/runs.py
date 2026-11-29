@@ -22,6 +22,9 @@ from engine.shared.settings_store import create_settings_store
 RUN_SCOPE = "ai-runs"
 RISKS = {"read", "draft", "propose", "reversible", "high"}
 _CONTROLS: dict[str, set[str]] = {}
+# 检查点只放行"停下来等人"的那一步。风险等级或参数变了都算实质变化,
+# 由计划的修订而不是这里的批准负责:一次批准不覆盖后来新增的动作。
+_CHECKPOINT_STATUSES = ("awaiting_human",)
 
 
 def _now() -> str:
@@ -55,6 +58,8 @@ class AIRun:
     session_id: str
     steps: list[AIStep]
     status: str = "planned"
+    # 等人的那一步 id;其余时间保持空串。恢复必须指名道姓,不猜
+    pending_step: str = ""
     model: str = "structured"
     permissions: list[str] = field(default_factory=list)
     bindings: list[str] = field(default_factory=list)
@@ -289,6 +294,87 @@ async def _resource_policy(step: AIStep, tenant: str) -> tuple[dict[str, Any], b
     return policy, True, ceiling
 
 
+def _checkpoint_step(run: AIRun) -> AIStep:
+    """找到等人的那一步。找不到就说明没有检查点在等 —— 拒绝放行,不猜。"""
+    if run.status != "waiting_human" or not run.pending_step:
+        raise ValueError("没有等待人工的步骤")
+    for step in run.steps:
+        if step.id == run.pending_step and step.status in _CHECKPOINT_STATUSES:
+            return step
+    raise ValueError(f"步骤 {run.pending_step} 不在等待人工的状态")
+
+
+async def approve_checkpoint(
+    run: AIRun,
+    *,
+    store: AIRunStore,
+    actor: Any,
+    session_allows_fn: Any,
+    tool_bindings: Any = None,
+) -> AIRun:
+    """人工放行检查点:批准这一次,不批准永远。
+
+    批准即授权,所以按当前调用者重新求权限交集:等待期间权限被收回,
+    批准不能把旧权限延长到执行。放行只解除暂停,风险评估本身不被覆盖 ——
+    下一步执行时风险链照走一遍,任何来源升级成 block 仍会拦住。
+    """
+    step = _checkpoint_step(run)
+    session = await get_session(run.session_id)
+    if not session_allows_fn(session, step.capability, tool_bindings, actor):
+        raise ValueError(
+            f"权限不足:{step.capability} 当前不在你的权限交集里,不能放行这一步"
+        )
+    step.status = "pending"
+    step.result = {**step.result, "approved_by": str(getattr(actor, "name", "") or ""), "retry": "once_approved"}
+    run.status = "planned"
+    run.pending_step = ""
+    run.event(
+        "step.approved",
+        {"step": step.id, "by": str(getattr(actor, "name", "") or ""), "scope": "once"},
+    )
+    await store.save(run)
+    await record(session, "ai_run", run.id, run.events[-1])
+    return run
+
+
+async def revise_plan(
+    run: AIRun,
+    raw_steps: list[dict[str, Any]],
+    *,
+    store: AIRunStore,
+    registry: Any,
+) -> AIRun:
+    """计划实质变化后重评:未执行的步骤整段替换,已完成的保留。
+
+    模型改了主意、人换了参数,都从这里走。已完成步骤不重放;替换后的
+    步骤照常过权限与风险检查点。目标本身不变 —— 改目标是开一个新 Run。
+    """
+    if run.status in ("completed", "stopped", "failed"):
+        raise ValueError(f"Run 已结束({run.status}),不能修订计划")
+    replacement = parse_steps(raw_steps)
+    done = [step for step in run.steps if step.status == "done"]
+    run.steps = done + replacement
+    # 新步骤照常解析插件版本;binding 跟会话走,Run 不自带资源口径
+    session = await get_session(run.session_id)
+    for step in replacement:
+        step.plugin, step.plugin_version = provider_release(
+            registry, step.capability, run.tenant, session.binding
+        )
+    if run.status == "waiting_human":
+        run.status = "planned"
+    run.pending_step = ""
+    run.event(
+        "plan.revised",
+        {
+            "kept_done": [step.id for step in done],
+            "steps": [step.id for step in replacement],
+        },
+    )
+    await store.save(run)
+    await record(session, "ai_run", run.id, run.events[-1])
+    return run
+
+
 async def execute_run(
     run: AIRun, *, actor: Any, store: AIRunStore, registry: Any
 ) -> AIRun:
@@ -342,6 +428,7 @@ async def execute_run(
         if assessment.decision != EXECUTE:
             step.status = "failed" if assessment.decision == BLOCK else "awaiting_human"
             run.status = "failed" if assessment.decision == BLOCK else "waiting_human"
+            run.pending_step = step.id if step.status == "awaiting_human" else ""
             step.result = {"ok": False, "reason": assessment.reason, "retry": "never"}
             step.finished_at = _now()
             run.event(
@@ -382,6 +469,7 @@ async def execute_run(
         elif result.get("verdict") in ("blocked", "unknown"):
             step.status = "awaiting_human"
             run.status = "waiting_human"
+            run.pending_step = step.id
         else:
             step.status = "failed"
             run.status = "failed"
@@ -414,10 +502,12 @@ __all__ = [
     "AIRun",
     "AIRunStore",
     "AIStep",
+    "approve_checkpoint",
     "control_run",
     "create_run",
     "execute_run",
     "generate_plan",
     "parse_steps",
     "provider_release",
+    "revise_plan",
 ]

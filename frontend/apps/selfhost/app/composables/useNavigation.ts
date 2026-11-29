@@ -37,6 +37,7 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: '/issues', label: '议题', icon: 'issues', badge: 'waiting', hint: '要你处理的和正在跑的' },
       { to: '/changes', label: '变更账本', icon: 'changes', hint: '每一次改变都是可回滚事件' },
+      { to: '/runs', label: '交给 AI', icon: 'runs', hint: '生成计划、逐步执行、关键点等人' },
     ],
   },
   {
