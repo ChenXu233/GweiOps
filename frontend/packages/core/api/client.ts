@@ -129,6 +129,21 @@ export const GoalsApi = {
     }),
 }
 
+// AI Run:「交给 AI 做一次」的结构化载体。创建可以是结构化 steps,也可以交给
+// ai.plan 提供者;放行检查点走 changes.approve,批准一次不批准永远。
+export const AiRunsApi = {
+  list: () => api.get('/api/ai/runs'),
+  get: (id: string) => api.get('/api/ai/runs/{run_id}', { path: { run_id: id } }),
+  create: (body: { goal: string; steps?: unknown[] }) => api.post('/api/ai/runs', { body }),
+  execute: (id: string) => api.post('/api/ai/runs/{run_id}/execute', { path: { run_id: id } }),
+  pause: (id: string) => api.post('/api/ai/runs/{run_id}/pause', { path: { run_id: id } }),
+  resume: (id: string) => api.post('/api/ai/runs/{run_id}/resume', { path: { run_id: id } }),
+  stop: (id: string) => api.post('/api/ai/runs/{run_id}/stop', { path: { run_id: id } }),
+  approve: (id: string) => api.post('/api/ai/runs/{run_id}/approve', { path: { run_id: id } }),
+  revise: (id: string, steps: unknown[]) =>
+    api.post('/api/ai/runs/{run_id}/plan', { path: { run_id: id }, body: { steps } }),
+}
+
 export const BundlesApi = {
   list: () => api.get('/api/plugins/bundles'),
   install: (release: string) => api.post('/api/plugins/bundles/install', { body: { release } }),

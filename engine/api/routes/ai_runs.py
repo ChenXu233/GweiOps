@@ -4,11 +4,26 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
-from engine.ai.runs import AIRunStore, control_run, create_run, execute_run
+from engine.agent.console import get_session, session_allows
+from engine.ai.runs import (
+    AIRunStore,
+    approve_checkpoint,
+    control_run,
+    create_run,
+    execute_run,
+    revise_plan,
+)
 from engine.api.auth import actor_of, require, workspace_access
-from engine.api.schemas import AIRunCreateDTO, AIRunDTO, AIRunListDTO
+from engine.api.schemas import AIRunCreateDTO, AIRunDTO, AIRunListDTO, AIStepCreateDTO
 from engine.plugin_manager import registry
+
+class AIRunPlanDTO(BaseModel):
+    """修订后的步骤清单;替换全部未执行步骤。"""
+
+    steps: list[AIStepCreateDTO]
+
 
 router = APIRouter()
 runs = AIRunStore()
@@ -90,6 +105,42 @@ async def execute(run_id: str, request: Request) -> AIRunDTO:
         return _dto(await execute_run(run, actor=actor, store=runs, registry=registry))
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/api/ai/runs/{run_id}/approve")
+async def approve(run_id: str, request: Request) -> AIRunDTO:
+    """人工放行等人的那一步:批准这一次。权限在批准那一刻重新求交。"""
+    require(request, "changes.approve")
+    run, actor = await _owned(run_id, request)
+    try:
+        return _dto(
+            await approve_checkpoint(
+                run,
+                store=runs,
+                actor=actor,
+                session_allows_fn=session_allows,
+                tool_bindings=getattr(registry, "tool_bindings", None),
+            )
+        )
+    except ValueError as exc:
+        status = 403 if str(exc).startswith("权限不足") else 409
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/api/ai/runs/{run_id}/plan")
+async def revise(run_id: str, request: Request, body: AIRunPlanDTO) -> AIRunDTO:
+    """修订未执行的步骤;已完成步骤保留不重放。目标不变,改目标开新 Run。"""
+    require(request, "changes.read")
+    run, _actor = await _owned(run_id, request)
+    raw_steps = [step.model_dump() for step in body.steps]
+    try:
+        return _dto(await revise_plan(run, raw_steps, store=runs, registry=registry))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

@@ -120,6 +120,11 @@
             "title": "Model",
             "type": "string"
           },
+          "pending_step": {
+            "default": "",
+            "title": "Pending Step",
+            "type": "string"
+          },
           "permissions": {
             "default": [],
             "items": {
@@ -224,6 +229,23 @@
           "total"
         ],
         "title": "AIRunListDTO",
+        "type": "object"
+      },
+      "AIRunPlanDTO": {
+        "description": "修订后的步骤清单;替换全部未执行步骤。",
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AIStepCreateDTO"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "AIRunPlanDTO",
         "type": "object"
       },
       "AIStepCreateDTO": {
@@ -4777,6 +4799,46 @@
         "summary": "Get Run"
       }
     },
+    "/api/ai/runs/{run_id}/approve": {
+      "post": {
+        "description": "人工放行等人的那一步:批准这一次。权限在批准那一刻重新求交。",
+        "operationId": "approve_api_ai_runs__run_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIRunDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve"
+      }
+    },
     "/api/ai/runs/{run_id}/execute": {
       "post": {
         "operationId": "execute_api_ai_runs__run_id__execute_post",
@@ -4853,6 +4915,56 @@
           }
         },
         "summary": "Pause"
+      }
+    },
+    "/api/ai/runs/{run_id}/plan": {
+      "post": {
+        "description": "修订未执行的步骤;已完成步骤保留不重放。目标不变,改目标开新 Run。",
+        "operationId": "revise_api_ai_runs__run_id__plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AIRunPlanDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIRunDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise"
       }
     },
     "/api/ai/runs/{run_id}/resume": {

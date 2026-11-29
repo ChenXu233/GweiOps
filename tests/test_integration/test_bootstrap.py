@@ -117,8 +117,8 @@ def test_bootstrap_is_complete_and_deployment_independent(monkeypatch):
 def test_bootstrap_filters_features_and_does_not_fake_setup(monkeypatch):
     result = _run(monkeypatch, {"changes.read"})
 
-    # 服务器清单跟着台账一起可见(changes.read),但终端不在功能表里。
-    assert [item.key for item in result.features] == ["issues", "changes", "servers", "workspaces"]
+    # 服务器清单与「交给 AI」跟着台账一起可见(changes.read),终端不在功能表里。
+    assert [item.key for item in result.features] == ["issues", "changes", "runs", "servers", "workspaces"]
     assert result.workspace.setup is None
     assert result.workspace.setup_error == "缺少权限 settings.read"
     assert result.recommended_action.key == "issues"

@@ -1,0 +1,12 @@
+name: ai-planner
+version: 0.1.0
+type: agent
+description: 把「交给 AI 做一次」的目标变成结构化步骤 —— 只出计划,不出授权
+class_name: AIPlannerAgent
+capabilities:
+  - ai.plan
+tasks:
+  ai.plan: plan
+
+# 模型拿到的是出口清单(tool_specs 的同一份事实),能点的能力都是这个部署里
+# 真的声明过的。计划返回给核心验证,创建 Run,风险检查点在执行时逐步重算。

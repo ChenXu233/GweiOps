@@ -78,6 +78,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai/runs/{run_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve
+         * @description 人工放行等人的那一步:批准这一次。权限在批准那一刻重新求交。
+         */
+        post: operations["approve_api_ai_runs__run_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/runs/{run_id}/execute": {
         parameters: {
             query?: never;
@@ -106,6 +126,26 @@ export interface paths {
         put?: never;
         /** Pause */
         post: operations["pause_api_ai_runs__run_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/runs/{run_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise
+         * @description 修订未执行的步骤;已完成步骤保留不重放。目标不变,改目标开新 Run。
+         */
+        post: operations["revise_api_ai_runs__run_id__plan_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2167,6 +2207,11 @@ export interface components {
             /** Model */
             model: string;
             /**
+             * Pending Step
+             * @default
+             */
+            pending_step: string;
+            /**
              * Permissions
              * @default []
              */
@@ -2214,6 +2259,14 @@ export interface components {
             items: components["schemas"]["AIRunDTO"][];
             /** Total */
             total: number;
+        };
+        /**
+         * AIRunPlanDTO
+         * @description 修订后的步骤清单;替换全部未执行步骤。
+         */
+        AIRunPlanDTO: {
+            /** Steps */
+            steps: components["schemas"]["AIStepCreateDTO"][];
         };
         /** AIStepCreateDTO */
         AIStepCreateDTO: {
@@ -4891,6 +4944,37 @@ export interface operations {
             };
         };
     };
+    approve_api_ai_runs__run_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     execute_api_ai_runs__run_id__execute_post: {
         parameters: {
             query?: never;
@@ -4932,6 +5016,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRunDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_api_ai_runs__run_id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIRunPlanDTO"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
