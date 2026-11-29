@@ -52,9 +52,12 @@ uv 不在脚本里装,本地没有时先按 installer 装一份(见下方「复�
 `.ci/engine-tests.py` 按 `scripts/dump_openapi.py` 同样的序列化逐字节比一次:
 
 ```bash
-python scripts/dump_openapi.py                      # 改完响应模型就重跑
-pnpm --filter @gwei/core gen:api                    # 前端类型跟着重生成
+uv run --project engine python scripts/dump_openapi.py   # 改完响应模型就重跑
+pnpm --filter @gwei/core gen:api                         # 前端类型跟着重生成
 ```
+
+必须先 `uv run --project engine`:契约的形状取决于 engine 那份依赖(例如 DBOS 的版本会带出不同的字段)。
+用宿主的 `python` 生成,本地看着是绿的,CI 用 engine 的环境一比就红 —— 征兆是 `ctx` / `input` 这类依赖自带的字段。
 
 ## 一人多工作区的审计清单
 
