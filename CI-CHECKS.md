@@ -46,6 +46,10 @@ python .ci/engine-tests.py --no-tests
 前端要先 `pnpm install` 过一遍,否则 `bash .ci/web-checks.sh` 会在 `pnpm build:selfhost` 前重新装依赖。
 uv 不在脚本里装,本地没有时先按 installer 装一份(见下方「复现 CI 环境」)。
 
+`ERR_INVALID_PACKAGE_CONFIG` 或 `Cannot find module …\node_modules\.pnpm\nuxt@…` 指向仓库外路径,是
+`frontend/node_modules` 的顶层链接坏了(被删过、或由别的目录 `pnpm install` 过)。在 `frontend` 下跑一次
+`pnpm install --frozen-lockfile` 重建即可;不要改 lock、tsconfig 或 node_modules 里的东西去凑。
+
 ## 接口契约也要一致
 
 `contracts/openapi.json` 是前端类型的唯一来源,过期就意味着前端拿旧形状。
