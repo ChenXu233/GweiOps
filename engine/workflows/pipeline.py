@@ -943,6 +943,33 @@ async def handle_incident_step(payload: dict) -> dict | None:
     return await _handle_incident_impl(payload)
 
 
+async def _collect_evidence_impl(payload: dict, location: dict) -> list[dict]:
+    """把定位到的那份清单与近期变更取回来;取不到的项由 collect_evidence 如实写。"""
+    from engine.change_unit import create_ledger
+    from engine.incidents.evidence import collect_evidence
+    from engine.resources import list_resources, to_dict
+
+    tenant_slug = str(payload.get("tenant_slug") or "")
+    resource: dict | None = None
+    async with async_session_factory() as session:
+        tenant = await session.scalar(select(Tenant).where(Tenant.slug == tenant_slug))
+        if tenant is not None and location.get("kind") in ("server", "service"):
+            ref = str(location.get("ref") or "")
+            for item in await list_resources(session, tenant.id):
+                row = to_dict(item)
+                if str(row.get("slug") or "") == ref:
+                    resource = row
+                    break
+
+    try:
+        rows = await create_ledger().latest(tenant=tenant_slug, limit=200)
+        repo = str(payload.get("repo_full_name") or "")
+        changes = [row for row in rows if not repo or str(row.get("repo") or "") == repo][:5]
+    except Exception:  # noqa: BLE001 - 账本读不到时证据里会写清没有记录
+        changes = []
+
+    return collect_evidence(location=location, resource=resource, changes=changes)
+
 async def _locate_incident_impl(payload: dict) -> dict:
     """告警对到资源上;对不上就如实说,后面据此转人工。"""
     from engine.incidents.locate import locate_signal
@@ -972,6 +999,10 @@ async def _close_incident_impl(payload: dict, report: dict) -> dict:
     closed = await create_incident_store().close(DBOS.workflow_id, report=report)
     return closed or {}
 
+
+@DBOS.step()
+async def collect_evidence_step(payload: dict, location: dict) -> list[dict]:
+    return await _collect_evidence_impl(payload, location)
 
 @DBOS.step()
 async def locate_incident_step(payload: dict) -> dict:
@@ -1031,7 +1062,8 @@ async def alert_triage_workflow(payload: dict) -> dict:
 
     # 先把告警对到资源上:对不上就不该往下自动动手。
     location = await locate_incident_step(payload)
-    payload = {**payload, "location": location}
+    evidence = await collect_evidence_step(payload, location)
+    payload = {**payload, "location": location, "evidence": evidence}
 
     harnessed = await run_harness_step(payload)
     if harnessed is not None:
@@ -1047,6 +1079,7 @@ async def alert_triage_workflow(payload: dict) -> dict:
     applied = await apply_effects_step(intent, payload)
     report = declarative_report(intent, applied)
     report["location"] = location
+    report["evidence"] = evidence
     # 对不上资源时不该自动动手:这份报告以"转人工"收口,而不是空跑一轮。
     report["exhausted"] = location.get("kind") in ("none", "ambiguous")
     await close_incident_step(payload, report)
