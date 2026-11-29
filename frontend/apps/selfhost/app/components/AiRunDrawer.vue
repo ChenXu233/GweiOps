@@ -11,7 +11,12 @@ type Run = components['schemas']['AIRunDTO']
 type Step = components['schemas']['AIStepDTO']
 
 const props = defineProps<{ run: Run | null }>()
-const emit = defineEmits<{ (e: 'close'): void; (e: 'act', action: 'execute' | 'pause' | 'resume' | 'stop' | 'approve'): void }>()
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'act', action: 'execute' | 'pause' | 'resume' | 'stop' | 'approve'): void
+  /** 把这次计划里改世界的那几步提成持续自动化。只提议:批准在页面上单独做。 */
+  (e: 'propose', body: { capabilities: string[]; reason: string }): void
+}>()
 
 const { can } = useAuth()
 // 放行检查点是「放行一次被拦住的变更」,与账本同一条权限
@@ -25,6 +30,27 @@ const riskSource = (step: Step) => {
   return sources
     .map(s => `${s.origin}:${s.decision}`)
     .join(' · ')
+}
+
+/** 这次计划里真的会改世界的那几步:只读与草稿不算。 */
+const writeCapabilities = computed(() => {
+  const steps = props.run?.steps ?? []
+  return [
+    ...new Set(
+      steps
+        .filter((step) => !String(step.capability).endsWith('.read'))
+        .filter((step) => !['read', 'draft', 'propose'].includes(step.risk))
+        .map((step) => step.capability),
+    ),
+  ]
+})
+
+function onPropose() {
+  if (!writeCapabilities.value.length || !props.run) return
+  emit('propose', {
+    capabilities: writeCapabilities.value,
+    reason: props.run.goal,
+  })
 }
 
 const stepRows = (step: Step) => {
@@ -125,6 +151,19 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
               </dl>
             </article>
             <p v-if="!run.steps.length" class="text-[12px] text-ink-faint">计划里没有步骤(模型没有提出动作)。</p>
+          </section>
+
+          <!-- 这一次改世界的那几步,可以一次提成持续自动化。范围就是这几步,
+               不扩、不猜:批准的人看见的就是这份名单。 -->
+          <section v-if="writeCapabilities.length" class="space-y-2 rounded-lg border border-line/70 bg-well/30 p-3">
+            <h3 class="eyebrow">以后自动执行</h3>
+            <p class="text-[11.5px] text-ink-faint">
+              这次计划里改世界的是 {{ writeCapabilities.join('、') }}。把它们存成持续自动化,
+              要另走评审:提出来是待评,批准的是持有 automation.manage 的人,不是你这一次的放行。
+            </p>
+            <button class="btn-outline btn-sm" @click="onPropose">
+              把这几步提成持续自动化
+            </button>
           </section>
 
           <section class="space-y-2">

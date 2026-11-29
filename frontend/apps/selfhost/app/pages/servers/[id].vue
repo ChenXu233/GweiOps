@@ -58,6 +58,10 @@ function attribute(name: string, fallback = '—'): string {
   return String(value)
 }
 
+function levelOf(): string {
+  return attribute('automation_level', 'L0')
+}
+
 function collectedAt(): string {
   if (!view.value) return '—'
   const at = collectedAtOf(view.value.server)
@@ -155,6 +159,19 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
           {{ collectedAt() }} 的事实,不是现在。过期清单不参与写:要动它得先重新采集。
         </p>
       </div>
+
+      <!-- 这台机器的「交给 AI」:交出去的是它的身份、健康与自动化等级。
+           过期清单照实交出去 —— 让计划者知道这是"上次的事实"比替它隐瞒有用。 -->
+      <AiHandOff
+        :goal="`看这台服务器(${view.server.name})的运行资源与健康,指出值得处理的问题`"
+        :context="{
+          page: 'server',
+          slug: view.server.slug,
+          health,
+          automation_level: levelOf(),
+          collected_at: collectedAt(),
+        }"
+      />
 
       <section class="panel overflow-hidden">
         <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">

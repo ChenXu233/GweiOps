@@ -466,7 +466,11 @@ class AIRunDTO(BaseModel):
     # 等人的那一步 id;空 = 没有检查点在等
     pending_step: str = ""
     model: str
+    # 「当前对象」:页面把它一起交给计划者,回看时也在这里
+    context: dict[str, Any] = {}
     permissions: list[str] = []
+    # 这次执行落在哪个下游目标上:持续自动化的覆盖按它对齐
+    binding: str = ""
     bindings: list[str] = []
     tools: list[str] = []
     events: list[AIRunEventDTO] = []
@@ -478,6 +482,8 @@ class AIRunDTO(BaseModel):
 class AIRunCreateDTO(BaseModel):
     goal: str = Field(..., min_length=1, max_length=1000)
     steps: list[AIStepCreateDTO] | None = None
+    # 「当前对象」:在哪个页面、看的是哪一条。由页面给,引擎不猜。
+    context: dict[str, Any] = {}
     binding: str = ""
     permissions: list[str] | None = None
     bindings: list[str] | None = None
@@ -487,6 +493,51 @@ class AIRunCreateDTO(BaseModel):
 
 class AIRunListDTO(BaseModel):
     items: list[AIRunDTO]
+    total: int
+
+
+class AutomationEventDTO(BaseModel):
+    at: str
+    kind: str
+    detail: dict[str, Any] = {}
+
+
+class AutomationDTO(BaseModel):
+    """一份持续自动化。`remaining` 是这个窗口里还剩几次,窗口过了就回满。"""
+
+    id: str
+    tenant: str
+    capabilities: list[str]
+    reason: str
+    binding: str = ""
+    status: str
+    proposed_by: str = ""
+    # 从哪一次「交给 AI」提出来的;空 = 直接提的
+    origin_run: str = ""
+    approved_by: str = ""
+    max_actions: int
+    window_hours: int
+    used: int = 0
+    window_started_at: str = ""
+    remaining: int = 0
+    events: list[AutomationEventDTO] = []
+    created_at: str
+    updated_at: str
+
+
+class AutomationCreateDTO(BaseModel):
+    """提议。capabilities 是愿意放权的全部范围;写理由是因为以后没人守在旁边。"""
+
+    capabilities: list[str] = Field(..., min_length=1)
+    reason: str = Field(..., min_length=1, max_length=500)
+    binding: str = ""
+    origin_run: str = ""
+    max_actions: int = Field(20, ge=1, le=200)
+    window_hours: int = Field(24, ge=1, le=720)
+
+
+class AutomationListDTO(BaseModel):
+    items: list[AutomationDTO]
     total: int
 
 

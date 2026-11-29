@@ -22,6 +22,12 @@
             ],
             "title": "Bindings"
           },
+          "context": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Context",
+            "type": "object"
+          },
           "goal": {
             "maxLength": 1000,
             "minLength": 1,
@@ -88,6 +94,11 @@
             "title": "Actor",
             "type": "string"
           },
+          "binding": {
+            "default": "",
+            "title": "Binding",
+            "type": "string"
+          },
           "bindings": {
             "default": [],
             "items": {
@@ -95,6 +106,12 @@
             },
             "title": "Bindings",
             "type": "array"
+          },
+          "context": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Context",
+            "type": "object"
           },
           "created_at": {
             "title": "Created At",
@@ -438,6 +455,213 @@
           "total"
         ],
         "title": "AdminRequestListDTO",
+        "type": "object"
+      },
+      "AutomationCreateDTO": {
+        "description": "提议。capabilities 是愿意放权的全部范围;写理由是因为以后没人守在旁边。",
+        "properties": {
+          "binding": {
+            "default": "",
+            "title": "Binding",
+            "type": "string"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "max_actions": {
+            "default": 20,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Max Actions",
+            "type": "integer"
+          },
+          "origin_run": {
+            "default": "",
+            "title": "Origin Run",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "window_hours": {
+            "default": 24,
+            "maximum": 720.0,
+            "minimum": 1.0,
+            "title": "Window Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capabilities",
+          "reason"
+        ],
+        "title": "AutomationCreateDTO",
+        "type": "object"
+      },
+      "AutomationDTO": {
+        "description": "一份持续自动化。`remaining` 是这个窗口里还剩几次,窗口过了就回满。",
+        "properties": {
+          "approved_by": {
+            "default": "",
+            "title": "Approved By",
+            "type": "string"
+          },
+          "binding": {
+            "default": "",
+            "title": "Binding",
+            "type": "string"
+          },
+          "capabilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Capabilities",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AutomationEventDTO"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "max_actions": {
+            "title": "Max Actions",
+            "type": "integer"
+          },
+          "origin_run": {
+            "default": "",
+            "title": "Origin Run",
+            "type": "string"
+          },
+          "proposed_by": {
+            "default": "",
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "remaining": {
+            "default": 0,
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tenant": {
+            "title": "Tenant",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "used": {
+            "default": 0,
+            "title": "Used",
+            "type": "integer"
+          },
+          "window_hours": {
+            "title": "Window Hours",
+            "type": "integer"
+          },
+          "window_started_at": {
+            "default": "",
+            "title": "Window Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant",
+          "capabilities",
+          "reason",
+          "status",
+          "max_actions",
+          "window_hours",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AutomationDTO",
+        "type": "object"
+      },
+      "AutomationEventDTO": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Detail",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "kind"
+        ],
+        "title": "AutomationEventDTO",
+        "type": "object"
+      },
+      "AutomationListDTO": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AutomationDTO"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "AutomationListDTO",
+        "type": "object"
+      },
+      "AutomationReasonDTO": {
+        "description": "批准 / 暂停 / 撤销时说明为什么。批准可以不给,暂停与撤销要写。",
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "title": "AutomationReasonDTO",
         "type": "object"
       },
       "BillingDTO": {
@@ -4865,6 +5089,7 @@
     },
     "/api/ai/runs/{run_id}/execute": {
       "post": {
+        "description": "执行。已批准的持续自动化能把 `human` 放成 `execute`,`block` 与 `high` 不动。",
         "operationId": "execute_api_ai_runs__run_id__execute_post",
         "parameters": [
           {
@@ -5582,6 +5807,268 @@
           }
         },
         "summary": "Auth Status"
+      }
+    },
+    "/api/automations": {
+      "get": {
+        "operationId": "list_automations_api_automations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationListDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Automations"
+      },
+      "post": {
+        "description": "提一份。提议不等于放权:它落成 proposed,等一个够权限的人批准。",
+        "operationId": "create_automation_api_automations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutomationCreateDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Automation"
+      }
+    },
+    "/api/automations/{automation_id}": {
+      "get": {
+        "operationId": "get_automation_api_automations__automation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Automation"
+      }
+    },
+    "/api/automations/{automation_id}/approve": {
+      "post": {
+        "operationId": "approve_automation_api_automations__automation_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AutomationReasonDTO"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Automation"
+      }
+    },
+    "/api/automations/{automation_id}/pause": {
+      "post": {
+        "operationId": "pause_automation_api_automations__automation_id__pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AutomationReasonDTO"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause Automation"
+      }
+    },
+    "/api/automations/{automation_id}/revoke": {
+      "post": {
+        "operationId": "revoke_automation_api_automations__automation_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "automation_id",
+            "required": true,
+            "schema": {
+              "title": "Automation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AutomationReasonDTO"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationDTO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Automation"
       }
     },
     "/api/billing/{month}": {

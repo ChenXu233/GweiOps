@@ -134,7 +134,13 @@ export const GoalsApi = {
 export const AiRunsApi = {
   list: () => api.get('/api/ai/runs'),
   get: (id: string) => api.get('/api/ai/runs/{run_id}', { path: { run_id: id } }),
-  create: (body: { goal: string; steps?: unknown[] }) => api.post('/api/ai/runs', { body }),
+  // context 是「这一页在看什么」:页面给,引擎原样交给计划者,也留在 Run 上。
+  create: (body: {
+    goal: string
+    steps?: unknown[]
+    context?: Record<string, unknown>
+    binding?: string
+  }) => api.post('/api/ai/runs', { body }),
   execute: (id: string) => api.post('/api/ai/runs/{run_id}/execute', { path: { run_id: id } }),
   pause: (id: string) => api.post('/api/ai/runs/{run_id}/pause', { path: { run_id: id } }),
   resume: (id: string) => api.post('/api/ai/runs/{run_id}/resume', { path: { run_id: id } }),
@@ -142,6 +148,36 @@ export const AiRunsApi = {
   approve: (id: string) => api.post('/api/ai/runs/{run_id}/approve', { path: { run_id: id } }),
   revise: (id: string, steps: unknown[]) =>
     api.post('/api/ai/runs/{run_id}/plan', { path: { run_id: id }, body: { steps } }),
+}
+
+// 持续自动化:「以后自动执行」的那条路。提议不放权,批准是另一条权限
+// (automation.manage),撤销是终局。放行只覆盖 human,不覆盖 block 与 high。
+export const AutomationsApi = {
+  list: () => api.get('/api/automations'),
+  get: (id: string) => api.get('/api/automations/{automation_id}', { path: { automation_id: id } }),
+  propose: (body: {
+    capabilities: string[]
+    reason: string
+    binding?: string
+    origin_run?: string
+    max_actions?: number
+    window_hours?: number
+  }) => api.post('/api/automations', { body }),
+  approve: (id: string, reason?: string) =>
+    api.post('/api/automations/{automation_id}/approve', {
+      path: { automation_id: id },
+      body: { reason: reason ?? '' },
+    }),
+  pause: (id: string, reason?: string) =>
+    api.post('/api/automations/{automation_id}/pause', {
+      path: { automation_id: id },
+      body: { reason: reason ?? '' },
+    }),
+  revoke: (id: string, reason?: string) =>
+    api.post('/api/automations/{automation_id}/revoke', {
+      path: { automation_id: id },
+      body: { reason: reason ?? '' },
+    }),
 }
 
 export const BundlesApi = {
