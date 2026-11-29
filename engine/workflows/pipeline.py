@@ -1038,7 +1038,7 @@ async def _locate_incident_impl(payload: dict) -> dict:
         resources = [to_dict(item) for item in await list_resources(session, tenant.id)]
     signal = signal_from_payload(payload)
     located = locate_signal(signal, resources)
-    logger.debug("locate: tenant=%s resources=%s labels=%s -> %s", tenant_slug, len(resources), list((signal.get("extra") or {}).get("labels") or {}), located)
+    logger.warning("locate: tenant=%s resources=%s labels=%s -> %s", tenant_slug, len(resources), list((signal.get("extra") or {}).get("labels") or {}), located)
     return located
 
 async def _open_incident_impl(payload: dict) -> dict:

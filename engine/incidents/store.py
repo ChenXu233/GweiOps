@@ -189,6 +189,10 @@ class DbIncidentStore:
             found.intent = dict(report.get("intent") or {})
             found.verification = dict(report.get("verification") or {})
             found.exhausted = bool(report.get("exhausted"))
+            # 与文件版同一份报告形状:定位、证据、通知都要落库,否则"采到了"只活在内存里。
+            found.location = dict(report.get("location") or {})
+            found.evidence = list(report.get("evidence") or [])
+            found.notifications = list(report.get("notifications") or [])
             found.finished_at = finished_at or _now()
             await session.commit()
             return _row_of(found)
