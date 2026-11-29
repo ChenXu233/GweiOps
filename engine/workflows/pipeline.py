@@ -676,7 +676,33 @@ async def _apply_effects_impl(
 
     # 单元都带着 intent;一个单元都没落下时(候选全被放弃),它是本轮唯一的
     # 记录——调用方把它写进事故,时间线才说得出"本打算做什么、为什么都没做"。
-    return {"summary": parsed.summary, "applied": applied, "intent": intent_record}
+    # 撤销或转人工之后要有人知道;没有通道就把通知原文留在这一轮里。
+    notifications: list[dict] = []
+    for entry in applied:
+        if not (entry.get("rolled_back") or entry.get("needs_human")):
+            continue
+        from engine.incidents.notify import build_notification, send_notification
+        from engine.plugin_manager import registry as _registry
+
+        note = build_notification(
+            incident_id=incident_id or str(payload.get("topic") or ""),
+            title=str(parsed.summary or payload.get("signal_title") or "告警处理"),
+            reason=str(entry.get("reason") or ""),
+            location=payload.get("location") or {},
+            rolled_back=bool(entry.get("rolled_back")),
+        )
+
+        async def _send(capability: str, body: dict) -> dict:
+            return await _registry.run_capability(capability, body, tenant=tenant)
+
+        notifications.append(await send_notification(note, sender=_send))
+
+    return {
+        "summary": parsed.summary,
+        "applied": applied,
+        "intent": intent_record,
+        "notifications": notifications,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1104,6 +1130,8 @@ async def alert_triage_workflow(payload: dict) -> dict:
     report = declarative_report(intent, applied)
     report["location"] = location
     report["evidence"] = evidence
+    if applied.get("notifications"):
+        report["notifications"] = applied["notifications"]
     # 对不上资源时不该自动动手:这份报告以"转人工"收口,而不是空跑一轮。
     report["exhausted"] = location.get("kind") in ("none", "ambiguous")
     await close_incident_step(payload, report)
