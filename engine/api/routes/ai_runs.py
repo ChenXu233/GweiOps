@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from engine.agent.console import get_session, session_allows
+from engine.ai.automation import AutomationStore
 from engine.ai.runs import (
     AIRunStore,
     approve_checkpoint,
@@ -27,6 +28,8 @@ class AIRunPlanDTO(BaseModel):
 
 router = APIRouter()
 runs = AIRunStore()
+# 已批准的持续自动化。执行时按它把 `human` 放成 `execute`;读不到就一概等人。
+automations = AutomationStore()
 
 
 def _tenant(request: Request) -> str:
@@ -77,6 +80,7 @@ async def create(body: AIRunCreateDTO, request: Request) -> AIRunDTO:
             bindings=body.bindings,
             tools=body.tools,
             model=body.model,
+            context=body.context,
         )
         return _dto(run)
     except LookupError as exc:
@@ -99,10 +103,15 @@ async def get_run(run_id: str, request: Request) -> AIRunDTO:
 
 @router.post("/api/ai/runs/{run_id}/execute")
 async def execute(run_id: str, request: Request) -> AIRunDTO:
+    """执行。已批准的持续自动化能把 `human` 放成 `execute`,`block` 与 `high` 不动。"""
     require(request, "changes.read")
     run, actor = await _owned(run_id, request)
     try:
-        return _dto(await execute_run(run, actor=actor, store=runs, registry=registry))
+        return _dto(
+            await execute_run(
+                run, actor=actor, store=runs, registry=registry, automations=automations
+            )
+        )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except RuntimeError as exc:

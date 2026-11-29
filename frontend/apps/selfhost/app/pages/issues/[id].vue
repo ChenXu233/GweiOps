@@ -315,6 +315,20 @@ const needsHuman = computed(() =>
         <button class="ml-2 underline" @click="refresh()">重试</button>
       </div>
 
+      <!-- 这个议题的「交给 AI」:交出去的是这一条的身份与结论,不是时间线原文。
+           继续改一轮仍走下面的按钮;要 AI 自己动手的时候从这里进。 -->
+      <AiHandOff
+        :goal="`接着这个议题做:${data.title}`"
+        :context="{
+          page: 'issue',
+          topic: data.topic,
+          repo: data.repo,
+          number: data.number,
+          state: data.state,
+          branch: data.branch?.head || '',
+        }"
+      />
+
       <div class="grid grid-cols-12 items-start gap-4">
         <!-- 时间线 -->
         <section class="panel col-span-12 overflow-hidden lg:col-span-8">
