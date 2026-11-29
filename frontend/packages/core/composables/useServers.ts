@@ -3,8 +3,9 @@
 //
 // 全部只读。这一页不做任何写:在服务器上跑命令是另一条权限(servers.terminal)
 // 和另一条通道,不因为"能看见清单"就出现在这里。
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ResourcesApi } from '../api/client'
+import { apiUrl, request } from '../api/typed'
 import { explainError } from '../api/explain'
 import { mockResources } from '../mock/servers'
 import type { ResourceNode, ServerHealth, ServerView } from '../types/servers'
@@ -87,7 +88,11 @@ export function useServers() {
     error.value = ''
     try {
       // 接口回的是 {items,total}:列表页只摊开 items,不去猜 total 与它是否相等。
-      resources.value = useMock ? mockResources : (await ResourcesApi.list()).items
+      // 服务端渲染时也要这份清单:空清单先画出来、挂载后再填,就是一次水合不一致。
+      const listed = useMock
+        ? { items: mockResources }
+        : await request<{ items: ResourceNode[] }>(apiUrl('/api/resources', { kind: 'server' }))
+      resources.value = listed.items
     } catch (e) {
       const why = explainError(e)
       error.value = `${why.message} ${why.next}`.trim()
@@ -129,7 +134,9 @@ export function useServers() {
     ).length,
   }))
 
-  if (import.meta.client) fetch()
+  // 服务端那一次的结果随 payload 下发;客户端水合读它,挂载后再取一次。
+  fetch()
+  if (import.meta.client) onMounted(() => fetch())
 
   return {
     useMock,

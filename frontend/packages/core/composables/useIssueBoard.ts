@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { IssuesApi } from '../api/client'
+import { apiUrl, request } from '../api/typed'
 import { explainError } from '../api/explain'
 import { mockIssueBoard } from '../mock'
 import type { IssueBoard } from '../types/issues'
@@ -25,12 +26,13 @@ export function useIssueBoard() {
       if (useMock) {
         data.value = mockIssueBoard
       } else {
-        data.value = await IssuesApi.board({
+        // 工作区在路径里(typed.ts 的 scopePath 补),查询串不再说一次
+        const query = {
           limit: 200,
-          // 工作区在路径里(typed.ts 的 scopePath 补),查询串不再说一次
           project: project.value || undefined,
           repo: repo.value || undefined,
-        })
+        }
+        data.value = await request<IssueBoard>(apiUrl('/api/board', query))
       }
     } catch (e) {
       const why = explainError(e)
@@ -44,7 +46,7 @@ export function useIssueBoard() {
   // 里也有那些。`immediate`,首屏那次也走这里,不再另起一个挂载钩子。
   watch([project, repo], () => {
     data.value = null
-    if (import.meta.client) refresh()
+    refresh()
   }, { immediate: true })
 
   return { data, loading, error, refresh }

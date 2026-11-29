@@ -7,7 +7,7 @@
 import { useBootstrap } from '@gwei/core/composables/useBootstrap'
 import type { AuthMembership } from '~/composables/useAuth'
 
-const { items, current, loading, error, refresh, hrefFor } = useWorkspaces()
+const { items, current, refresh, hrefFor } = useWorkspaces()
 const { user, load: loadUser } = useAuth()
 
 interface OnboardingStep {
@@ -23,7 +23,9 @@ interface Onboarding {
   steps: OnboardingStep[]
 }
 
-const { data: bootstrap, loading: bootstrapLoading, load: loadBootstrap } = useBootstrap()
+// 工作区列表与开通进度是同一份答案里的两段:读的成败也只有一个状态源。
+const { data: bootstrap, loading, error, load: loadBootstrap } = useBootstrap()
+const bootstrapLoading = loading
 const membership = computed(() =>
   (user.value?.workspaces ?? []).find((m) => m.workspace === current.value?.slug),
 )

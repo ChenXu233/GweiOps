@@ -20,7 +20,7 @@ const config = useRuntimeConfig()
 // `useWorkspaces` 里那份是同一张表:列表、当前选中、以及把工作区补进接口路径
 // 的读法都在那儿,这里只是把路由那一段抄进去。
 const { current, items, select, syncFromRoute, hrefFor } = useWorkspaces()
-const { data: bootstrap, load: loadBootstrap } = useBootstrap()
+const { data: bootstrap } = useBootstrap()
 const { groups: visibleNavGroups } = useVisibleNav()
 
 const { init } = useTheme()
@@ -50,10 +50,10 @@ async function checkEngineHealth(refresh = false) {
     return
   }
   try {
-    // 首屏复用 Bootstrap;周期健康探测仍走轻量公共端点。
-    const health = refresh
-      ? await HealthApi.get()
-      : (bootstrap.value ?? await loadBootstrap())?.instance ?? await HealthApi.get()
+    // 首屏复用 Bootstrap 里那条实例状态;周期探测才另走轻量公共端点。
+    const health = refresh ? await HealthApi.get() : bootstrap.value?.instance ?? null
+    // 首屏那份没拿到(未登录、引擎暂时不通)时不猜:留给下一次探测。
+    if (!health) return
     engineState.value = health.status === 'healthy' ? 'online' : 'offline'
   } catch {
     engineState.value = 'offline'
@@ -81,12 +81,12 @@ watch(
 
 onMounted(() => {
   init()
-  checkEngineHealth()
   healthTimer = setInterval(() => checkEngineHealth(true), 15_000)
 })
 
-// 地址里没有工作区段时,等列表回来再把它补进地址:刷新、收藏、分享都是同一道账。
-// 挂载那一刻列表通常还没回来,所以不能在 onMounted 里做。
+// 地址里没有工作区段时,把它补进地址:刷新、收藏、分享都是同一道账。
+// 列表来自 payload 里那份首屏答案,客户端这边不等第二次请求;服务端渲染时
+// 这一段是空串,不参与。
 // 地址里已经有、而且确实是他工作区之一时不动 —— 刚点的切换器自己负责导航。
 // 包里的那个已经不在了(被移出)也走这里:地址要说他真正在看的那一道账。
 watch(

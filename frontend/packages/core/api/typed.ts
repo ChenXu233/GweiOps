@@ -125,6 +125,38 @@ export async function detailOfResponse(res: Response): Promise<string> {
   return detail
 }
 
+/**
+ * 服务端渲染时的那一次请求走哪边。
+ *
+ * 浏览器里的 `/api` 是同源请求,自己带着会话 cookie;服务端渲染没有浏览器,
+ * `fetch('/api/…')` 连域都没有。所以 SSR 必须换成一次"替页面发起"的请求 ——
+ * `useRequestFetch()` 把调用方的 cookie / authorization 原样转过去,与 Nitro
+ * 代理同一条规则(server/api/[...path].ts)。不转的话 SSR 全是匿名请求:首屏
+ * 只是登录页,或者干脆 502。
+ */
+let serverFetch: typeof globalThis.$fetch | null = null
+
+/** 由插件注册(`plugin:gwei-bootstrap.server.ts`);浏览器里不需要也不该调。 */
+export function setServerFetch(fetchImpl: typeof globalThis.$fetch): void {
+  serverFetch = fetchImpl
+}
+
+/**
+ * 一次读请求。首屏那些数据服务端要先取一遍、经 payload 交给客户端,所以
+ * 同一个调用点在两边都得能用 —— 客户端照常 `fetch`,服务端换成转发了凭据的那份。
+ */
+export function request<T>(url: string, init: RequestInit = {}): Promise<T> {
+  if (import.meta.server && serverFetch) {
+    return serverFetch<T>(url, init as Parameters<typeof globalThis.$fetch>[1])
+  }
+  return send<T>(url, init)
+}
+
+/** `/api/issues` 带上当前工作区段与查询串。调用点不必自己拼。 */
+export function apiUrl(path: string, query?: CallOptions<string>['query']): string {
+  return withQuery(scopePath(path), query)
+}
+
 async function send<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(BASE + url, init)
   if (!res.ok) {
