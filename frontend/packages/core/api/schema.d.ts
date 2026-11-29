@@ -3002,10 +3002,6 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /**
-             * Exhausted
-             * @default false
-             */
-            /**
              * Evidence
              * @default []
              */
@@ -3013,19 +3009,9 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /**
-             * Location
-             * @default {}
+             * Exhausted
+             * @default false
              */
-            location: {
-                [key: string]: unknown;
-            };
-            /**
-             * Notifications
-             * @default []
-             */
-            notifications: {
-                [key: string]: unknown;
-            }[];
             exhausted: boolean;
             /**
              * Finished At
@@ -3041,6 +3027,20 @@ export interface components {
             intent: {
                 [key: string]: unknown;
             };
+            /**
+             * Location
+             * @default {}
+             */
+            location: {
+                [key: string]: unknown;
+            };
+            /**
+             * Notifications
+             * @default []
+             */
+            notifications: {
+                [key: string]: unknown;
+            }[];
             /**
              * Signal Source
              * @default
