@@ -943,6 +943,19 @@ async def handle_incident_step(payload: dict) -> dict | None:
     return await _handle_incident_impl(payload)
 
 
+async def _locate_incident_impl(payload: dict) -> dict:
+    """告警对到资源上;对不上就如实说,后面据此转人工。"""
+    from engine.incidents.locate import locate_signal
+    from engine.resources import list_resources, to_dict
+
+    tenant_slug = str(payload.get("tenant_slug") or "")
+    async with async_session_factory() as session:
+        tenant = await session.scalar(select(Tenant).where(Tenant.slug == tenant_slug))
+        if tenant is None:
+            return {"kind": "none", "reason": "工作区 " + (tenant_slug or "(空)") + " 不存在,无法定位"}
+        resources = [to_dict(item) for item in await list_resources(session, tenant.id)]
+    return locate_signal(signal_from_payload(payload), resources)
+
 async def _open_incident_impl(payload: dict) -> dict:
     from engine.incidents import create_incident_store
 
@@ -959,6 +972,10 @@ async def _close_incident_impl(payload: dict, report: dict) -> dict:
     closed = await create_incident_store().close(DBOS.workflow_id, report=report)
     return closed or {}
 
+
+@DBOS.step()
+async def locate_incident_step(payload: dict) -> dict:
+    return await _locate_incident_impl(payload)
 
 @DBOS.step()
 async def open_incident_step(payload: dict) -> dict:
@@ -1012,6 +1029,10 @@ async def alert_triage_workflow(payload: dict) -> dict:
     # 开始就写一行:事故开着没收口,说明执行卡住了——这本身就是信息。
     await open_incident_step(payload)
 
+    # 先把告警对到资源上:对不上就不该往下自动动手。
+    location = await locate_incident_step(payload)
+    payload = {**payload, "location": location}
+
     harnessed = await run_harness_step(payload)
     if harnessed is not None:
         await close_incident_step(payload, harnessed)
@@ -1024,10 +1045,15 @@ async def alert_triage_workflow(payload: dict) -> dict:
 
     intent = await propose_alert_intent_step(payload)
     applied = await apply_effects_step(intent, payload)
-    await close_incident_step(payload, declarative_report(intent, applied))
+    report = declarative_report(intent, applied)
+    report["location"] = location
+    # 对不上资源时不该自动动手:这份报告以"转人工"收口,而不是空跑一轮。
+    report["exhausted"] = location.get("kind") in ("none", "ambiguous")
+    await close_incident_step(payload, report)
 
     return {
         "signal": (payload.get("signal") or {}).get("subject", ""),
+        "location": location,
         "intent": intent.get("summary", ""),
         "applied": applied,
     }

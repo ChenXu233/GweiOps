@@ -20,7 +20,7 @@
 | `issue_triage_workflow` | issues opened/edited | Sensor 分析 → 落库 → `issue.triaged` Hook → `intent.propose` → 效果单元(回评,可撤销) |
 | `fix_suggestion_workflow` | 评论含来源声明的触发词(GitHub 是 `@gwei`,CNB 是 `@CodeBuddy`) | 落库 → 配了 `HARNESS_COMMAND` 就整场交给 harness(它改工作区里的代码,效果仍从出口落成,通常是 `pr.open`),收口后在原话题上回一句结果;没配则 `patch.generate` 由模型按议题生成**可提交的完整文件**(不是模板 diff)→ `patch.generated` transform → `intent.propose`:有文件才提 `pr.open`,只有建议就只回评 |
 | `release_workflow` | 任何来源的合并事件(GitHub PR / GitLab MR / CNB PR) | 合并提交 → 发布意图(`compose.release`)→ 指定下游的变更单元 → 来源支持回评时回帖 |
-| `alert_triage_workflow` | 监控告警 firing | 归化信号 → 有 `incident.handle` 提供者就整场交给 agent,否则 `intent.propose` → 效果单元(没有补丁、没有回评) |
+| `alert_triage_workflow` | 监控告警 firing | 归化信号 → 按告警标签(实例/主机/服务/作业)对到工作区里的服务或服务器 → 有 `incident.handle` 提供者就整场交给 agent,否则 `intent.propose` → 效果单元(没有补丁、没有回评)。对不上资源或对上多个时,报告以 `exhausted=true` 收口并转人工,不自动动手 |
 | `scheduled_scan_workflow` | 清单里声明的周期(DBOS 调度器) | 跑到点的能力 → 有结果就转成 `source=scan` 的信号交给 `alert_triage_workflow`;没结果就什么都不做 |
 
 - 持久化:DBOS 状态在 Postgres 的 `dbos` schema;重启后未完成工作流从断点恢复。`GWEI_TEST_DATABASE_URL` 门控的 `test_dbos_replay_keeps_one_business_event_and_one_downstream_call` 同时验证同 workflow 重入与 runner 重放:`change_events` 只有一行,下游执行仍只有一次。
