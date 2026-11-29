@@ -31,6 +31,7 @@ from engine.change_unit import (
     apply as apply_change_unit,
     block as block_change_unit,
     create_ledger,
+    rollback as rollback_change_unit,
 )
 from engine.ingest import from_issue
 from engine.shared.config import config
@@ -643,6 +644,29 @@ async def _apply_effects_impl(
             "reason": outcome.reason,
         }
         # PR 开出之后才谈得上“验没验过”:把真实检查读回来,结论跟着这一条走。
+        # 观察窗:执行成功不等于稳定。等过一段时间再验一次,失败就撤。
+        observation_seconds = int(payload.get("observation_seconds") or 0)
+        if outcome.verdict == "kept" and observation_seconds > 0 and unit.effect.undo_task:
+            from engine.change_unit import ObservationPlan, observe
+
+            observed = await observe(unit, plan["provider"], ObservationPlan(seconds=observation_seconds))
+            entry["observation"] = {
+                "status": observed.status,
+                "waited_seconds": observed.waited_seconds,
+                "reason": observed.reason,
+            }
+            if observed.status == "failed":
+                reverted = await rollback_change_unit(
+                    unit, plan["provider"], ledger, reason="观察窗内验证不通过,自动撤销"
+                )
+                entry["verdict"] = reverted.verdict
+                entry["reason"] = "观察窗不通过,已撤销:" + (reverted.reason or observed.reason)
+                entry["rolled_back"] = True
+            elif observed.status == "unknown":
+                entry["needs_human"] = True
+                entry["reason"] = observed.reason or entry["reason"]
+
+
         if plan["capability"] == "pr.open" and outcome.verdict == "kept":
             entry["checks"] = await _pull_check_facts(
                 plan["provider"], payload.get("repo_full_name") or "", getattr(outcome, "facts", {}) or {}

@@ -20,6 +20,7 @@ from .model import (
     VERDICT_UNKNOWN,
     VERDICT_VETOED,
 )
+from .observation import FAILED as OBSERVATION_FAILED, ObservationPlan, ObservationResult, observe
 from .policy import (
     BLOCK,
     EXECUTE,
@@ -77,6 +78,10 @@ __all__ = [
     "BatchItem",
     "BatchResult",
     "run_batch",
+    "ObservationPlan",
+    "ObservationResult",
+    "observe",
+    "OBSERVATION_FAILED",
     "UNDO_RETAINED",
     "UNDO_SYMMETRIC",
     "VERDICT_BLOCKED",
