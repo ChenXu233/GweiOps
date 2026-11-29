@@ -27,7 +27,7 @@ export function useWorkspaces() {
     if (slug && named && slug !== named) return false
     items.value = list
     currentSlug.value = named
-    if (!items.value.some((w) => w.slug === currentSlug.value)) {
+    if (!items.value.some((w: Workspace) => w.slug === currentSlug.value)) {
       currentSlug.value = items.value[0]?.slug ?? ''
     }
     return true
@@ -59,7 +59,7 @@ export function useWorkspaces() {
   }
 
   const current = computed(
-    () => items.value.find((w) => w.slug === currentSlug.value) ?? items.value[0],
+    () => items.value.find((w: Workspace) => w.slug === currentSlug.value) ?? items.value[0],
   )
 
   function select(slug: string) {

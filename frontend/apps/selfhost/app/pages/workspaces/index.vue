@@ -27,7 +27,7 @@ interface Onboarding {
 const { data: bootstrap, loading, error, load: loadBootstrap } = useBootstrap()
 const bootstrapLoading = loading
 const membership = computed(() =>
-  (user.value?.workspaces ?? []).find((m) => m.workspace === current.value?.slug),
+  (user.value?.workspaces ?? []).find((m: AuthMembership) => m.workspace === current.value?.slug),
 )
 const useMock = useRuntimeConfig().public.useMock === true
 

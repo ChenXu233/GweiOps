@@ -13,6 +13,7 @@ import type { Tone } from '@gwei/core/utils/tone'
 import { useTheme } from '@gwei/core/composables/useTheme'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 import { useBootstrap } from '@gwei/core/composables/useBootstrap'
+import type { Workspace } from '@gwei/core/types/repos'
 
 const route = useRoute()
 const config = useRuntimeConfig()
@@ -93,7 +94,7 @@ watch(
   () => current.value?.slug,
   (slug) => {
     if (!slug || globalPages.has(route.path) || scopedSlug.value === slug) return
-    if (items.value.some((w) => w.slug === scopedSlug.value)) return
+    if (items.value.some((w: Workspace) => w.slug === scopedSlug.value)) return
     const parts = route.path.split('/').filter(Boolean)
     const rest = scopedSlug.value ? parts.slice(2) : parts
     const tail = rest.length ? `/${rest.join('/')}` : '/issues'

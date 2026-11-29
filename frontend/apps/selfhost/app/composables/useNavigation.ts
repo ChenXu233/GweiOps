@@ -72,7 +72,7 @@ export function useVisibleNav() {
   const { data } = useBootstrap()
   const groups = computed<NavGroup[]>(() => {
     if (useMock || !data.value) return navGroups
-    const visible = new Set(data.value.features.map((feature) => feature.route))
+    const visible = new Set(data.value.features.map((feature: { route: string }) => feature.route))
     return navGroups
       .map((group) => ({ ...group, items: group.items.filter((item) => visible.has(item.to)) }))
       .filter((group) => group.items.length > 0)

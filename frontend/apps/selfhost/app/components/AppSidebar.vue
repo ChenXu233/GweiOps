@@ -21,7 +21,7 @@ const roleLine = computed(() => {
   if (user.value?.is_sub_user) return '子成员'
   const roles = user.value?.roles ?? []
   if (!roles.length) return user.value?.workspace ? '没有角色' : '不属于任何工作区'
-  return roles.map((r) => r.name).join(' / ')
+  return roles.map((r: { name: string }) => r.name).join(' / ')
 })
 onMounted(() => {
   if (!user.value) loadUser()

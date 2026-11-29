@@ -1,5 +1,6 @@
+import type { RouteLocationNormalized } from 'vue-router'
 // 匿名入口只放行明确公开的页面;其他受保护路由登录后回到原链接。
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async (to: RouteLocationNormalized) => {
   if (to.path === '/login' || to.path === '/invite') return
   const config = useRuntimeConfig()
   // 演示模式没有引擎,门禁整条不生效;顶栏会明确显示“演示模式”。
