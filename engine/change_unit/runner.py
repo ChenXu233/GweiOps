@@ -9,6 +9,7 @@ provider 声明自己服务的 binding,与单元不一致时拒绝执行——�
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from typing import Any, Protocol
 
@@ -30,6 +31,8 @@ from .model import (
 from .policy import EXECUTE, Policy
 from .record import track_record
 from .undo import undo_state
+
+logger = logging.getLogger(__name__)
 
 
 class EffectProvider(Protocol):

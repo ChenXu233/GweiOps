@@ -1106,6 +1106,7 @@ def declarative_report(intent: dict, applied: dict) -> dict:
                 "result": {
                     "verdict": item.get("verdict"),
                     "reason": item.get("reason"),
+                    **({"observation": item["observation"]} if item.get("observation") else {}),
                 },
             }
             for item in effects
@@ -1129,6 +1130,16 @@ async def alert_triage_workflow(payload: dict) -> dict:
     """
     # 开始就写一行:事故开着没收口,说明执行卡住了——这本身就是信息。
     await open_incident_step(payload)
+
+    # 观察窗可以由来源在告警注解里给(gwei_observation_seconds),没给就是 0(不观察)。
+    _signal = payload.get("signal") or {}
+    _extra = _signal.get("extra") if isinstance(_signal.get("extra"), dict) else {}
+    _annotations = _extra.get("annotations") or _signal.get("annotations") or {}
+    _raw_observation = _annotations.get("gwei_observation_seconds") or 0
+    payload = {
+        **payload,
+        "observation_seconds": int(_raw_observation) if str(_raw_observation).isdigit() else 0,
+    }
 
     # 先把告警对到资源上:对不上就不该往下自动动手。
     location = await locate_incident_step(payload)
