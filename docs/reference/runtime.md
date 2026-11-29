@@ -513,10 +513,14 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | POST | `/api/workflows/runs/{id}/resume` | 按运行时的定义版本与游标恢复;需 `changes.approve` |
 | GET/POST | `/api/ai/runs` | 列出当前工作区 AI Run / 由结构化 steps 或 `ai.plan` 创建 Run;有效权限、工具与资源在创建时求交 |
 | GET | `/api/ai/runs/{id}` | Run 状态、模型、实际插件版本、逐步用量、结果与完整控制事件 |
-| POST | `/api/ai/runs/{id}/execute` | 顺序执行后续步骤;每步先落 RiskAssessment 来源,只走控制台工具出口;高风险、分类未知或 blocked 进入 `waiting_human`,必需策略失效 block;下游 unknown 不重试 |
+| POST | `/api/ai/runs/{id}/execute` | 顺序执行后续步骤;每步先落 RiskAssessment 来源,只走控制台工具出口;高风险、分类未知或 blocked 进入 `waiting_human`,必需策略失效 block;下游 unknown 不重试。已批准且目标对得上、还有额度的持续自动化可把 `human` 放成 `execute`,`block` 与 `high` 不放 |
 | POST | `/api/ai/runs/{id}/pause`、`/resume`、`/stop` | 合作式暂停、恢复、停止;每次控制都持久化事件,不能由恢复绕过人工检查点 |
 | POST | `/api/ai/runs/{id}/approve` | 放行等人的那一步:需 `changes.approve`、按批准者当下权限求交、只放行 `pending_step` 指名的一步;批准一次不批准永远,风险链在后续执行照走 |
 | POST | `/api/ai/runs/{id}/plan` | 修订计划:未执行步骤整段替换、已完成步骤保留不重放、等待状态解除;目标不变,改目标开新 Run |
+| GET/POST | `/api/automations` | 列出当前工作区的持续自动化 / 提一份(`capabilities`、`reason`、`binding`、额度与窗口)。提议落成 `proposed`,不放权 |
+| GET | `/api/automations/{id}` | 能力范围、目标、额度与本窗口已用次数、`remaining` 与完整事件流 |
+| POST | `/api/automations/{id}/approve` | 批准并生效:需 `automation.manage`;能力必须在这个部署里声明过,且批准者的权限要覆盖每个能力需要的权限;暂停后再批准走同一条 |
+| POST | `/api/automations/{id}/pause`、`/revoke` | 暂停(可再批准)/ 撤销(终局,要恢复就重新提一份) |
 | GET | `/api/goals/{goal}/plan` | 从启用插件 setup 声明生成步骤、表单、检查与唯一推荐动作;过期只标 `stale` |
 | POST | `/api/goals/{goal}/steps/{step}/recheck` | 重新执行事实检查并返回新 SetupPlan |
 | GET | `/api/goals/requests` | 当前工作区管理员协作请求 |

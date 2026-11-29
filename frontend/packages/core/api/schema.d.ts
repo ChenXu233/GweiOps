@@ -107,7 +107,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Execute */
+        /**
+         * Execute
+         * @description 执行。已批准的持续自动化能把 `human` 放成 `execute`,`block` 与 `high` 不动。
+         */
         post: operations["execute_api_ai_runs__run_id__execute_post"];
         delete?: never;
         options?: never;
@@ -459,6 +462,95 @@ export interface paths {
         get: operations["auth_status_api_auth_status_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Automations */
+        get: operations["list_automations_api_automations_get"];
+        put?: never;
+        /**
+         * Create Automation
+         * @description 提一份。提议不等于放权:它落成 proposed,等一个够权限的人批准。
+         */
+        post: operations["create_automation_api_automations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Automation */
+        get: operations["get_automation_api_automations__automation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Automation */
+        post: operations["approve_automation_api_automations__automation_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Automation */
+        post: operations["pause_automation_api_automations__automation_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/automations/{automation_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Automation */
+        post: operations["revoke_automation_api_automations__automation_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2170,6 +2262,13 @@ export interface components {
             binding: string;
             /** Bindings */
             bindings?: string[] | null;
+            /**
+             * Context
+             * @default {}
+             */
+            context: {
+                [key: string]: unknown;
+            };
             /** Goal */
             goal: string;
             /**
@@ -2189,10 +2288,22 @@ export interface components {
             /** Actor */
             actor: string;
             /**
+             * Binding
+             * @default
+             */
+            binding: string;
+            /**
              * Bindings
              * @default []
              */
             bindings: string[];
+            /**
+             * Context
+             * @default {}
+             */
+            context: {
+                [key: string]: unknown;
+            };
             /** Created At */
             created_at: string;
             /**
@@ -2399,6 +2510,132 @@ export interface components {
             items: components["schemas"]["AdminRequestDTO"][];
             /** Total */
             total: number;
+        };
+        /**
+         * AutomationCreateDTO
+         * @description 提议。capabilities 是愿意放权的全部范围;写理由是因为以后没人守在旁边。
+         */
+        AutomationCreateDTO: {
+            /**
+             * Binding
+             * @default
+             */
+            binding: string;
+            /** Capabilities */
+            capabilities: string[];
+            /**
+             * Max Actions
+             * @default 20
+             */
+            max_actions: number;
+            /**
+             * Origin Run
+             * @default
+             */
+            origin_run: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Window Hours
+             * @default 24
+             */
+            window_hours: number;
+        };
+        /**
+         * AutomationDTO
+         * @description 一份持续自动化。`remaining` 是这个窗口里还剩几次,窗口过了就回满。
+         */
+        AutomationDTO: {
+            /**
+             * Approved By
+             * @default
+             */
+            approved_by: string;
+            /**
+             * Binding
+             * @default
+             */
+            binding: string;
+            /** Capabilities */
+            capabilities: string[];
+            /** Created At */
+            created_at: string;
+            /**
+             * Events
+             * @default []
+             */
+            events: components["schemas"]["AutomationEventDTO"][];
+            /** Id */
+            id: string;
+            /** Max Actions */
+            max_actions: number;
+            /**
+             * Origin Run
+             * @default
+             */
+            origin_run: string;
+            /**
+             * Proposed By
+             * @default
+             */
+            proposed_by: string;
+            /** Reason */
+            reason: string;
+            /**
+             * Remaining
+             * @default 0
+             */
+            remaining: number;
+            /** Status */
+            status: string;
+            /** Tenant */
+            tenant: string;
+            /** Updated At */
+            updated_at: string;
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+            /** Window Hours */
+            window_hours: number;
+            /**
+             * Window Started At
+             * @default
+             */
+            window_started_at: string;
+        };
+        /** AutomationEventDTO */
+        AutomationEventDTO: {
+            /** At */
+            at: string;
+            /**
+             * Detail
+             * @default {}
+             */
+            detail: {
+                [key: string]: unknown;
+            };
+            /** Kind */
+            kind: string;
+        };
+        /** AutomationListDTO */
+        AutomationListDTO: {
+            /** Items */
+            items: components["schemas"]["AutomationDTO"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * AutomationReasonDTO
+         * @description 批准 / 暂停 / 撤销时说明为什么。批准可以不给,暂停与撤销要写。
+         */
+        AutomationReasonDTO: {
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** BillingDTO */
         BillingDTO: {
@@ -5581,6 +5818,195 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    list_automations_api_automations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationListDTO"];
+                };
+            };
+        };
+    };
+    create_automation_api_automations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationCreateDTO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_automation_api_automations__automation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_automation_api_automations__automation_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutomationReasonDTO"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_automation_api_automations__automation_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutomationReasonDTO"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_automation_api_automations__automation_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AutomationReasonDTO"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

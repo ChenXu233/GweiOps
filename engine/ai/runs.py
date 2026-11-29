@@ -17,6 +17,8 @@ from engine.agent.console import (
     record,
     session_allows,
 )
+from engine.ai.automation import apply_automation
+from engine.change_unit.risk import HUMAN
 from engine.shared.settings_store import create_settings_store
 
 RUN_SCOPE = "ai-runs"
@@ -61,7 +63,13 @@ class AIRun:
     # 等人的那一步 id;其余时间保持空串。恢复必须指名道姓,不猜
     pending_step: str = ""
     model: str = "structured"
+    # 「当前对象」交给计划者的那一段:页面说清自己在看什么,模型才谈得上理解它。
+    # 同一份也留在 Run 上,回看时知道当时看的是什么。
+    context: dict[str, Any] = field(default_factory=dict)
     permissions: list[str] = field(default_factory=list)
+    # 这次执行落在哪个下游目标上。持续自动化的覆盖按它对齐:批在 prod 上的
+    # 不替 staging 放行,所以 Run 得把自己这一份记下来。
+    binding: str = ""
     bindings: list[str] = field(default_factory=list)
     tools: list[str] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
@@ -147,11 +155,19 @@ def parse_steps(raw_steps: list[dict[str, Any]]) -> list[AIStep]:
     return steps
 
 
-async def generate_plan(goal: str, *, tenant: str, binding: str, registry: Any) -> dict[str, Any]:
+async def generate_plan(
+    goal: str,
+    *,
+    tenant: str,
+    binding: str,
+    registry: Any,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """AI 计划能力不可用时明确失败,不把模板冒充模型计划。"""
-    result = await registry.run_capability(
-        "ai.plan", {"goal": goal}, tenant=tenant, binding=binding
-    )
+    params: dict[str, Any] = {"goal": goal}
+    if context:
+        params["context"] = dict(context)
+    result = await registry.run_capability("ai.plan", params, tenant=tenant, binding=binding)
     if not isinstance(result, dict):
         raise ValueError("ai.plan 必须返回结构化对象")
     steps = parse_steps(result.get("steps") or [])
@@ -184,6 +200,7 @@ async def create_run(
     bindings: list[str] | None = None,
     tools: list[str] | None = None,
     model: str = "",
+    context: dict[str, Any] | None = None,
     session_storage: bool = True,
 ) -> AIRun:
     usage: dict[str, Any] = {}
@@ -192,7 +209,9 @@ async def create_run(
         steps = parse_steps(raw_steps)
         model = model or "structured"
     else:
-        generated = await generate_plan(goal, tenant=tenant, binding=binding, registry=registry)
+        generated = await generate_plan(
+            goal, tenant=tenant, binding=binding, registry=registry, context=context
+        )
         steps = generated["steps"]
         model = generated["model"]
         usage = generated["usage"]
@@ -217,7 +236,9 @@ async def create_run(
         session_id=session.id,
         steps=steps,
         model=model,
+        context=dict(context or {}),
         permissions=sorted(session.permissions),
+        binding=session.binding,
         bindings=sorted(session.bindings),
         tools=selected_tools,
         usage=usage,
@@ -236,6 +257,8 @@ async def create_run(
             "bindings": run.bindings,
             "tools": run.tools,
             "steps": [step.id for step in steps],
+            # 「当前对象」的轮廓留在事件里:回看时知道模型当时看的是什么。
+            "context": {"keys": sorted((context or {}).keys())},
         },
     )
     await store.save(run)
@@ -376,8 +399,14 @@ async def revise_plan(
 
 
 async def execute_run(
-    run: AIRun, *, actor: Any, store: AIRunStore, registry: Any
+    run: AIRun,
+    *,
+    actor: Any,
+    store: AIRunStore,
+    registry: Any,
+    automations: Any = None,
 ) -> AIRun:
+    """逐步执行。`automations` 给了才查持续自动化:没给就是一概等人。"""
     if run.status in ("stopped", "completed", "failed", "paused", "waiting_human"):
         raise ValueError(f"当前状态 {run.status} 不能执行")
     session = await get_session(run.session_id)
@@ -424,6 +453,26 @@ async def execute_run(
             ),
             registry,
         )
+        # 「以后自动执行」只在这里生效,而且只把 `human` 改成 `execute`:
+        # `block` 是核心硬规则,`high` 每次都要人 —— 持续自动化不覆盖它们。
+        authorized_by = ""
+        covered = None
+        if automations is not None and assessment.decision == HUMAN:
+            try:
+                covered = await automations.cover(run.tenant, step.capability, session.binding)
+            except Exception as exc:  # noqa: BLE001 - 读不到策略就是没有策略
+                # 读不到就回到等人,不因为读不到而放宽。这件事要说出来:
+                # 悄悄等人会让人以为是策略没批,而不是策略没读到。
+                covered = None
+                run.event(
+                    "automation.unavailable",
+                    {"step": step.id, "error": f"{type(exc).__name__}: {exc}"},
+                )
+            if covered is not None:
+                relaxed = apply_automation(assessment, covered)
+                if relaxed.decision == EXECUTE:
+                    assessment = relaxed
+                    authorized_by = covered.id
         step.risk_assessment = assessment.to_dict()
         if assessment.decision != EXECUTE:
             step.status = "failed" if assessment.decision == BLOCK else "awaiting_human"
@@ -447,13 +496,42 @@ async def execute_run(
             run.event("step.rejected", {"step": step.id, "reason": step.result["reason"]})
             await store.save(run)
             return run
+        if covered is not None and authorized_by:
+            # 额度只在真的要动的时候扣:被权限交集拦下的那一步不该吃掉一次。
+            # 扣不上就不执行 —— 没有记账的放行等于没有上限的放行。
+            try:
+                await automations.spend(covered)
+            except Exception as exc:  # noqa: BLE001 - 记不下来就回到等人
+                step.status = "awaiting_human"
+                run.status = "waiting_human"
+                run.pending_step = step.id
+                step.result = {
+                    "ok": False,
+                    "reason": f"持续自动化的额度没记上({type(exc).__name__}),按等人处理",
+                    "retry": "never",
+                }
+                step.finished_at = _now()
+                run.event(
+                    "automation.unavailable",
+                    {"step": step.id, "error": f"{type(exc).__name__}: {exc}"},
+                )
+                await store.save(run)
+                await record(session, "ai_run", run.id, run.events[-1])
+                return run
         step.plugin, step.plugin_version = plugin, version
         step.status = "running"
         step.started_at = _now()
         started = time.monotonic()
         run.event(
             "step.started",
-            {"step": step.id, "capability": step.capability, "plugin": plugin, "version": version},
+            {
+                "step": step.id,
+                "capability": step.capability,
+                "plugin": plugin,
+                "version": version,
+                # 这一步是谁放行的:空 = 本来就可以自动做,有值 = 那份持续自动化
+                "automation": authorized_by,
+            },
         )
         await store.save(run)
         result = await call_tool(

@@ -43,7 +43,7 @@ const EVENT_LABEL: Record<string, string> = {
   'step.approved': '人工放行(仅这一次)',
 }
 
-export function useAiRuns() {
+export function useAiRuns(options: { auto?: boolean } = {}) {
   const useMock = useRuntimeConfig().public.useMock === true
   const runs = ref<Run[]>([])
   const loading = ref(false)
@@ -93,12 +93,20 @@ export function useAiRuns() {
     }
   }
 
-  /** 交给 AI:有 ai.plan 时留空 steps 由模型出计划;拿不到就明确报错。 */
-  async function handOff(goal: string, steps?: unknown[]) {
+  /** 交给 AI:有 ai.plan 时留空 steps 由模型出计划;拿不到就明确报错。
+   *
+   * `context` 是这一页的当前对象:页面说清自己在看什么,模型才谈得上理解它。
+   */
+  async function handOff(
+    goal: string,
+    steps?: unknown[],
+    context?: Record<string, unknown>,
+    binding?: string,
+  ) {
     busy.value = 'create'
     error.value = null
     try {
-      const created = await AiRunsApi.create({ goal, steps })
+      const created = await AiRunsApi.create({ goal, steps, context, binding })
       runs.value = [created as Run, ...runs.value]
       return created as Run
     } catch (e) {
@@ -109,7 +117,8 @@ export function useAiRuns() {
     }
   }
 
-  if (import.meta.client) onMounted(refresh)
+  // 只在页面里列 Run 时才需要那一份清单;只做「交给 AI」入口的组件不必先拉。
+  if (import.meta.client && options.auto !== false) onMounted(refresh)
   return { runs, loading, error, busy, refresh, act, revise, handOff }
 }
 

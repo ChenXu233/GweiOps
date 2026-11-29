@@ -73,6 +73,13 @@ function statusClass(status: string) {
     <ApiRequestError :error="error" title="读取 Goal 失败" :retry="() => refresh()" />
     <div v-if="actionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">{{ actionError }}</div>
 
+    <!-- 开通这一页的「交给 AI」:交出去的是这个 Goal 的当前计划,不是一段自己拼的步骤。
+         写操作(凭据、插件授权、首次写)照旧在这张单子上由人做。 -->
+    <AiHandOff
+      :goal="`按开通向导完成「${goal}」:先做只读检查,再指出还缺什么`"
+      :context="{ page: 'setup', goal_name: goal, steps: plan?.steps?.map((s) => ({ id: s.id, status: s.status })) ?? [] }"
+    />
+
     <section v-if="plan" class="space-y-4">
       <div class="panel p-5">
         <div class="flex flex-wrap items-center justify-between gap-3">

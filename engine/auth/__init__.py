@@ -46,6 +46,10 @@ PERMISSIONS: dict[str, str] = {
     # 能看清单的人不该顺手拿到一个 shell。所以终端单独一条权限,
     # 而且不随任何只读权限带出来。
     "servers.terminal": "在服务器上开远程终端、执行命令",
+    # 「以后自动执行」与「做一次」是两种授权:前者要单独评审、单独落一条记录。
+    # 它不对应任何出口能力(也没有插件该声明它),所以 AI Run 手里没有这条工具 ——
+    # AI 批准不了自己提的那份。
+    "automation.manage": "批准、暂停与撤销持续自动化",
 }
 
 ALL_PERMISSIONS = frozenset(PERMISSIONS)
@@ -80,6 +84,8 @@ DEFAULT_ROLES: tuple[dict, ...] = (
                 "plugins.read",
                 "keys.read",
                 "keys.manage",
+                # 运维本来就管 L1 授权(自动收敛范围),持续自动化是同一件事的另一半。
+                "automation.manage",
             }
         ),
         "is_system": True,

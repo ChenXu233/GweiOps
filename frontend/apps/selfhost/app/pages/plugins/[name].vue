@@ -151,6 +151,18 @@ watch(name, load)
       <div v-if="actionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12px] text-coral">{{ actionError }}</div>
       <div v-if="actionMessage" class="panel border-mint/30 bg-mint/5 p-4 text-[12px] text-ink-soft">{{ actionMessage }}</div>
 
+      <!-- 这个插件的「交给 AI」:交出去的是它的清单与生命周期事实。
+           装代码、改权限、卸载仍有绑定的包这些事,依旧留给人。 -->
+      <AiHandOff
+        :goal="`解释插件 ${plugin.name} 的当前状态,并指出还缺什么才能正常用`"
+        :context="{
+          page: 'plugin',
+          name: plugin.name,
+          release: plugin.release || '',
+          lifecycle: plugin.lifecycle?.status || '',
+        }"
+      />
+
       <section class="grid gap-4 lg:grid-cols-3">
         <article class="panel p-5">
           <h2 class="text-[13px] font-semibold">健康测试</h2>
