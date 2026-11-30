@@ -45,6 +45,12 @@ services:
       REDIS_URL: "redis://redis:6379/0"
       PLUGINS_EXTRA_DIRS: "/plugins-extra"
       PLUGINS_GRPC: "demo-remote-scan=grpc-plugin-demo:50055"
+      # CNB 适配器默认关着,验收 NPC 接入时用 PLUGINS_ENABLED 打开;令牌由启动时的环境注入,
+      # 不写进仓库(compose 只做插值)。
+      PLUGINS_ENABLED: "${PLUGINS_ENABLED:-}"
+      CNB_TOKEN: "${CNB_TOKEN:-}"
+      CNB_WEBHOOK_TOKEN: "${CNB_WEBHOOK_TOKEN:-}"
+      CNB_NPC_ROLE: "${CNB_NPC_ROLE:-npc/CodeBuddy}"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: gwei
