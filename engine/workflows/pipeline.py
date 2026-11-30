@@ -522,7 +522,13 @@ async def _apply_effects_impl(
 
     parsed = parse_intent(intent)
     tenant = payload.get("tenant_slug", "")
-    binding = binding or config.settings.default_binding
+    # 效果该找哪个提供者:先看这次投递是哪个来源送的(source_adapter),再退到部署默认。
+    # 少了这一层,CNB 送来的议题会被当成"本地"来解 —— 回评与派发都会找不到人。
+    binding = (
+        binding
+        or str(payload.get("source_adapter") or "")
+        or config.settings.default_binding
+    )
     # 这一轮的效果作用在哪个仓库上。不填的话,"只被授了 acme/api 的人"与
     # "能放行整个工作区的人"在账本上看不出区别 —— 判权限时没有东西可判。
     repo = repo_slug(
