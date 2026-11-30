@@ -68,8 +68,31 @@ def register(contact: str) -> tuple[urllib.request.OpenerDirector, dict]:
     return client, verified
 
 
+def _clean_connections() -> None:
+    """清掉历史验收留下的仓库接入。
+
+    同一个仓库接在多个工作区里时,投递无法唯一归属 —— 引擎会拒绝猜(这是对的),
+    于是"已核验 PR 被处理"这一段就永远走不到。验收要的是一条干净的线,所以先把
+    历史接入清掉,只留本次注册的那个工作区。
+    """
+    import sqlalchemy as sa
+
+    engine = sa.create_engine("postgresql+psycopg://gwei:gwei@127.0.0.1:5432/gwei")
+    with engine.begin() as conn:
+        # 议题留着(账是发生过的事),只把它从项目上摘下来 —— 外键还在,先置空再删。
+        conn.execute(
+            sa.text(
+                "update issues set project_id = null where project_id in "
+                "(select id from projects where slug = 'cnb-ChenXu233-gweiops')"
+            )
+        )
+        conn.execute(sa.text("delete from projects where slug = 'cnb-ChenXu233-gweiops'"))
+    engine.dispose()
+
+
 def main() -> int:
     result: dict = {"steps": []}
+    _clean_connections()
     stamp = datetime.now(timezone.utc).strftime("%H%M%S")
     a_contact = f"saas-a-{stamp}@example.com"
     b_contact = f"saas-b-{stamp}@example.com"
@@ -140,6 +163,31 @@ def main() -> int:
     # 而无法唯一归属 —— 最后一种正是"不猜工作区"的保护,不是错误。
     if status != 200 or pr.get("status") not in ("queued", "duplicate", "unconnected"):
         raise RuntimeError(f"合并请求投递没有被接收: {status} {pr}")
+
+    # 让它真的动一次:一条议题事件会走到回评,回评是一次变更单元
+    import time
+
+    issue_body = {
+        "type": "IssueEvent",
+        "action": "opened",
+        "repo": {"full_name": "ChenXu233/gweiops"},
+        "issue": {
+            "number": 901,
+            "title": "[验收] 账单里要能看到这一条",
+            "body": "这条议题会让平台回一次评,回评就是一次可计费的变更",
+        },
+    }
+    status, issue_event = call(
+        client_a,
+        "/webhook/cnb",
+        issue_body,
+        "POST",
+        {"X-CNB-Token": "cnb-acceptance-token"},
+    )
+    result["steps"].append({"step": "issue_event", "status": status, "result": issue_event.get("status")})
+
+    # 等工作流落账
+    time.sleep(25)
 
     # 用量与账单
     month = datetime.now(timezone.utc).strftime("%Y-%m")
