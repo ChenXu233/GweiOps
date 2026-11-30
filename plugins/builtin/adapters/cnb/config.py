@@ -28,8 +28,8 @@ class CNBSettings(BaseModel):
         json_schema_extra={"expose": "always"},
     )
     npc_model: str = Field(
-        "",
-        description="指定 NPC 用哪个模型;留空用角色自己的默认",
+        "deepseek-v4.1-flash",
+        description="NPC 用的模型:CNB 上不带模型的 @角色 不会被接活,这一项不能空",
         json_schema_extra={"expose": "always"},
     )
     webhook_header: str = Field(

@@ -101,3 +101,13 @@ def test_other_sources_do_not_call_the_cnb_agent():
         [],
     )
     assert all(effect["capability"] != "npc.dispatch" for effect in assembled["effects"])
+
+
+def test_mention_without_a_model_still_names_one():
+    """CNB 上 @角色 不带模型不会被接活,所以默认必须带一个。"""
+    from plugins.builtin.adapters.cnb.config import CNBSettings
+
+    default_model = CNBSettings().npc_model
+    assert default_model
+    body = npc_mention("干活", role="npc/CodeBuddy", model=default_model)
+    assert f"@npc/CodeBuddy({default_model})" in body

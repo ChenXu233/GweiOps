@@ -173,13 +173,21 @@ class CNBClient:
         return await self.create_comment(repo, number, body, is_pull=is_pull)
 
     async def latest_build(self, repo: str) -> dict[str, Any]:
-        """最近一次构建:报告里带回来的构建号就是它的 sn。"""
-        data = await self._json("GET", f"/{repo}/-/build/list", params={"page": 1, "page_size": 1})
+        """最近一次构建:报告里带回来的构建号就是它的 sn。
+
+        端点是 `/{repo}/-/build/logs`(分页),响应把记录放在 `data` 里;
+        `/-/build/list` 之类是猜的,CNB 上没有。
+        """
+        data = await self._json(
+            "GET", f"/{repo}/-/build/logs", params={"page": 1, "page_size": 1}
+        )
         if isinstance(data, dict):
-            for key in ("list", "items", "builds"):
+            for key in ("data", "list", "items"):
                 rows = data.get(key)
                 if isinstance(rows, list) and rows:
                     return rows[0]
+        if isinstance(data, list) and data:
+            return data[0]
         return {}
 
     async def close_pull(self, repo: str, number: int) -> None:
