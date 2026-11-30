@@ -1020,6 +1020,10 @@ export interface paths {
         /**
          * List Incidents
          * @description 最近的在前。status 停在 open 的那几行,就是开了没收口的事故。
+         *
+         *     三个筛选都作用在同一批行上:状态看事故本身,服务与资源看它落在哪儿
+         *     (`location.ref` / `location.name`)。筛完才截断,不然"筛出 3 条"可能
+         *     只是"最近 50 条里筛出 3 条"。
          */
         get: operations["list_incidents_api_incidents_get"];
         put?: never;
@@ -3239,6 +3243,11 @@ export interface components {
                 [key: string]: unknown;
             }[];
             /**
+             * Environment
+             * @default
+             */
+            environment: string;
+            /**
              * Evidence
              * @default []
              */
@@ -3278,6 +3287,16 @@ export interface components {
             notifications: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Owner
+             * @default
+             */
+            owner: string;
+            /**
+             * Severity
+             * @default
+             */
+            severity: string;
             /**
              * Signal Source
              * @default
@@ -6786,6 +6805,12 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                status?: string;
+                service?: string;
+                resource?: string;
+                severity?: string;
+                owner?: string;
+                environment?: string;
             };
             header?: never;
             path?: never;

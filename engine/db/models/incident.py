@@ -40,6 +40,11 @@ class Incident(Base):
     verification: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     exhausted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # 告警处理前的定位与证据,以及撤销/转人工后的通知:报告的可展开部分。
+    # 筛选用的三个维度:多严重、谁负责、在哪个环境。它们开事故时就定下来,
+    # 之后不随结论变化 —— 不然"筛出严重的那几条"会因为收口而变。
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    owner: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    environment: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     location: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     evidence: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     notifications: Mapped[list] = mapped_column(JSON, nullable=False, default=list)

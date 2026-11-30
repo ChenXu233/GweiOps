@@ -29,6 +29,9 @@ async def list_incidents(
     status: str = "",
     service: str = "",
     resource: str = "",
+    severity: str = "",
+    owner: str = "",
+    environment: str = "",
 ) -> IncidentListDTO:
     """最近的在前。status 停在 open 的那几行,就是开了没收口的事故。
 
@@ -48,6 +51,12 @@ async def list_incidents(
         if service and service not in (ref, name):
             return False
         if resource and resource not in (ref, name):
+            return False
+        if severity and str(row.get("severity") or "") != severity:
+            return False
+        if owner and str(row.get("owner") or "") != owner:
+            return False
+        if environment and str(row.get("environment") or "") != environment:
             return False
         return True
 

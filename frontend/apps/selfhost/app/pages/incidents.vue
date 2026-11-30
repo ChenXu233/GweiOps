@@ -4,11 +4,17 @@
 import { api } from '@gwei/core/api/typed'
 
 const status = ref('')
+const severity = ref('')
+const owner = ref('')
+const environment = ref('')
 const service = ref('')
 const resource = ref('')
 
 const filters = computed(() => ({
   ...(status.value ? { status: status.value } : {}),
+  ...(severity.value ? { severity: severity.value } : {}),
+  ...(owner.value.trim() ? { owner: owner.value.trim() } : {}),
+  ...(environment.value.trim() ? { environment: environment.value.trim() } : {}),
   ...(service.value.trim() ? { service: service.value.trim() } : {}),
   ...(resource.value.trim() ? { resource: resource.value.trim() } : {}),
 }))
@@ -22,6 +28,9 @@ const { data, pending, error, refresh } = await useAsyncData(
 type IncidentRow = {
   id: string
   status: 'open' | 'closed'
+  severity?: string
+  owner?: string
+  environment?: string
   summary: string
   signal_title: string
   started_at: string
@@ -65,6 +74,23 @@ function where(row: IncidentRow): string {
         </select>
       </label>
       <label>
+        严重度
+        <select v-model="severity">
+          <option value="">全部</option>
+          <option value="critical">严重</option>
+          <option value="warning">警告</option>
+          <option value="info">提示</option>
+        </select>
+      </label>
+      <label>
+        负责人
+        <input v-model="owner" placeholder="按负责人筛" />
+      </label>
+      <label>
+        环境
+        <input v-model="environment" placeholder="按环境筛" />
+      </label>
+      <label>
         服务
         <input v-model="service" placeholder="按服务名筛" />
       </label>
@@ -82,11 +108,17 @@ function where(row: IncidentRow): string {
       <li v-for="row in items" :key="row.id" class="row">
         <div class="row-head">
           <span class="chip" :class="statusMeta[row.status]?.cls">{{ statusMeta[row.status]?.label ?? row.status }}</span>
+          <span v-if="row.severity" class="chip chip-warn">{{ row.severity }}</span>
           <strong>{{ row.signal_title || row.summary || row.id }}</strong>
           <span class="muted mono">{{ row.started_at }}</span>
         </div>
         <p class="summary">{{ row.summary || '没有结论摘要' }}</p>
-        <p class="muted">定位:{{ where(row) }}<span v-if="row.exhausted"> · 没能确定位置,转人工</span></p>
+        <p class="muted">
+          定位:{{ where(row) }}
+          <span v-if="row.owner"> · 负责人 {{ row.owner }}</span>
+          <span v-if="row.environment"> · 环境 {{ row.environment }}</span>
+          <span v-if="row.exhausted"> · 没能确定位置,转人工</span>
+        </p>
         <p v-if="row.counts && Object.keys(row.counts).length" class="muted">
           变更:<span v-for="(value, key) in row.counts" :key="key" class="count">{{ key }} {{ value }}</span>
         </p>

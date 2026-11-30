@@ -689,6 +689,10 @@ class IncidentDTO(BaseModel):
     intent: dict[str, Any] = {}
     verification: dict[str, Any] = {}
     exhausted: bool = False
+    # 筛选用的三个维度:多严重、谁负责、在哪个环境。
+    severity: str = ""
+    owner: str = ""
+    environment: str = ""
     # 告警处理前对到哪、采到了什么,以及撤销或转人工后通知了谁。
     location: dict[str, Any] = {}
     evidence: list[dict[str, Any]] = []

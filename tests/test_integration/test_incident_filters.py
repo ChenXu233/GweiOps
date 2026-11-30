@@ -23,14 +23,20 @@ ROWS = [
     {
         "id": "a",
         "status": "open",
+        "severity": "critical",
+        "owner": "alice",
+        "environment": "prod",
         "location": {"kind": "service", "ref": "gwei-acceptance", "name": "gwei-acceptance"},
     },
     {
         "id": "b",
         "status": "closed",
+        "severity": "warning",
+        "owner": "bob",
+        "environment": "staging",
         "location": {"kind": "service", "ref": "billing", "name": "billing"},
     },
-    {"id": "c", "status": "closed", "location": {}},
+    {"id": "c", "status": "closed", "severity": "", "owner": "", "environment": "", "location": {}},
 ]
 
 
@@ -62,3 +68,10 @@ def test_filters_combine(monkeypatch):
 
 def test_no_filter_returns_everything(monkeypatch):
     assert asyncio.run(_run(monkeypatch)) == ["a", "b", "c"]
+
+
+def test_severity_owner_and_environment_filters(monkeypatch):
+    assert asyncio.run(_run(monkeypatch, severity="critical")) == ["a"]
+    assert asyncio.run(_run(monkeypatch, owner="bob")) == ["b"]
+    assert asyncio.run(_run(monkeypatch, environment="prod")) == ["a"]
+    assert asyncio.run(_run(monkeypatch, severity="critical", environment="staging")) == []

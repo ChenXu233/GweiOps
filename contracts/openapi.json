@@ -1659,6 +1659,11 @@
             "title": "Diff",
             "type": "array"
           },
+          "environment": {
+            "default": "",
+            "title": "Environment",
+            "type": "string"
+          },
           "evidence": {
             "default": [],
             "items": {
@@ -1702,6 +1707,16 @@
             },
             "title": "Notifications",
             "type": "array"
+          },
+          "owner": {
+            "default": "",
+            "title": "Owner",
+            "type": "string"
+          },
+          "severity": {
+            "default": "",
+            "title": "Severity",
+            "type": "string"
           },
           "signal_source": {
             "default": "",
@@ -7178,7 +7193,7 @@
     },
     "/api/incidents": {
       "get": {
-        "description": "最近的在前。status 停在 open 的那几行,就是开了没收口的事故。",
+        "description": "最近的在前。status 停在 open 的那几行,就是开了没收口的事故。\n\n三个筛选都作用在同一批行上:状态看事故本身,服务与资源看它落在哪儿\n(`location.ref` / `location.name`)。筛完才截断,不然\"筛出 3 条\"可能\n只是\"最近 50 条里筛出 3 条\"。",
         "operationId": "list_incidents_api_incidents_get",
         "parameters": [
           {
@@ -7189,6 +7204,66 @@
               "default": 50,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "service",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Service",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resource",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Resource",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Severity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Environment",
+              "type": "string"
             }
           }
         ],

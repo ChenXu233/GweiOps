@@ -41,6 +41,29 @@ class IncidentStore(Protocol):
     async def list(self, tenant: str | None = None, limit: int = 50) -> list[dict]: ...
 
 
+def _severity_of(signal: dict[str, Any]) -> str:
+    """告警带来的严重度归一成三档;来源没说就是空 —— 不猜。"""
+    raw = str(signal.get("severity") or "").strip().lower()
+    if raw in ("critical", "fatal", "page", "high"):
+        return "critical"
+    if raw in ("warning", "warn", "medium"):
+        return "warning"
+    if raw in ("info", "low", "notice"):
+        return "info"
+    return ""
+
+
+def _environment_of(signal: dict[str, Any]) -> str:
+    """环境从标签里取(env / environment);没有就是空。"""
+    extra = signal.get("extra") if isinstance(signal.get("extra"), dict) else {}
+    labels = extra.get("labels") if isinstance(extra.get("labels"), dict) else {}
+    for key in ("env", "environment", "stage"):
+        value = str(labels.get(key) or "").strip()
+        if value:
+            return value[:64]
+    return ""
+
+
 def _blank(
     incident_id: str, tenant: str, signal: dict[str, Any], started_at: str
 ) -> dict[str, Any]:
@@ -61,6 +84,9 @@ def _blank(
         "intent": {},
         "verification": {},
         "exhausted": False,
+        "severity": _severity_of(signal),
+        "owner": str(signal.get("sender") or "")[:255],
+        "environment": _environment_of(signal),
         "location": {},
         "evidence": [],
         "notifications": [],
@@ -80,6 +106,9 @@ def _apply_report(row: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]
             "intent": dict(report.get("intent") or {}),
             "verification": dict(report.get("verification") or {}),
             "exhausted": bool(report.get("exhausted")),
+            "severity": str(report.get("severity") or row.get("severity") or ""),
+            "owner": str(report.get("owner") or row.get("owner") or ""),
+            "environment": str(report.get("environment") or row.get("environment") or ""),
             "location": dict(report.get("location") or {}),
             "evidence": list(report.get("evidence") or []),
             "notifications": list(report.get("notifications") or []),
@@ -190,6 +219,9 @@ class DbIncidentStore:
             found.verification = dict(report.get("verification") or {})
             found.exhausted = bool(report.get("exhausted"))
             # 与文件版同一份报告形状:定位、证据、通知都要落库,否则"采到了"只活在内存里。
+            found.severity = str(report.get("severity") or found.severity or "")
+            found.owner = str(report.get("owner") or found.owner or "")
+            found.environment = str(report.get("environment") or found.environment or "")
             found.location = dict(report.get("location") or {})
             found.evidence = list(report.get("evidence") or [])
             found.notifications = list(report.get("notifications") or [])
@@ -239,6 +271,9 @@ def _row_of(model: Any) -> dict[str, Any]:
         "intent": dict(getattr(model, "intent", None) or {}),
         "verification": dict(getattr(model, "verification", None) or {}),
         "exhausted": bool(model.exhausted),
+        "severity": getattr(model, "severity", "") or "",
+        "owner": getattr(model, "owner", "") or "",
+        "environment": getattr(model, "environment", "") or "",
         "location": dict(getattr(model, "location", None) or {}),
         "evidence": list(getattr(model, "evidence", None) or []),
         "notifications": list(getattr(model, "notifications", None) or []),
@@ -273,7 +308,13 @@ async def ensure_schema() -> None:
             "DEFAULT '[]'",
             "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS intent JSON NOT NULL "
             "DEFAULT '{}'",
-            "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS location JSON NOT NULL "
+            "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS severity VARCHAR(32) NOT NULL "
+        "DEFAULT ''",
+        "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS owner VARCHAR(255) NOT NULL "
+        "DEFAULT ''",
+        "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS environment VARCHAR(64) NOT NULL "
+        "DEFAULT ''",
+        "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS location JSON NOT NULL "
         "DEFAULT '{}'",
         "ALTER TABLE incidents ADD COLUMN IF NOT EXISTS evidence JSON NOT NULL "
         "DEFAULT '[]'",
