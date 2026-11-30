@@ -1,0 +1,11 @@
+name: saas-onboarding
+version: 0.1.0
+type: action
+class_name: saasOnboardingPlugin
+description: 新实例开一个工作区:建租户、给 owner、落开通记录
+capabilities:
+  - onboarding.start
+tasks:
+  onboarding.start: start_onboarding
+# 经营面默认不加载:自建实例不需要它,托管实例用根 Bundle 装。
+default_enabled: false

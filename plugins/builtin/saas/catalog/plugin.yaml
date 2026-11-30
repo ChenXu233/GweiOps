@@ -1,0 +1,11 @@
+name: saas-catalog
+version: 0.1.0
+type: action
+class_name: saasCatalogPlugin
+description: 可安装的插件与版本清单:谁能装、装哪个版本
+capabilities:
+  - catalog.list
+tasks:
+  catalog.list: list_catalog
+# 经营面默认不加载:自建实例不需要它,托管实例用根 Bundle 装。
+default_enabled: false

@@ -1,0 +1,11 @@
+name: saas-billing
+version: 0.1.0
+type: action
+class_name: saasBillingPlugin
+description: 把用量落成账单条目:按账本与 LLM 计量对得上
+capabilities:
+  - billing.record
+tasks:
+  billing.record: record_usage
+# 经营面默认不加载:自建实例不需要它,托管实例用根 Bundle 装。
+default_enabled: false
