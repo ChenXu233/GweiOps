@@ -54,7 +54,7 @@ function formatDelta(delta: number): string {
 function sortedLabels(row: MetricRow): Array<[string, string]> {
   const out: Array<[string, string]> = []
   for (const key of Object.keys(row.labels).sort()) {
-    const value = TARGET_LABELS.has(key) ? targetLabel(row.labels[key]) : row.labels[key]
+    const value = TARGET_LABELS.has(key) ? targetLabel(row.labels[key] ?? '') : (row.labels[key] ?? '')
     if (value !== undefined) out.push([key, value])
   }
   return out
