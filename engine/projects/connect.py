@@ -121,8 +121,59 @@ async def connect(
     )
     session.add(row)
     await session.flush()
+    # 仓库也进共享领域对象:别的视图引用它时,和引用服务、服务器是同一种东西。
+    # 登记失败不挡住接入本身 —— 仓库接进来是第一位的,资源只是让它在别处可见。
+    try:
+        from engine.projects.resources import create_resource
+
+        await create_resource(
+            session,
+            tenant_id=tenant_id,
+            kind="repo",
+            key=full_name,
+            slug=slug,
+            name=full_name,
+            attributes={"source": source},
+        )
+    except Exception as exc:  # noqa: BLE001 - 登记是附带的,不该让接入失败
+        logger.info("仓库 %s 没能登记为资源:%s", full_name, exc)
     logger.info("接入仓库 %s(%s → %s)", full_name, source, slug)
     return row, True
+
+
+async def _register_repo_resource(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    source: str,
+    full_name: str,
+    slug: str,
+) -> None:
+    """把仓库登记成资源:别的视图引用它时,和引用服务、服务器是同一种东西。
+
+    登记失败不挡住接入本身 —— 仓库接进来是第一位的,资源只是让它在别处可见。
+    已经登记过就不动它(资源上的 attributes 可能被人改过)。
+    """
+    from engine.db.models import Resource
+
+    existing = await session.scalar(
+        select(Resource).where(Resource.tenant_id == tenant_id, Resource.slug == slug)
+    )
+    if existing is not None:
+        return
+    try:
+        from engine.projects.resources import create_resource
+
+        await create_resource(
+            session,
+            tenant_id=tenant_id,
+            kind="repo",
+            key=full_name,
+            slug=slug,
+            name=full_name,
+            attributes={"source": source},
+        )
+    except Exception as exc:  # noqa: BLE001 - 登记是附带的,不该让接入失败
+        logger.info("仓库 %s 没能登记为资源:%s", full_name, exc)
 
 
 async def _project_row(session: AsyncSession, tenant_id: uuid.UUID, slug: str):
