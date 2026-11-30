@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// 目标(binding)是引用,不是名字:翻成共享清单里的对象名。
+import { useDomainTargets } from '@gwei/core/composables/useDomainTargets'
+
+const { labelFor: targetLabel } = useDomainTargets()
 // AI Run:全站「交给 AI」的落点。
 //
 // 一句话交给 AI(生成计划并执行,关键点停下等人);也可以直接提交结构化步骤。
@@ -338,7 +342,7 @@ function when(iso: string) {
               <span class="truncate text-[13px] font-medium">{{ item.reason }}</span>
             </div>
             <p class="mt-1 font-mono text-[11px] text-ink-faint">
-              {{ item.capabilities.join('、') }} · 目标 {{ item.binding || '不限' }} ·
+              {{ item.capabilities.join('、') }} · 目标 {{ item.binding ? targetLabel(item.binding) : '不限' }} ·
               本窗口 {{ item.used }}/{{ item.max_actions }} · {{ item.window_hours }} 小时
             </p>
             <p class="mt-1 text-[11.5px] text-ink-soft">

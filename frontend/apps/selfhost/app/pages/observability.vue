@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { OBSERVABILITY_POLL_MS, useObservability } from '@gwei/core/composables/useObservability'
+import { useDomainTargets } from '@gwei/core/composables/useDomainTargets'
 import type { MetricRow } from '@gwei/core/types/observability'
 
 const { groups, total, groupCount, loading, refreshing, error, fetchedAt, refresh } = useObservability()
+
+// 指标里指向目标的标签也翻成共享对象名:同一个服务在观测里和在事故里叫同一个东西。
+const { labelFor: targetLabel } = useDomainTargets()
+const TARGET_LABELS = new Set(['target', 'binding', 'service', 'server', 'resource'])
 
 const pollText = `每 ${Math.round(OBSERVABILITY_POLL_MS / 1000)} 秒重读一次`
 
@@ -49,7 +54,7 @@ function formatDelta(delta: number): string {
 function sortedLabels(row: MetricRow): Array<[string, string]> {
   const out: Array<[string, string]> = []
   for (const key of Object.keys(row.labels).sort()) {
-    const value = row.labels[key]
+    const value = TARGET_LABELS.has(key) ? targetLabel(row.labels[key]) : row.labels[key]
     if (value !== undefined) out.push([key, value])
   }
   return out

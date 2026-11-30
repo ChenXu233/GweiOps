@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// 仓库是共享领域对象:同一个仓库在事故、账本、事项里是同一个身份。
+import { useDomainTargets } from '@gwei/core/composables/useDomainTargets'
+
+const { labelFor: targetLabel } = useDomainTargets()
 // 议题板:首页就是这张列表。
 //
 // 一块板子只问一件事:要不要你。要你的在最上面,系统在做的在中间,昨天那些
@@ -142,7 +146,7 @@ const counts = computed(() => data.value?.counts ?? {})
                 <div class="flex items-baseline gap-2">
                   <span class="truncate text-[13.5px] font-medium">{{ card.title }}</span>
                   <span class="shrink-0 font-mono text-[11px] text-ink-faint">
-                    {{ card.repo }}#{{ card.number }}
+                    {{ targetLabel(card.repo) }}#{{ card.number }}
                   </span>
                 </div>
 
