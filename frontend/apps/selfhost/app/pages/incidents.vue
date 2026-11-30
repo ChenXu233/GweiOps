@@ -2,6 +2,7 @@
 // 事故:一场从告警到收口的过程。与"信号源"不同——那边说从哪收,这里说收完之后
 // 到底发生了什么、结论是什么、落在哪个服务上。
 import { api } from '@gwei/core/api/typed'
+import { useDomainTargets } from '@gwei/core/composables/useDomainTargets'
 
 const status = ref('')
 const severity = ref('')
@@ -20,17 +21,14 @@ const filters = computed(() => ({
 }))
 
 // 筛选项来自共享的资源清单:服务、服务器都是同一张表里的对象,不是各页各写一遍的字符串。
-const { data: resources } = await useAsyncData('gwei-incident-targets', () =>
-  api.get('/api/resources', { query: {} }),
-)
+const { targets: domainTargets } = useDomainTargets()
 
-const targets = computed(() => {
-  const rows = (resources.value?.data?.items ?? []) as { kind?: string; key?: string; slug?: string; name?: string }[]
-  return rows
+const targets = computed(() =>
+  domainTargets.value
     .filter((row) => row.kind === 'service' || row.kind === 'server')
     .map((row) => String(row.slug || row.key || row.name || ''))
-    .filter(Boolean)
-})
+    .filter(Boolean),
+)
 
 const { data, pending, error, refresh } = await useAsyncData(
   'gwei-incidents',

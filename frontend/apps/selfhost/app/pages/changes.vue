@@ -2,10 +2,13 @@
 import { ChangesApi } from '@gwei/core/api/client'
 import { explainError } from '@gwei/core/api/explain'
 import { useChanges } from '@gwei/core/composables/useChanges'
+import { useDomainTargets } from '@gwei/core/composables/useDomainTargets'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 import type { ChangeRow, ChangeVerdict } from '@gwei/core/types/changes'
 
 const { hrefFor: scopedTo } = useWorkspaces()
+// 绑定是引用,不是名字:同一个目标在别的视图里也这么叫。
+const { labelFor: targetLabel } = useDomainTargets()
 
 // 服务器详情页带 ?binding= 过来:那个人要看的不是全站的账,是这台机器的。
 // 它是这次读取的范围,不是页面上的一个筛选器,所以放在读取处而不是 computed 里。
@@ -219,7 +222,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 <span class="font-mono text-[12px] text-ink-soft">{{ row.effect?.capability || '—' }}</span>
               </td>
               <td class="px-4 py-3">
-                <span class="font-mono text-[12px] text-ink-soft">{{ row.binding || '—' }}</span>
+                <span class="font-mono text-[12px] text-ink-soft">{{ row.binding ? targetLabel(row.binding) : '—' }}</span>
               </td>
               <td class="px-4 py-3">
                 <span class="num font-mono text-[12px] text-ink-faint">{{ when(row.created_at) }}</span>
@@ -288,7 +291,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                   v-for="row in [
                     { k: '能力', v: current.effect?.capability || '—' },
                     { k: '提供者任务', v: current.effect?.task || '—' },
-                    { k: '绑定', v: current.binding || '—' },
+                    { k: '绑定', v: current.binding ? targetLabel(current.binding) : '—' },
                     { k: '租户', v: current.tenant || '—' },
                     { k: '句柄', v: current.handle || '—' },
                     { k: '幂等键', v: current.idempotency_key || '—' },
