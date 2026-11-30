@@ -124,7 +124,7 @@ async def connect(
     # 仓库也进共享领域对象:别的视图引用它时,和引用服务、服务器是同一种东西。
     # 登记失败不挡住接入本身 —— 仓库接进来是第一位的,资源只是让它在别处可见。
     try:
-        from engine.projects.resources import create_resource
+        from engine.resources.store import create_resource
 
         await create_resource(
             session,
@@ -161,7 +161,7 @@ async def _register_repo_resource(
     if existing is not None:
         return
     try:
-        from engine.projects.resources import create_resource
+        from engine.resources.store import create_resource
 
         await create_resource(
             session,
