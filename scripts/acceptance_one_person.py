@@ -62,14 +62,35 @@ def main() -> int:
                 {"X-Gwei-Token": "console-operate-token-2026"},
             )
             result["steps"].append({"step": action, "status": status, "state": done.get("state")})
-            if status != 200:
+            # 409 = "没有等待人工的步骤":全是只读步骤时本来就不该停下来等人。
+            if status not in (200, 409):
                 raise RuntimeError(f"{action} 失败: {status} {done}")
     else:
         # 模型没给出计划时,人还能自己走过去 —— 判据要的就是这条路不塌。
         # 这一支不假装 AI 成功:如实记下"模型没出计划",接着验后面的资源与告警。
         result["steps"].append({"step": "manual_fallback", "ok": True})
 
-    # 3) 资源归属:接进来的东西能在资源里按类型找到
+    # 3) 服务器只读接入:给凭据就发现,不给 shell、不改它
+    status, discovery = call(
+        client,
+        "/api/resources/discovery",
+        {"scope": "inventory-ssh"},
+        "POST",
+        {"X-Gwei-Token": "console-operate-token-2026"},
+    )
+    servers = [item for item in (discovery.get("items") or []) if item.get("kind") == "server"]
+    result["steps"].append(
+        {
+            "step": "server_discovery",
+            "status": status,
+            "servers": len(servers),
+            "os": (servers[0].get("attributes") or {}).get("os") if servers else "",
+        }
+    )
+    if status != 200 or not servers:
+        raise RuntimeError(f"服务器没接进来: {status} {discovery}")
+
+    # 4) 资源归属:接进来的东西能在资源里按类型找到
     status, resources = call(
         client, "/api/resources", headers={"X-Gwei-Token": "console-operate-token-2026"}
     )

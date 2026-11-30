@@ -53,6 +53,8 @@ RUN if [ -n "$APT_MIRROR" ]; then \
     apt-get update && apt-get install -y --no-install-recommends \
     git \
     curl \
+    # 服务器只读发现要调 ssh;不装它,inventory.read 在新部署上直接跑不了。
+    openssh-client \
     postgresql-client \
     redis-tools \
     && rm -rf /var/lib/apt/lists/*

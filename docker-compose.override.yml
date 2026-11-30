@@ -36,6 +36,8 @@ services:
     volumes:
       - ./engine:/app/engine
       - ./plugins:/app/plugins
+      # 验收用的 SSH 私钥放 var/(gitignored)
+      - ./var:/app/var
       - ./deploy/grpc-plugin-demo:/plugins-extra/grpc-plugin-demo:ro
       # harness 工作区:引擎与 harness 容器挂同一个卷,路径两边一致
       - harness-workspace:/workspaces
@@ -54,6 +56,9 @@ services:
       # 9.23 验收要真注册:开注册并用固定验证码,免得依赖邮件/短信通道。
       REGISTRATION_ENABLED: "${REGISTRATION_ENABLED:-false}"
       REGISTRATION_TEST_CODE: "${REGISTRATION_TEST_CODE:-}"
+      # 只读发现:目标机与私钥。自建实例通常走设置页填,验收用环境变量。
+      INVENTORY_SSH_TARGETS: "${INVENTORY_SSH_TARGETS:-}"
+      INVENTORY_SSH_KEY_FILE: "${INVENTORY_SSH_KEY_FILE:-}"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: gwei

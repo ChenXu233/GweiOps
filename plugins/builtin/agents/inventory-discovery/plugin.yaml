@@ -2,7 +2,7 @@ apiVersion: v3
 name: inventory-discovery
 version: 1.0.0
 type: agent
-endpoint: 127.0.0.1:50061
+endpoint: host.docker.internal:50061
 binding: local
 description: 通过 SSH 只读采集服务器身份、进程、服务、容器、端口与版本
 
