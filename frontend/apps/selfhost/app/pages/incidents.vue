@@ -61,7 +61,15 @@ function where(row: IncidentRow): string {
         <h1>事故</h1>
         <p class="muted">告警收进来之后发生了什么:定位到哪、做了什么、结论是什么。</p>
       </div>
-      <button class="btn" :disabled="pending" @click="refresh()">刷新</button>
+      <div class="head-actions">
+        <!-- 结构化动作的两个入口:手动刷新(看),或把这一批交给 AI(查)。 -->
+        <AiHandOff
+          :goal="`按当前筛选(状态 ${status || '全部'}、严重度 ${severity || '全部'})排查这批事故:先读定位与证据,再指出最该先处理的一条`"
+          :context="{ page: 'incidents', filters: filters, incidents: items.map((row) => ({ id: row.id, severity: row.severity, location: row.location })) }"
+          label="交给 AI 排查"
+        />
+        <button class="btn" :disabled="pending" @click="refresh()">刷新</button>
+      </div>
     </header>
 
     <div class="filters">
@@ -119,6 +127,13 @@ function where(row: IncidentRow): string {
           <span v-if="row.environment"> · 环境 {{ row.environment }}</span>
           <span v-if="row.exhausted"> · 没能确定位置,转人工</span>
         </p>
+        <div class="row-actions">
+          <AiHandOff
+            :goal="`接着查这一场事故(${row.id}):它定位到 ${where(row)},结论是 ${row.summary || '还没有结论'}`"
+            :context="{ page: 'incidents', incident_id: row.id, severity: row.severity, owner: row.owner, environment: row.environment, location: row.location }"
+            label="查这一场"
+          />
+        </div>
         <p v-if="row.counts && Object.keys(row.counts).length" class="muted">
           变更:<span v-for="(value, key) in row.counts" :key="key" class="count">{{ key }} {{ value }}</span>
         </p>
@@ -130,6 +145,8 @@ function where(row: IncidentRow): string {
 <style scoped>
 .page { display: flex; flex-direction: column; gap: 16px; }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.head-actions { display: flex; align-items: center; gap: 8px; }
+.row-actions { margin-top: 6px; }
 .page-head h1 { margin: 0 0 4px; font-size: 20px; }
 .filters { display: flex; flex-wrap: wrap; gap: 12px; }
 .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }

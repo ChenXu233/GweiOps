@@ -107,6 +107,9 @@ services:
       - "3000:3000"
     volumes:
       - ./frontend:/app
+      # 容器里的 node_modules 用自己的匿名卷:容器是 Linux,pnpm 按 Linux 写的
+      # 链接一旦写回宿主,宿主上的 pnpm/gen:api 就会解析失败(ERR_INVALID_PACKAGE_CONFIG)。
+      - /app/node_modules
     environment:
       # 默认走真实引擎;要看 fixture 就临时改成 "true"
       NUXT_PUBLIC_USE_MOCK: "false"
