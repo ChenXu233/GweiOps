@@ -147,6 +147,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           <AppIcon name="refresh" :size="13" :class="loading ? 'animate-spin' : ''" />
           刷新
         </button>
+        <!-- 回滚是危险动作:AI 只出判断,按钮仍然由人来按。 -->
+        <AiHandOff
+          :goal="`看一遍当前的变更账本(筛选:${filter}),判断哪几条该回滚、哪几条可以先留着;不要替我执行回滚`"
+          :context="{ page: 'changes', filter: filter, items: items.slice(0, 20).map((row) => ({ id: row.id, capability: row.capability, verdict: row.verdict, binding: row.binding, reason: row.reason })) }"
+          label="让 AI 判断"
+        />
       </template>
     </PageHeader>
 
