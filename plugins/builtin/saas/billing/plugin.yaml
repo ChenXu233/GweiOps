@@ -1,6 +1,9 @@
 name: saas-billing
 version: 0.1.0
 type: action
+apiVersion: v3
+requires:
+  core: ">=0.1.0 <0.2.0"
 class_name: saasBillingPlugin
 description: 把用量落成账单条目:按账本与 LLM 计量对得上
 capabilities:

@@ -1,6 +1,9 @@
 name: saas-ops
 version: 0.1.0
 type: action
+apiVersion: v3
+requires:
+  core: ">=0.1.0 <0.2.0"
 class_name: saasOpsPlugin
 description: 运营视角:各工作区的开通、套餐、用量与异常
 capabilities:

@@ -1,6 +1,9 @@
 name: saas-onboarding
 version: 0.1.0
 type: action
+apiVersion: v3
+requires:
+  core: ">=0.1.0 <0.2.0"
 class_name: saasOnboardingPlugin
 description: 新实例开一个工作区:建租户、给 owner、落开通记录
 capabilities:

@@ -1,6 +1,9 @@
 name: saas-catalog
 version: 0.1.0
 type: action
+apiVersion: v3
+requires:
+  core: ">=0.1.0 <0.2.0"
 class_name: saasCatalogPlugin
 description: 可安装的插件与版本清单:谁能装、装哪个版本
 capabilities:

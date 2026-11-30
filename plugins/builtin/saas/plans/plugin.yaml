@@ -1,6 +1,9 @@
 name: saas-plans
 version: 0.1.0
 type: action
+apiVersion: v3
+requires:
+  core: ">=0.1.0 <0.2.0"
 class_name: saasPlansPlugin
 description: 这个工作区买了什么:能用到哪些能力、哪些有上限
 capabilities:
