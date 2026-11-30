@@ -19,6 +19,19 @@ const filters = computed(() => ({
   ...(resource.value.trim() ? { resource: resource.value.trim() } : {}),
 }))
 
+// 筛选项来自共享的资源清单:服务、服务器都是同一张表里的对象,不是各页各写一遍的字符串。
+const { data: resources } = await useAsyncData('gwei-incident-targets', () =>
+  api.get('/api/resources', { query: {} }),
+)
+
+const targets = computed(() => {
+  const rows = (resources.value?.data?.items ?? []) as { kind?: string; key?: string; slug?: string; name?: string }[]
+  return rows
+    .filter((row) => row.kind === 'service' || row.kind === 'server')
+    .map((row) => String(row.slug || row.key || row.name || ''))
+    .filter(Boolean)
+})
+
 const { data, pending, error, refresh } = await useAsyncData(
   'gwei-incidents',
   () => api.get('/api/incidents', { query: filters.value }),
@@ -100,12 +113,15 @@ function where(row: IncidentRow): string {
       </label>
       <label>
         服务
-        <input v-model="service" placeholder="按服务名筛" />
+        <input v-model="service" list="gwei-targets" placeholder="从资源里选,或手打" />
       </label>
       <label>
         资源
-        <input v-model="resource" placeholder="按资源名筛" />
+        <input v-model="resource" list="gwei-targets" placeholder="从资源里选,或手打" />
       </label>
+      <datalist id="gwei-targets">
+        <option v-for="target in targets" :key="target" :value="target" />
+      </datalist>
     </div>
 
     <p v-if="error" class="error">读取失败:{{ error.message }}</p>
