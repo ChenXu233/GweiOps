@@ -182,9 +182,16 @@ async def register_verify(payload: VerifyDTO, request: Request, response: Respon
             await reg.consume_code(channel, target, "register", payload.code, p)
             pending = await reg.take_activation(channel, target)
             if pending is None:
-                raise reg.RegistrationError("先填密码并获取验证码,再来核验")
-            display_name = pending.display_name or display_name
-            password_hash = pending.password_hash
+                # 没有待激活记录时,核验请求本身带的密码就是密码。
+                # 以前这里直接拒("先填密码再获取验证码"),可没有任何一步会写那条
+                # 记录 —— 结果是注册永远走不通。申请记录只是"提前填好"的优化,
+                # 不是必要条件;密码为空才是真的不能建号。
+                if not payload.password:
+                    raise reg.RegistrationError("先填密码并获取验证码,再来核验")
+                password_hash = ""
+            else:
+                display_name = pending.display_name or display_name
+                password_hash = pending.password_hash
         user, identity = await reg.create_user(
             email=target if channel == "email" else "",
             phone=target if channel == "phone" else "",

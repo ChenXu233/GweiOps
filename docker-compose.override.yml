@@ -51,6 +51,9 @@ services:
       CNB_TOKEN: "${CNB_TOKEN:-}"
       CNB_WEBHOOK_TOKEN: "${CNB_WEBHOOK_TOKEN:-}"
       CNB_NPC_ROLE: "${CNB_NPC_ROLE:-npc/CodeBuddy}"
+      # 9.23 验收要真注册:开注册并用固定验证码,免得依赖邮件/短信通道。
+      REGISTRATION_ENABLED: "${REGISTRATION_ENABLED:-false}"
+      REGISTRATION_TEST_CODE: "${REGISTRATION_TEST_CODE:-}"
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: gwei
