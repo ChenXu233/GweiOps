@@ -180,6 +180,26 @@ class CNBAdapter(PluginBase):
                 "url": result.get("html_url") or result.get("url") or "",
             }
 
+        if task == "mention_npc":
+            try:
+                result = await self.mention_npc(
+                    args["repo"],
+                    int(args["number"]),
+                    str(args.get("prompt") or ""),
+                    bool(args.get("is_pull")),
+                    bool(args.get("work_mode", True)),
+                )
+            except CNBError as exc:
+                if exc.not_applied:
+                    raise EffectNotApplied(str(exc)) from exc
+                raise
+            return {
+                "handle": str(result.get("id") or result.get("comment_id") or ""),
+                "url": result.get("html_url") or result.get("url") or "",
+                # 构建号跟着这次派发一起回:报告里说的"动了哪一次构建"就是它。
+                "build": str(result.get("build") or ""),
+            }
+
         if task == "open_pull":
             return await self._open_pull(client, args)
 
