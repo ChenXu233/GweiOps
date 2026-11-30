@@ -198,7 +198,10 @@ async def register_verify(payload: VerifyDTO, request: Request, response: Respon
             display_name=display_name,
             password=payload.password,
             password_hash=password_hash,
-            role_key=p.default_role,
+            # 不传角色:让建号那边按"这次有没有建工作区"决定 ——
+            # 建了自己的工作区就是 owner,落进别人的工作区才是 default_role。
+            # 这里传 default_role 会把刚建的那个工作区的所有者降成只读。
+            role_key="",
             policy=p,
         )
         await reg.drop_activation(channel, target)

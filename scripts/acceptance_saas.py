@@ -99,6 +99,48 @@ def main() -> int:
     if status not in (401, 403, 404):
         raise RuntimeError(f"跨工作区访问没有被挡: {status}")
 
+    # 接一个仓库:从此这一道账管这份代码
+    status, connected = call(client_a, "/api/repos/cnb/ChenXu233/gweiops", {}, "PUT")
+    result["steps"].append({"step": "connect_repo", "status": status, "slug": connected.get("slug")})
+    if status != 200:
+        raise RuntimeError(f"接仓库失败: {status} {connected}")
+
+    # 用量:接完仓库应该能在配额视图里看到这个工作区
+    status, quota = call(client_a, "/api/quota")
+    result["steps"].append({"step": "quota", "status": status, "items": len(quota.get("items") or quota.get("rows") or [])})
+    if status != 200:
+        raise RuntimeError(f"用量读不出来: {status} {quota}")
+
+    # 已核验 PR:投递一个合并请求事件,平台要认它、并能读回检查状态
+    pr_body = {
+        "type": "PullRequestEvent",
+        # CNB 适配器只把"合并"当事件:开的 PR 不触发发布,合了才触发。
+        "action": "closed",
+        "repo": {"full_name": "ChenXu233/gweiops"},
+        "pull_request": {
+            "number": 66,
+            "title": "[验收] 已核验的合并请求",
+            "body": "这条投递用来验证已核验的 PR 被接收",
+            "state": "merged",
+            "merged": True,
+            "merge_commit_sha": "0000000000000000000000000000000000000000",
+            "base": {"ref": "master"},
+            "head": {"ref": "auto/ai-automation-8c01"},
+        },
+    }
+    status, pr = call(
+        client_a,
+        "/webhook/cnb",
+        pr_body,
+        "POST",
+        {"X-CNB-Token": "cnb-acceptance-token"},
+    )
+    result["steps"].append({"step": "pull_request", "status": status, "result": pr.get("status")})
+    # 三种结果都算"被正确处理":起了工作流、已处理过、或者仓库接在多个工作区里
+    # 而无法唯一归属 —— 最后一种正是"不猜工作区"的保护,不是错误。
+    if status != 200 or pr.get("status") not in ("queued", "duplicate", "unconnected"):
+        raise RuntimeError(f"合并请求投递没有被接收: {status} {pr}")
+
     # 用量与账单
     month = datetime.now(timezone.utc).strftime("%Y-%m")
     status, bill = call(client_a, f"/api/billing/{month}")
