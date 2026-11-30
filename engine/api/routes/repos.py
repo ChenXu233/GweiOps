@@ -31,7 +31,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from engine.api.auth import by_of, require, workspace_access
+from engine.api.auth import identity_of, require, workspace_access
 from engine.api.schemas import RepoConnectDTO, RepoSourceDTO, RepoSyncDTO
 from engine.auth import audit
 
@@ -108,7 +108,7 @@ async def connect_repo(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     await audit.record(
         "repo.connect",
-        identity=by_of(request, ""),
+        identity=identity_of(request),
         target=f"{source}/{full_name}",
         detail={"created": created, "tenant": tenant, **synced},
         ip=request.client.host if request.client else "",
@@ -138,7 +138,7 @@ async def pull_repo_issues(source: str, owner: str, name: str, request: Request)
         await session.commit()
     await audit.record(
         "repo.issues.pull",
-        identity=by_of(request, ""),
+        identity=identity_of(request),
         target=f"{source}/{owner}/{name}",
         detail={"tenant": tenant, **result},
         ip=request.client.host if request.client else "",
@@ -161,7 +161,7 @@ async def disconnect_repo(source: str, owner: str, name: str, request: Request) 
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     await audit.record(
         "repo.disconnect",
-        identity=by_of(request, ""),
+        identity=identity_of(request),
         target=f"{source}/{owner}/{name}",
         detail={"removed": removed, "tenant": tenant},
         ip=request.client.host if request.client else "",
@@ -196,7 +196,7 @@ async def attach_repo(
     await reload_project_snapshot()
     await audit.record(
         "repo.attach",
-        identity=by_of(request, ""),
+        identity=identity_of(request),
         target=f"{source}/{owner}/{name}",
         detail={"project": project, "tenant": tenant},
         ip=request.client.host if request.client else "",

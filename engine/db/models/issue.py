@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 from sqlalchemy import (
     String,
     Integer,
@@ -14,6 +15,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from engine.db.base import Base
+
+if TYPE_CHECKING:
+    # 只在类型检查时导入:关系两端互相引用,运行时导入会成环。
+    from engine.db.models.agent_session import AgentSession
+    from engine.db.models.project import Project
 
 # pgvector's Vector type may not be available in all environments (e.g. SQLite for testing).
 # Fall back to a plain Text column so that tests can run without pgvector installed.
@@ -33,7 +39,10 @@ class Issue(Base):
     # 迁移 020 给这张表加了非空的租户列并挂了隔离策略;模型缺这一列,写入就必然撞非空约束。
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     github_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("projects.id"))
+    # 断开仓库时议题留着,所以它不再必挂项目 —— 归哪段代码由仓库全名与 topic 记着。
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id"), nullable=True
+    )
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
