@@ -74,3 +74,12 @@ class CNBConfig:
     @property
     def token(self) -> str:
         return self._settings.token
+
+    # NPC 派发用到的两项:角色名与模型。手写代理类不会自动透出新字段。
+    @property
+    def npc_role(self) -> str:
+        return self._settings.npc_role
+
+    @property
+    def npc_model(self) -> str:
+        return self._settings.npc_model

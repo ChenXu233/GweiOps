@@ -15,7 +15,7 @@ import json
 import logging
 from typing import Any, Dict
 
-from engine.change_unit import EffectNotApplied
+from engine.change_unit import Effect, EffectNotApplied, Window
 from engine.harness.workspace import Source as WorkspaceSource
 from engine.ingest.events import EventError, event as normalized_event, header_value
 from engine.ingest.source import IssuePage, IssueRef
@@ -90,6 +90,41 @@ class CNBAdapter(PluginBase):
             logger.info("latest build unreadable: %s", exc)
         sn = str(build.get("sn") or build.get("build_id") or build.get("id") or "")
         return {**(comment if isinstance(comment, dict) else {}), "build": sn}
+
+    # -- 可逆性:窗口与验证 ----------------------------------------
+
+    async def window(self, effect: Effect, handle: str | None) -> Window:
+        """这个效果此刻还撤得回来吗。
+
+        评论与 NPC 派发都是"删掉就恢复原样";PR 一旦合并就撤不回来——那是另一次变更。
+        """
+        if self.client is None:
+            return Window(source="client 未就绪")
+        if effect.capability == "pr.open":
+            if not handle:
+                return Window(unbounded=True, source="pull_open")
+            pull = await self.client.get_pull(str(effect.args.get("repo") or ""), int(handle))
+            if pull is None:
+                return Window(source="PR 已不存在")
+            if pull.get("merged") or pull.get("state") == "merged":
+                return Window(source="已经合并")
+            return Window(unbounded=True, source="pull_open")
+        return Window(unbounded=True, source="comment_present")
+
+    async def verify(self, effect: Effect, handle: str) -> tuple[bool, Dict[str, Any]]:
+        """落地之后它真的在吗。"""
+        if self.client is None:
+            raise EffectNotApplied("没配 CNB_TOKEN:验不了")
+        repo = str(effect.args.get("repo") or "")
+        if effect.capability == "pr.open":
+            pull = await self.client.get_pull(repo, int(handle))
+            state = (pull or {}).get("state")
+            return state == "open", {"pull": int(handle), "state": state}
+        number = int(effect.args.get("issue_number") or effect.args.get("number") or 0)
+        data = await self.client.get_comment(
+            repo, number, int(handle), is_pull=bool(effect.args.get("is_pull"))
+        )
+        return data is not None, {"comment_id": int(handle), "found": data is not None}
 
     # -- Webhook:验签与归一化 --------------------------------------
 

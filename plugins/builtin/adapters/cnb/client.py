@@ -107,6 +107,25 @@ class CNBClient:
         path = f"/{repo}/-/issues/{issue_number}/comments{query}"
         return await self._json("POST", path, json={"body": body}) or {}
 
+    async def get_comment(
+        self,
+        repo: str,
+        issue_number: int,
+        comment_id: int,
+        *,
+        is_pull: bool = False,
+    ) -> dict[str, Any] | None:
+        """按 id 找一条评论。可逆性判定要知道"它还在不在"。"""
+        query = "?type=pr" if is_pull else ""
+        data = await self._json(
+            "GET", f"/{repo}/-/issues/{issue_number}/comments{query}"
+        )
+        rows = data if isinstance(data, list) else (data or {}).get("list") or []
+        for row in rows:
+            if str(row.get("id")) == str(comment_id):
+                return row
+        return None
+
     async def delete_comment(
         self, repo: str, comment_id: int, *, is_pull: bool = False
     ) -> None:

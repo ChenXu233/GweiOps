@@ -648,6 +648,12 @@ async def _apply_effects_impl(
             "verdict": outcome.verdict,
             "handle": outcome.handle,
             "reason": outcome.reason,
+            # 下游回传的构建号(CNB 的 sn 等):报告要能说清"动的是哪一次构建"。
+            **(
+                {"build": str(outcome.facts["build"])}
+                if (outcome.facts or {}).get("build")
+                else {}
+            ),
         }
         # PR 开出之后才谈得上“验没验过”:把真实检查读回来,结论跟着这一条走。
         # 观察窗:执行成功不等于稳定。等过一段时间再验一次,失败就撤。
