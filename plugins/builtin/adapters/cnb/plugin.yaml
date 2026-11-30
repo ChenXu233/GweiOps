@@ -9,16 +9,27 @@ capabilities:
   - webhook.verify
   - comment.create
   - pr.open
+  - npc.dispatch
 
 tasks:
   comment.create: create_comment
   pr.open: open_pull
+  npc.dispatch: mention_npc
 
 effects:
   # CNB 上议题评论和 PR 评论是两个地址(?type=pr),所以 is_pull 要进参数
   comment.create:
     label: 在议题 / 合并请求上发一条评论
     execute: { task: create_comment, args: [repo, issue_number, body, is_pull] }
+    undo: { task: delete_comment, kind: symmetric }
+    window: { read: comment_present }
+    verify:
+      - { query: comment_exists, expect: "true" }
+  # NPC 是一次"叫人来干":发一条评论,撤销就是删掉那条评论。
+  # 带 `--work-mode` 时 NPC 才能改代码、开 PR —— 那才是它从出口落地的路径。
+  npc.dispatch:
+    label: 叫 NPC 角色接手这件事
+    execute: { task: mention_npc, args: [repo, number, prompt, is_pull] }
     undo: { task: delete_comment, kind: symmetric }
     window: { read: comment_present }
     verify:
@@ -39,6 +50,8 @@ config:
     - CNB_WEB_BASE_URL
     - CNB_TOKEN
     - CNB_WEBHOOK_HEADER
+    - CNB_NPC_ROLE
+    - CNB_NPC_MODEL
 
 # 预留位:要用 CNB 时把这里改成 true,或用 PLUGINS_ENABLED 打开。
 default_enabled: false

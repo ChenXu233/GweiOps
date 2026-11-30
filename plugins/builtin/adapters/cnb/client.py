@@ -130,6 +130,39 @@ class CNBClient:
             json={"head": head, "base": base, "title": title, "body": body},
         ) or {}
 
+    async def mention_npc(
+        self,
+        repo: str,
+        number: int,
+        prompt: str,
+        *,
+        is_pull: bool = False,
+        work_mode: bool = True,
+    ) -> dict[str, Any]:
+        """@ 一下 NPC 角色:它接的是"改这件事",不是"聊两句"。
+
+        work_mode 的口径由 npc.npc_mention 统一拼,这里只负责发出去。
+        """
+        from .npc import npc_mention
+
+        body = npc_mention(
+            prompt,
+            role=self._config.npc_role,
+            model=self._config.npc_model,
+            work_mode=work_mode,
+        )
+        return await self.create_comment(repo, number, body, is_pull=is_pull)
+
+    async def latest_build(self, repo: str) -> dict[str, Any]:
+        """最近一次构建:报告里带回来的构建号就是它的 sn。"""
+        data = await self._json("GET", f"/{repo}/-/build/list", params={"page": 1, "page_size": 1})
+        if isinstance(data, dict):
+            for key in ("list", "items", "builds"):
+                rows = data.get(key)
+                if isinstance(rows, list) and rows:
+                    return rows[0]
+        return {}
+
     async def close_pull(self, repo: str, number: int) -> None:
         await self._request("PATCH", f"/{repo}/-/pulls/{number}", json={"state": "closed"})
 

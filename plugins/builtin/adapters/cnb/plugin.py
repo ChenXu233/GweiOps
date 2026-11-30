@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 from typing import Any, Dict
 
 from engine.change_unit import EffectNotApplied
@@ -22,6 +23,8 @@ from engine.plugin_manager.base import PluginBase
 
 from .client import CNBClient, CNBError
 from .config import CNBConfig
+
+logger = logging.getLogger(__name__)
 
 SOURCE = "cnb"
 
@@ -60,6 +63,33 @@ class CNBAdapter(PluginBase):
 
     async def execute_task(self, task: str, params: Dict[str, Any]) -> Dict[str, Any]:
         return {"status": "error", "message": f"Unknown task: {task}"}
+
+    async def mention_npc(
+        self,
+        repo: str,
+        number: int,
+        prompt: str,
+        is_pull: bool = False,
+        work_mode: bool = True,
+    ) -> Dict[str, Any]:
+        """叫 NPC 角色接手:一条评论,带不带工作模式决定它能不能真的改。"""
+        if self.client is None:
+            raise EffectNotApplied("没配 CNB_TOKEN:叫不了 NPC")
+        comment = await self.client.mention_npc(
+            repo,
+            int(number),
+            str(prompt or ""),
+            is_pull=bool(is_pull),
+            work_mode=bool(work_mode),
+        )
+        # 叫完人立刻回一次构建号:报告要能说"这次动的是哪一次构建",而不是只有一句"已派发"。
+        build = {}
+        try:
+            build = await self.client.latest_build(repo)
+        except Exception as exc:  # noqa: BLE001 - 查不到构建不影响"已经叫了人"
+            logger.info("latest build unreadable: %s", exc)
+        sn = str(build.get("sn") or build.get("build_id") or build.get("id") or "")
+        return {**(comment if isinstance(comment, dict) else {}), "build": sn}
 
     # -- Webhook:验签与归一化 --------------------------------------
 

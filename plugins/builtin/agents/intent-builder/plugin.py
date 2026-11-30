@@ -172,6 +172,37 @@ class IntentBuilder(PluginBase):
                 }
             )
 
+        # CNB 上还有一条路:平台自己改不了(没有可提交的补丁)时,叫 NPC 角色接手。
+        # 它带 `--work-mode` 才真的能改;这一步本身是一个可撤销的单元(撤销=删掉那条评论),
+        # 它产出的改动仍旧走 PR,不绕过账本。
+        if (
+            str(signal.get("source") or "") == "cnb"
+            and not committable
+            and signal.get("repo")
+            and int(signal.get("issue_number") or 0) > 0
+        ):
+            from plugins.builtin.adapters.cnb.npc import npc_prompt
+
+            effects.append(
+                {
+                    "capability": "npc.dispatch",
+                    "args": {
+                        "repo": signal.get("repo", ""),
+                        "number": int(signal.get("issue_number") or 0),
+                        "prompt": npc_prompt(
+                            repo=str(signal.get("repo") or ""),
+                            item={
+                                "number": signal.get("issue_number"),
+                                "title": signal.get("title", ""),
+                                "body": signal.get("detail") or signal.get("body") or "",
+                            },
+                            instruction=str(analysis.get("reply") or "")[:600],
+                        ),
+                        "is_pull": False,
+                    },
+                }
+            )
+
         return {
             "summary": f"针对 {signal.get('title', '')} 提出 {len(patches)} 个候选补丁" if patches
                        else f"针对 {signal.get('title', '')} 给出回评",

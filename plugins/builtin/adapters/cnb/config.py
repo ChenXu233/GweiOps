@@ -22,6 +22,16 @@ class CNBSettings(BaseModel):
         description="Webhook 共享令牌:CNB 投递时带的密钥,必须一致;不填就拒收投递",
         json_schema_extra={"expose": "never"},
     )
+    npc_role: str = Field(
+        "npc/CodeBuddy",
+        description="CNB 上的 NPC 角色名:评论里 @ 它才有人干活",
+        json_schema_extra={"expose": "always"},
+    )
+    npc_model: str = Field(
+        "",
+        description="指定 NPC 用哪个模型;留空用角色自己的默认",
+        json_schema_extra={"expose": "always"},
+    )
     webhook_header: str = Field(
         "X-Cnb-Token",
         description="投递令牌所在的请求头名;按你的 CNB Webhook 配置填",
