@@ -201,7 +201,7 @@ def test_registry_without_matching_target_raises():
     provider = FakeProvider()
     provider.tenant, provider.binding = "tenant-a", "target-a"
     reg = _registry_for(provider)
-    with pytest.raises(LookupError, match="available"):
+    with pytest.raises(LookupError, match="没有服务"):
         asyncio.run(apply(_unit_with_capability(tenant="tenant-z", binding="target-z"), reg))
 
 

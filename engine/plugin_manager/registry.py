@@ -867,27 +867,99 @@ class PluginRegistry:
         """
         providers = self._capability_index.get(capability, [])
         matches = self._matching(providers, tenant, binding)
-        matches.extend(self.releases.providers(capability, tenant=tenant, binding=binding, stopped=self._stopped_for(tenant)))
-        matches.sort(key=lambda item: item[1], reverse=True)
-        if not matches and tenant:
-            # 能说到"是这个租户关掉了它",比一句 "No provider" 有用得多
-            stopped = sorted(
-                self._instance_names.get(p.key, "")
-                for p in providers
-                if self._instance_names.get(p.key, "") in self._stopped_for(tenant)
+        matches.extend(
+            self.releases.providers(
+                capability,
+                tenant=tenant,
+                binding=binding,
+                stopped=self._stopped_for(tenant),
             )
-            if stopped:
-                raise LookupError(
-                    f"能力 {capability} 在租户 {tenant!r} 上被关掉了:"
-                    f"{', '.join(n for n in stopped if n)};在插件页把它打开,"
-                    "或走别的目标"
-                )
+        )
+        matches.sort(key=lambda item: item[1], reverse=True)
+        if not matches:
+            hint = self._missing_provider_hint(capability, tenant=tenant, binding=binding)
+            if hint:
+                raise LookupError(hint)
         return self._choose(
             matches,
             capability,
             tenant,
             binding,
             available=self.capability_bindings(capability),
+        )
+
+    def _capability_declared_by(self, capability: str) -> list[str]:
+        """谁声明了这个能力。
+
+        发现到的清单、直接 register() 进来的实例(进程外代理、手工挂的替身)、
+        制品目录里的发布都算:"没有发现到它"不等于"没人声明它"。
+        """
+        return sorted(
+            {
+                name
+                for name, (manifest, _reason) in self._skipped.items()
+                if capability in manifest.capabilities
+            }
+            | {
+                record.manifest.name
+                for _, record in sorted(self.releases.records.items())
+                if capability in record.manifest.capabilities
+            }
+            | {
+                self._instance_names.get(key, "")
+                for key, manifest in self._manifests.items()
+                if capability in manifest.capabilities
+            }
+            | {
+                name
+                for name, discovered in self._available.items()
+                if capability in discovered.manifest.capabilities
+            }
+            - {""}
+        )
+
+    def _missing_provider_hint(self, capability: str, *, tenant: str, binding: str) -> str:
+        """解析不到时,说清"是谁把路堵了",而不是丢一句 available=[]。
+
+        三条判据都取自本类既有状态,不新增"这个能力本该由谁提供"的推断;都没命中
+        就返回空串,让调用方原样报空。顺序按"谁先挡住了":
+        部署没提供 → 这个租户关掉了 → 没有服务这个 (租户, 目标) 的实例。
+        """
+        declared = self._capability_declared_by(capability)
+        if not declared:
+            return ""
+
+        def named(names: list[str]) -> str:
+            return ", ".join(sorted({name for name in names if name}))
+
+        # 部署级挡住的:发现到了、注册了,但这个部署决定不提供它。
+        hidden: dict[str, str] = {}
+        for name in declared:
+            if name in self._available:
+                manifest = self._available[name].manifest
+                if not self._platform_available(manifest):
+                    hidden[name] = self._decision_reason(manifest)
+            elif name in self._skipped:
+                hidden[name] = self._skipped[name][1]
+        if hidden:
+            why = "; ".join(f"{name}: {reason}" for name, reason in sorted(hidden.items()))
+            return (
+                f"能力 {capability} 在这个部署里没有提供者:{named(list(hidden))} 没装上"
+                f"({why});改部署配置(PLUGINS_ENABLED 或控制台的部署级启停)后重试"
+            )
+
+        stopped = self._stopped_for(tenant)
+        off_tenant = [name for name in declared if name in stopped]
+        if off_tenant:
+            return (
+                f"能力 {capability} 在租户 {tenant!r} 上被关掉了:{named(off_tenant)};"
+                "在插件页把它打开,或走别的目标"
+            )
+
+        return (
+            f"能力 {capability} 没有服务 tenant={tenant!r} binding={binding!r} 的实例:"
+            f"声明它的是 {named(declared)},(租户, 目标) 里没有这一个;"
+            "检查 binding 与资源目标,不要在别人的目标上代跑"
         )
 
     def _matching(

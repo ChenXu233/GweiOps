@@ -73,7 +73,7 @@ def test_resolve_prefers_exact_target_over_priority():
 
 def test_resolve_never_falls_back_to_another_target():
     reg = _registry_with_two_targets()
-    with pytest.raises(LookupError, match="available"):
+    with pytest.raises(LookupError, match="没有服务"):
         reg.resolve("compose.scale", tenant="tenant-c", binding="target-c")
 
 
@@ -97,7 +97,7 @@ def test_run_capability_without_target_has_nobody_to_call():
     这里不按优先级挑一个:挑中的那个会拿别人的账去动别人的环境。
     """
     reg = _registry_with_two_targets()
-    with pytest.raises(LookupError, match="available"):
+    with pytest.raises(LookupError, match="没有服务"):
         asyncio.run(reg.run_capability("compose.scale", {}))
 
 
@@ -164,3 +164,114 @@ def test_get_by_manifest_name_when_unique():
     reg = PluginRegistry()
     reg.register(_manifest("compose", "compose.scale", "scale"), FakePlugin("a"))
     assert reg.get("compose").tag == "a"
+
+
+# ---------------------------------------------------------------------------
+# 解析不到时的话要说得清"是谁把路堵了"
+# ---------------------------------------------------------------------------
+
+
+def _registry_with_declared_but_unloaded(tmp_path, monkeypatch) -> PluginRegistry:
+    """sensor-agent 发现到了、但这个部署没提供它 —— 与真机上"感知未执行"同一个形状。"""
+    plugin_dir = tmp_path / "sensor"
+    plugin_dir.mkdir()
+    (plugin_dir / "plugin.yaml").write_text(
+        "\n".join(
+            [
+                "name: sensor-agent",
+                "version: 2.0.0",
+                "type: agent",
+                "description: 感知",
+                "class_name: FakePlugin",
+                "capabilities:",
+                "- issue.llm_analysis",
+                "tasks:",
+                "  issue.llm_analysis: analyze",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PLUGINS_ENABLED", "unrelated-plugin")
+    reg = PluginRegistry()
+    reg.discover(builtin_dir=tmp_path)
+    return reg
+
+
+def _registry_with_skipped(tmp_path) -> PluginRegistry:
+    """清单声明了只能在别的部署档跑 —— 装不上要说得出为什么,而不是凭空消失。"""
+    plugin_dir = tmp_path / "cloud-only"
+    plugin_dir.mkdir()
+    (plugin_dir / "plugin.yaml").write_text(
+        "\n".join(
+            [
+                "name: cloud-sensor",
+                "version: 2.0.0",
+                "type: agent",
+                "description: 只给 saas",
+                "class_name: FakePlugin",
+                "deployments: [saas]",
+                "capabilities:",
+                "- issue.llm_analysis",
+                "tasks:",
+                "  issue.llm_analysis: analyze",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    reg = PluginRegistry()
+    reg.discover(builtin_dir=tmp_path)
+    return reg
+
+
+def test_missing_capability_names_the_plugin_the_deployment_hid(tmp_path, monkeypatch):
+    """档位不符的插件也要点名:它确实声明了这个能力,只是装在这里跑不了。"""
+    from engine.shared.config import config
+
+    monkeypatch.setattr(config.settings, "deployment_mode", "selfhost")
+    reg = _registry_with_skipped(tmp_path)
+    with pytest.raises(LookupError) as exc:
+        reg.resolve("issue.llm_analysis", tenant="acme")
+    message = str(exc.value)
+    assert "这个部署里没有提供者" in message
+    assert "cloud-sensor" in message
+    assert "saas" in message
+
+
+def test_missing_capability_names_the_whitelist_that_hid_the_plugin(tmp_path, monkeypatch):
+    """部署级关着时,报的是这个部署没提供谁、为什么,而不是一句 available=[]。"""
+    reg = _registry_with_declared_but_unloaded(tmp_path, monkeypatch)
+    with pytest.raises(LookupError) as exc:
+        reg.resolve("issue.llm_analysis", tenant="acme")
+    message = str(exc.value)
+    assert "这个部署里没有提供者" in message
+    assert "sensor-agent" in message
+    assert "PLUGINS_ENABLED" in message
+
+
+def test_missing_capability_names_the_tenant_that_switched_it_off():
+    reg = PluginRegistry()
+    reg.register(_manifest("sensor-agent", "issue.llm_analysis", "analyze"), FakePlugin("s"))
+    reg.set_tenant_decisions("acme", {"sensor-agent": False})
+    with pytest.raises(LookupError, match="在租户 'acme' 上被关掉了:sensor-agent"):
+        reg.resolve("issue.llm_analysis", tenant="acme")
+    assert reg.resolve("issue.llm_analysis", tenant="other").tag == "s"
+
+
+def test_missing_capability_points_at_the_target_that_does_not_match():
+    reg = PluginRegistry()
+    reg.register(
+        _manifest("compose", "compose.scale", "scale"),
+        FakePlugin("a", tenant="tenant-a", binding="target-a"),
+    )
+    with pytest.raises(LookupError) as exc:
+        reg.resolve("compose.scale", tenant="tenant-a", binding="target-b")
+    message = str(exc.value)
+    assert "binding='target-b'" in message
+    assert "compose" in message
+
+
+def test_capability_nobody_declares_keeps_the_plain_answer():
+    """没人声明这个能力时不要编一个提供者出来 —— 空列表就是事实。"""
+    reg = _registry_with_two_targets()
+    with pytest.raises(LookupError, match="available"):
+        reg.resolve("nobody.claims.this")
