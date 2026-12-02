@@ -8,3 +8,9 @@ frontend/packages/core/mock/**
 
 # 示例配置：占位符密码，如 POSTGRES_PASSWORD=changeme_please
 *.example
+
+# 本地 compose 覆盖与验收脚本：令牌是本机占位值，真实凭据走 .env / 密钥仓库（见 Issue #32 同类处理）
+docker-compose.override.yml
+deploy/alertmanager/**
+scripts/acceptance_*.py
+deploy/grpc-plugin-demo/README.md
