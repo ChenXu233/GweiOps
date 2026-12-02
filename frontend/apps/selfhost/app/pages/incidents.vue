@@ -50,7 +50,7 @@ type IncidentRow = {
   exhausted?: boolean
 }
 
-const items = computed<IncidentRow[]>(() => (data.value?.data?.items ?? []) as IncidentRow[])
+const items = computed<IncidentRow[]>(() => (data.value?.items ?? []) as IncidentRow[])
 
 const statusMeta: Record<string, { label: string; cls: string }> = {
   open: { label: '还没收口', cls: 'chip-warn' },
