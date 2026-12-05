@@ -26,7 +26,7 @@ RUN if [ -n "$APT_MIRROR" ]; then \
     libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# 构建上下文为仓库根（见 docker-compose*.yml / .github/workflows/build.yml）
+# 构建上下文为仓库根（见 docker-compose*.yml / .cnb.yml）
 COPY engine/pyproject.toml ./
 RUN if [ -n "$PIP_INDEX_URL" ]; then \
         pip install --no-cache-dir --index-url "$PIP_INDEX_URL" --prefix=/install .; \

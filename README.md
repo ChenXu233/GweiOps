@@ -218,8 +218,8 @@ tag 名与 `latest` 各打一份。拉取地址(`<org>/<repo>` 全小写):
 docker login docker.cnb.cool -u cnb -p <访问令牌>
 ```
 
-镜像只按 tag 发布,`master` 上的每次提交不进制品库。GitHub 侧另有 `build.yml` 把同样的镜像推到
-`ghcr.io/<org>/<repo>`(`-web` 后缀给前端)。
+镜像只按 tag 发布,`master` 上的每次提交不进制品库。构建与部署都在 CNB 流水线里,GitHub 只保留
+发 release 的 workflow。
 
 ## 文档
 
