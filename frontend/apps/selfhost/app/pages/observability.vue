@@ -68,8 +68,10 @@ function sortedLabels(row: MetricRow): Array<[string, string]> {
       title="指标观测"
       description="引擎、插件和 LLM 计量写进收集器的当前值,摊开就是引擎此刻的样子。"
     >
-      <template #actions>
+      <template #meta>
         <span class="eyebrow hidden sm:inline">{{ total }} 序列 · {{ groupCount }} 组</span>
+      </template>
+      <template #actions>
         <button class="btn-outline btn-sm" :disabled="refreshing" @click="refresh">
           <AppIcon name="refresh" :size="13" :class="refreshing ? 'animate-spin' : ''" />
           {{ refreshing ? '读取中…' : '刷新' }}

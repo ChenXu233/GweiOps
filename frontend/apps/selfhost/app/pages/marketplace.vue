@@ -63,30 +63,35 @@ async function installBundle(release: string) {
       title="插件"
       description="引擎只负责编排，监控、金丝雀、通知都由插件提供。"
     >
+      <template #meta>
+        <span class="eyebrow">{{ pluginError || (loading && !plugins.length) ? '数量未知' : availableVisibleCount + ' / ' + visiblePlugins.length + ' 可用' }}</span>
+      </template>
       <template #actions>
-        <div class="flex items-center gap-3">
-          <span class="eyebrow">{{ pluginError || (loading && !plugins.length) ? '数量未知' : availableVisibleCount + ' / ' + visiblePlugins.length + ' 可用' }}</span>
-          <button
-            class="btn-ghost inline-flex items-center gap-1.5 text-[12px]"
-            :disabled="!canManage || toggling === '*'"
-            :title="canManage ? '重新扫描插件目录' : gap.message"
-            @click="rescan"
-          >
-            <AppIcon name="refresh" :size="13" :class="toggling === '*' ? 'animate-spin' : ''" />
-            {{ toggling === '*' ? '扫描中…' : '重扫描' }}
-          </button>
-        </div>
+        <button
+          class="btn-outline btn-sm"
+          :disabled="!canManage || toggling === '*'"
+          :title="canManage ? '重新扫描插件目录' : gap.message"
+          @click="rescan"
+        >
+          <AppIcon name="refresh" :size="13" :class="toggling === '*' ? 'animate-spin' : ''" />
+          {{ toggling === '*' ? '扫描中…' : '重扫描' }}
+        </button>
       </template>
     </PageHeader>
 
-    <div class="flex items-start gap-3 rounded-panel border border-line bg-well/50 px-5 py-4">
-      <AppIcon name="shield-check" :size="15" class="mt-0.5 text-ink-faint" />
-      <p class="text-[12px] leading-relaxed text-ink-soft">
-        <span class="font-medium text-ink">发现不等于启用，启用分两层。</span>
-        上面那层是部署:这个平台提不提供它（改环境变量或清单）。下面那层是这个租户选没选它——租户只能在自己的集合里选，
-        开不了平台关掉的插件。只有两层都成立的插件才会真的动手。
+    <!-- 「发现 ≠ 启用」是这一页唯一需要先讲清的事,但它不该占一整块面板:
+         收进页头说明里的一句话,真要细看再展开。 -->
+    <details class="group rounded-card border border-line bg-well/40 px-4 py-2.5">
+      <summary class="flex cursor-pointer list-none items-center gap-2 text-[12px] text-ink-soft">
+        <AppIcon name="shield-check" :size="14" class="text-ink-faint" />
+        <span>发现不等于启用:平台提供一层,租户再选一层,两层都成立才会真的动手。</span>
+        <AppIcon name="chevron-down" :size="13" class="ml-auto text-ink-faint transition-transform group-open:rotate-180" />
+      </summary>
+      <p class="mt-2 border-t border-line pt-2 text-[12px] leading-relaxed text-ink-soft">
+        上面那层是部署:这个平台提不提供它(改环境变量或清单)。下面那层是这个租户选没选它——
+        租户只能在自己的集合里选,开不了平台关掉的插件。
       </p>
-    </div>
+    </details>
 
     <ApiRequestError
       v-if="pluginError"

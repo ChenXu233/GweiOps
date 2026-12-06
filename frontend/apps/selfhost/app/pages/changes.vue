@@ -141,22 +141,25 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       title="变更账本"
       description="每一次改变都是一条可回滚的事件，不是一个被覆盖的字段。"
     >
-      <template #actions>
+      <template #meta>
         <span class="eyebrow">{{ error || (loading && !items.length) ? '数量未知' : total + ' 条记录' }}</span>
+      </template>
+      <template #actions>
         <button class="btn-outline btn-sm" :disabled="loading" @click="refresh()">
           <AppIcon name="refresh" :size="13" :class="loading ? 'animate-spin' : ''" />
           刷新
         </button>
-        <!-- 回滚是危险动作:AI 只出判断,按钮仍然由人来按。 -->
-        <AiHandOff
-          :goal="`看一遍当前的变更账本(筛选:${filter}),判断哪几条该回滚、哪几条可以先留着;不要替我执行回滚`"
-          :context="{ page: 'changes', filter: filter, items: items.slice(0, 20).map((row) => ({ id: row.id, capability: row.capability, verdict: row.verdict, binding: row.binding, reason: row.reason })) }"
-          label="让 AI 判断"
-        />
       </template>
     </PageHeader>
 
-    <div class="no-scrollbar flex items-center gap-1 overflow-x-auto pb-1">
+    <!-- 回滚是危险动作:AI 只出判断,按钮仍然由人来按。 -->
+    <AiHandOff
+      :goal="`看一遍当前的变更账本(筛选:${filter}),判断哪几条该回滚、哪几条可以先留着;不要替我执行回滚`"
+      :context="{ page: 'changes', filter: filter, items: items.slice(0, 20).map((row) => ({ id: row.id, capability: row.capability, verdict: row.verdict, binding: row.binding, reason: row.reason })) }"
+      label="让 AI 判断"
+    />
+
+    <div class="tabs no-scrollbar overflow-x-auto">
       <button class="tab" :class="filter === 'all' ? 'tab-active' : ''" @click="filter = 'all'">
         全部
         <span class="num font-mono text-[11px] opacity-60">{{ error || (loading && !items.length) ? '—' : items.length }}</span>

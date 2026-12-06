@@ -507,12 +507,16 @@ const sections = computed(() => {
           <span class="eyebrow ml-auto">RELEASE</span>
         </div>
 
-        <div class="border-b border-line/60 px-5 py-4">
-          <p class="text-[12px] text-ink-soft">
-            每个仓库按「出厂默认 → 部署环境 → 租户默认 → 仓库行」逐键合并;下面已显示合并后的生效值,
-            留空的项不产生覆盖。发布模式 off = 合并只记报告,compose = 走发布管道。
+        <!-- 合并规则要讲,但不必永远摊开:默认一行,点开看细节 -->
+        <details class="group border-b border-line px-5 py-3">
+          <summary class="flex cursor-pointer list-none items-center gap-2 text-[12px] text-ink-soft">
+            <span>配置按「出厂默认 → 部署环境 → 租户默认 → 仓库行」逐键合并,留空的项不产生覆盖。</span>
+            <AppIcon name="chevron-down" :size="13" class="ml-auto shrink-0 text-ink-faint transition-transform group-open:rotate-180" />
+          </summary>
+          <p class="mt-2 text-[12px] leading-relaxed text-ink-soft">
+            下面显示的是合并后的生效值。发布模式 off = 合并只记报告,compose = 走发布管道。
           </p>
-        </div>
+        </details>
 
         <div v-if="releaseLoading && !release" class="px-5 py-6">
           <div class="h-4 w-48 skeleton" />
@@ -681,14 +685,22 @@ const sections = computed(() => {
           </span>
         </div>
 
-        <div class="border-b border-line/60 px-5 py-4">
+        <div class="border-b border-line px-5 py-3">
           <p class="text-[12px] text-ink-soft">
-            注册默认关闭,自部署与 SaaS 都按这个开关走。现在生效的方式:
-            <span class="font-mono">{{ regPolicy?.methods.join(', ') || '—' }}</span>
+            现在生效的方式:
+            <span class="font-mono text-ink">{{ regPolicy?.methods.join(', ') || '—' }}</span>
             <span v-if="regPolicy?.oidc.available">,统一身份已配好</span>。
-            核验通道(邮件 / 短信)在下方「系统配置」的 email / sms 里填;没配通道时注册会如实拒绝,
-            不会静默跳过核验。
           </p>
+          <details class="group mt-1.5">
+            <summary class="flex cursor-pointer list-none items-center gap-1.5 text-[12px] text-ink-faint hover:text-ink-soft">
+              <span>核验通道没配时注册会怎样?</span>
+              <AppIcon name="chevron-down" :size="12" class="transition-transform group-open:rotate-180" />
+            </summary>
+            <p class="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
+              注册默认关闭,自部署与 SaaS 都按这个开关走。核验通道(邮件 / 短信)在下方「系统配置」的
+              email / sms 里填;没配通道时注册会如实拒绝,不会静默跳过核验。
+            </p>
+          </details>
         </div>
 
         <div class="grid gap-2 px-5 py-4 sm:grid-cols-2">
