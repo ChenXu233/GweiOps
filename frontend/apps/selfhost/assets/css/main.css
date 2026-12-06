@@ -1,8 +1,17 @@
 /* ===========================================================================
    既未 · Gwei Ops — 视觉层
-   纸(paper)/ 面板(panel)/ 井(well) 是三层平面,层次靠 1px 描边加极淡阴影,
+
+   三套主题,同一套语义名:
+   - 晨(默认亮色):冷白底 + 一条活跃的品牌色,白天看久了不累,重点靠颜色自己说话
+   - 纸(经典亮色):原来的暖纸底 + 墨色主操作,继续兼容,老用户不换风格
+   - 暗:夜班值守
+
+   平面分三层:纸(paper)/ 面板(panel)/ 井(well),层次靠 1px 描边加极淡阴影,
    不靠重投影。信号色只有四个:lime = 活着且已验证、amber = 等你判断、
    coral = 失控、brand = 可交互。solid 是可反色的大色块。
+
+   控件一律用 .btn / .field / .chip / .tab 这一套,页面里不再手写尺寸和描边 ——
+   手写是「同一个意思长四张脸」的来源。
    =========================================================================== */
 /* ---------------------------------------------------------------------------
    中文:Noto Sans SC 的可变子集,只含这个站点用得到的 937 个字(211KB)。
@@ -23,35 +32,44 @@
 @tailwind utilities;
 
 @layer base {
+  /* ---------------------------------------------------------------------
+     晨:现代亮色。冷白纸面,墨色收敛成蓝黑,主操作用品牌色 —— 页面里唯一
+     一块高饱和的东西就是「可以按的那个」,不用再靠胶囊形状去猜。
+     --------------------------------------------------------------------- */
   :root {
     /* 平面 */
-    --paper: 247 246 242;
+    --paper: 246 247 249;
     --panel: 255 255 255;
-    --panel-2: 252 251 247;
-    --well: 240 239 233;
-    --sunken: 234 233 226;
+    --panel-2: 250 251 253;
+    --well: 240 242 246;
+    --sunken: 234 237 242;
 
     /* 墨 */
-    --ink: 18 18 16;
-    --ink-soft: 96 95 89;
-    --ink-faint: 140 139 130;
+    --ink: 13 17 23;
+    --ink-soft: 86 94 108;
+    --ink-faint: 138 146 160;
 
     /* 线 */
-    --line: 233 231 223;
-    --line-soft: 242 240 234;
-    --line-strong: 214 211 201;
+    --line: 226 230 236;
+    --line-soft: 236 239 244;
+    --line-strong: 203 209 219;
 
     /* 可反色大色块 */
-    --solid: 18 18 16;
-    --solid-ink: 247 246 242;
+    --solid: 13 17 23;
+    --solid-ink: 255 255 255;
 
     /* 语义色 */
-    --brand: 88 78 232;
-    --lime: 214 249 79;
-    --lime-ink: 24 42 4;
-    --amber: 198 134 12;
-    --coral: 214 66 38;
-    --ok: 24 138 78;
+    --brand: 79 70 229;
+    --lime: 190 242 100;
+    --lime-ink: 23 37 6;
+    --amber: 180 83 9;
+    --coral: 220 38 38;
+    --ok: 5 150 105;
+
+    /* 主操作:晨里是品牌色,纸里是墨色 —— 组件只认 --action,不认具体颜色 */
+    --action: 79 70 229;
+    --action-ink: 255 255 255;
+    --action-hover: 67 56 202;
 
     /* 动效:全站只用一条缓动曲线,避免各页面手感不一致 */
     --ease: cubic-bezier(.22, .68, 0, 1);
@@ -60,6 +78,49 @@
     --t-slow: 380ms;
 
     /* 阴影:极淡,只用来把浮起的面从背景里分出来 */
+    --shadow-1: 0 1px 2px rgb(13 17 23 / 0.04), 0 1px 1px rgb(13 17 23 / 0.02);
+    --shadow-2: 0 2px 4px rgb(13 17 23 / 0.05), 0 12px 24px -14px rgb(13 17 23 / 0.16);
+    --shadow-3: 0 24px 56px -18px rgb(13 17 23 / 0.20), 0 6px 16px rgb(13 17 23 / 0.05);
+    --shadow-pop: 0 30px 72px -22px rgb(13 17 23 / 0.28);
+    --surface-sheen: rgb(255 255 255 / 0.7);
+    --panel-glass: 255 255 255;
+    --panel-glass-alpha: 0.86;
+    --edge-light: rgb(255 255 255 / 0.9);
+  }
+
+  /* ---------------------------------------------------------------------
+     纸:经典亮色。原样保留 —— 暖纸底、墨色主操作、lime 点睛。
+     写法是 .theme-classic,与 :root 同级,后写覆盖先写。
+     --------------------------------------------------------------------- */
+  .theme-classic {
+    --paper: 247 246 242;
+    --panel: 255 255 255;
+    --panel-2: 252 251 247;
+    --well: 240 239 233;
+    --sunken: 234 233 226;
+
+    --ink: 18 18 16;
+    --ink-soft: 96 95 89;
+    --ink-faint: 140 139 130;
+
+    --line: 233 231 223;
+    --line-soft: 242 240 234;
+    --line-strong: 214 211 201;
+
+    --solid: 18 18 16;
+    --solid-ink: 247 246 242;
+
+    --brand: 88 78 232;
+    --lime: 214 249 79;
+    --lime-ink: 24 42 4;
+    --amber: 198 134 12;
+    --coral: 214 66 38;
+    --ok: 24 138 78;
+
+    --action: 18 18 16;
+    --action-ink: 247 246 242;
+    --action-hover: 48 48 44;
+
     --shadow-1: 0 1px 2px rgb(18 18 16 / 0.03), 0 8px 20px -12px rgb(18 18 16 / 0.10);
     --shadow-2: 0 2px 6px rgb(18 18 16 / 0.04), 0 20px 40px -18px rgb(18 18 16 / 0.16);
     --shadow-3: 0 24px 56px -18px rgb(18 18 16 / 0.22), 0 6px 16px rgb(18 18 16 / 0.05);
@@ -94,6 +155,10 @@
     --amber: 245 186 62;
     --coral: 255 110 76;
     --ok: 74 222 128;
+
+    --action: 240 239 233;
+    --action-ink: 13 13 15;
+    --action-hover: 255 255 255;
 
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.30), 0 10px 24px -14px rgb(0 0 0 / 0.55);
     --shadow-2: 0 2px 8px rgb(0 0 0 / 0.34), 0 22px 46px -20px rgb(0 0 0 / 0.66);
@@ -141,7 +206,7 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgb(var(--line));
+    background: rgb(var(--line-strong));
     border: 3px solid rgb(var(--paper));
     border-radius: 9999px;
   }
@@ -174,8 +239,7 @@
      --------------------------------------------------------------------- */
   .panel {
     @apply rounded-panel border;
-    border-color: rgb(var(--line) / 0.7);
-    /* 淡透明 + 轻模糊:底下的暖光会透上来一点,像卡片在反光 */
+    border-color: rgb(var(--line));
     background-color: rgb(var(--panel-glass) / var(--panel-glass-alpha));
     -webkit-backdrop-filter: blur(12px) saturate(115%);
     backdrop-filter: blur(12px) saturate(115%);
@@ -189,7 +253,7 @@
 
   .panel-inset {
     @apply rounded-card border bg-well/70;
-    border-color: rgb(var(--line-soft) / 0.9);
+    border-color: rgb(var(--line-soft));
   }
 
   /* 可交互面板:悬停时抬起一像素并加深阴影 */
@@ -201,15 +265,28 @@
   .panel-lift:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-2);
-    border-color: rgb(var(--line-strong) / 0.8);
+    border-color: rgb(var(--line-strong));
+  }
+
+  /* 分区头:面板里那一行标题。全站同一个位置、同一种字号,不再各页手写 */
+  .panel-head {
+    @apply flex items-center gap-2 border-b border-line px-5 py-3;
+  }
+
+  .panel-head > h2 {
+    @apply text-[13px] font-semibold leading-none;
+  }
+
+  .panel-body {
+    @apply p-5;
   }
 
   /* 页面底噪:两团几乎看不见的色雾,给纯色背景一点纵深 */
   .app-bg {
     background-image:
-      linear-gradient(180deg, rgb(255 255 255 / 0.6) 0%, rgb(255 255 255 / 0) 42%),
-      radial-gradient(1100px 520px at 8% -10%, rgb(var(--brand) / 0.07), transparent 62%),
-      radial-gradient(900px 460px at 96% 0%, rgb(var(--lime) / 0.12), transparent 64%);
+      linear-gradient(180deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0) 42%),
+      radial-gradient(1100px 520px at 8% -10%, rgb(var(--brand) / 0.05), transparent 62%),
+      radial-gradient(900px 460px at 96% 0%, rgb(var(--lime) / 0.10), transparent 64%);
     /* 锚在视口而不是内容盒:短页面和长页面看到的是同一层光 */
     background-attachment: fixed;
     background-repeat: no-repeat;
@@ -238,30 +315,52 @@
   }
 
   .page-title {
-    @apply text-[26px] font-semibold leading-none tracking-tightest;
+    @apply text-[24px] font-semibold leading-none tracking-tightest;
   }
 
   .page-desc {
-    @apply mt-2 text-[12.5px] leading-relaxed text-ink-soft;
+    @apply mt-2 max-w-[64ch] text-[12.5px] leading-relaxed text-ink-soft;
+  }
+
+  /* 表单标签:输入框上面那行小字。全站一种,不再各页混用 eyebrow / 11.5px */
+  .label {
+    @apply mb-1.5 block text-[12px] font-medium leading-none text-ink-soft;
+  }
+
+  .hint {
+    @apply text-[11.5px] leading-relaxed text-ink-faint;
   }
 
   /* ---------------------------------------------------------------------
-     控件
+     控件:圆角统一 10px,不再是胶囊。胶囊在密集界面里像一堆药丸,
+     读不出「哪个是主要动作」;方一点的按钮让颜色去承担主次。
      --------------------------------------------------------------------- */
   .btn {
-    @apply inline-flex h-9 select-none items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex h-9 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-3.5 text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40;
   }
 
+  /* 主操作:一屏里应该只有一个。颜色由主题决定(--action),形状全站一致 */
   .btn-solid {
-    @apply btn bg-ink text-paper hover:bg-ink/85;
+    @apply btn text-[rgb(var(--action-ink))];
+    background-color: rgb(var(--action));
+  }
+
+  .btn-solid:hover {
+    background-color: rgb(var(--action-hover));
+  }
+
+  /* 次操作:有描边、看得见但不抢 */
+  .btn-outline {
+    @apply btn border border-line bg-panel text-ink hover:border-line-strong hover:bg-well;
+  }
+
+  /* 第三档:同一组里不重要的那个(取消、收起、复制) */
+  .btn-secondary {
+    @apply btn border border-line bg-well/60 text-ink-soft hover:bg-well hover:text-ink;
   }
 
   .btn-ghost {
     @apply btn text-ink-soft hover:bg-well hover:text-ink;
-  }
-
-  .btn-outline {
-    @apply btn border border-line bg-panel text-ink hover:border-ink/25 hover:bg-well;
   }
 
   .btn-danger {
@@ -269,23 +368,48 @@
   }
 
   .btn-icon {
-    @apply inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-well hover:text-ink;
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-control text-ink-soft transition-colors hover:bg-well hover:text-ink;
   }
 
   .btn-sm {
     @apply h-8 px-3 text-[12px];
   }
 
+  .btn-xs {
+    @apply h-7 px-2.5 text-[11.5px];
+  }
+
+  .btn-lg {
+    @apply h-10 px-5 text-[13.5px];
+  }
+
+  /* 分段筛选:一组互斥选项。整条轨是底,选中的那块是面 —— 不再是满屏胶囊 */
+  .tabs {
+    @apply inline-flex items-center gap-0.5 rounded-control border border-line bg-well/60 p-0.5;
+  }
+
   .tab {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-well hover:text-ink;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-[7px] px-2.5 py-1.5 text-[12px] font-medium text-ink-soft transition-colors hover:text-ink;
   }
 
   .tab-active {
-    @apply bg-ink text-paper hover:bg-ink hover:text-paper;
+    @apply bg-panel text-ink shadow-sm;
   }
 
   .field {
-    @apply h-9 w-full rounded-control border border-line bg-panel px-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand/60;
+    @apply h-9 w-full rounded-control border border-line bg-panel px-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand disabled:cursor-not-allowed disabled:bg-well/60 disabled:text-ink-faint;
+  }
+
+  /* 多行输入与下拉:和 .field 同一套描边与字号,只是高度不固定 */
+  .field-area {
+    @apply w-full resize-y rounded-control border border-line bg-panel px-3 py-2 text-[13px] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand disabled:cursor-not-allowed disabled:bg-well/60 disabled:text-ink-faint;
+  }
+
+  .field-select {
+    @apply field cursor-pointer appearance-none bg-no-repeat pr-8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a92a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.6rem center;
+    background-size: 14px 14px;
   }
 
   .kbd {
@@ -304,11 +428,12 @@
   }
 
   .nav-link-active {
-    @apply bg-ink text-paper;
+    @apply bg-well text-ink;
+    box-shadow: inset 2px 0 0 rgb(var(--brand));
   }
 
   .nav-link-active:hover {
-    @apply bg-ink text-paper;
+    @apply bg-well text-ink;
   }
 
   .nav-section {
@@ -322,16 +447,17 @@
   .tile,
   .stat {
     @apply rounded-tile border p-[18px];
-    border-color: rgb(var(--line) / 0.55);
-    background-color: rgb(var(--panel-glass) / calc(var(--panel-glass-alpha) - 0.08));
+    border-color: rgb(var(--line));
+    background-color: rgb(var(--panel-glass) / calc(var(--panel-glass-alpha) - 0.04));
     -webkit-backdrop-filter: blur(10px) saturate(112%);
     backdrop-filter: blur(10px) saturate(112%);
     box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-1);
     background-image: linear-gradient(180deg, var(--surface-sheen), transparent 46%);
   }
 
+  /* 状态标签:只读的一小块状态,圆角小一点,和按钮区分开 */
   .chip {
-    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line bg-well px-2 py-0.5 text-[11.5px] font-medium text-ink-soft;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line bg-well px-1.5 py-0.5 text-[11.5px] font-medium leading-tight text-ink-soft;
   }
 
   .chip-ok {
@@ -355,7 +481,42 @@
   }
 
   .hairline {
-    @apply border-b border-line/70;
+    @apply border-b border-line;
+  }
+
+  /* ---------------------------------------------------------------------
+     提示条:全站四种,不再各页手写 border + bg + 字号
+     --------------------------------------------------------------------- */
+  .callout {
+    @apply flex items-start gap-2 rounded-card border px-3.5 py-2.5 text-[12.5px] leading-relaxed;
+  }
+
+  .callout > svg {
+    @apply mt-[1px];
+  }
+
+  .callout-body {
+    @apply min-w-0 flex-1;
+  }
+
+  .callout-title {
+    @apply font-medium;
+  }
+
+  .callout-note {
+    @apply border-line bg-well/60 text-ink-soft;
+  }
+
+  .callout-warn {
+    @apply border-amber/30 bg-amber/5 text-ink-soft;
+  }
+
+  .callout-bad {
+    @apply border-coral/30 bg-coral/5 text-coral;
+  }
+
+  .callout-ok {
+    @apply border-ok/30 bg-ok/5 text-ink-soft;
   }
 
   /* ---------------------------------------------------------------------
@@ -381,6 +542,15 @@
     backdrop-filter: blur(20px) saturate(180%);
   }
 
+  /* 弹层遮罩:全站一种浓度,不再各页 25/30/40 混用 */
+  .overlay {
+    @apply fixed inset-0 z-50 bg-ink/30 backdrop-blur-[2px];
+  }
+
+  .dialog {
+    @apply panel relative w-full max-w-[480px] p-5 shadow-float;
+  }
+
   /* ---------------------------------------------------------------------
      启动画面:首屏还没水合时看到的这一屏。
      服务端直出,不依赖 JS;挂载后淡出。动效在 prefers-reduced-motion 下缩掉。
@@ -391,7 +561,8 @@
   }
 
   .boot-mark {
-    @apply relative grid h-[72px] w-[72px] place-items-center rounded-[24px] bg-ink text-paper;
+    @apply relative grid h-[72px] w-[72px] place-items-center rounded-[20px] text-[rgb(var(--action-ink))];
+    background-color: rgb(var(--action));
     box-shadow: var(--shadow-3);
     animation: boot-breathe 2.8s cubic-bezier(.45, 0, .55, 1) infinite;
   }
@@ -418,7 +589,7 @@
     content: '';
     position: absolute;
     inset: -9px;
-    border-radius: 30px;
+    border-radius: 26px;
     padding: 2.5px;
     background: conic-gradient(
       from 90deg,

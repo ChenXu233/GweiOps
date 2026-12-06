@@ -370,8 +370,9 @@ async function onSave(name: string) {
 }
 
 const themes = [
-  { key: 'light' as const, icon: 'sun', label: '亮色', hint: '纸面底色，白天看' },
-  { key: 'dark' as const, icon: 'moon', label: '暗色', hint: '夜里值守时看' },
+  { key: 'light' as const, icon: 'sun', label: '晨', hint: '冷白底,主操作用品牌色' },
+  { key: 'classic' as const, icon: 'palette', label: '纸', hint: '原来的暖纸底与墨色按钮' },
+  { key: 'dark' as const, icon: 'moon', label: '暗', hint: '夜里值守时看' },
   { key: 'system' as const, icon: 'system', label: '跟随系统', hint: '跟着系统切换' },
 ]
 

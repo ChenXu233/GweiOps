@@ -25,6 +25,12 @@ export default <Partial<Config>>{
         sunken: 'rgb(var(--sunken) / <alpha-value>)',
         solid: 'rgb(var(--solid) / <alpha-value>)',
         'solid-ink': 'rgb(var(--solid-ink) / <alpha-value>)',
+        // 主操作色:晨里是品牌色,纸里是墨色,暗里是浅色。组件只认 action。
+        action: {
+          DEFAULT: 'rgb(var(--action) / <alpha-value>)',
+          ink: 'rgb(var(--action-ink) / <alpha-value>)',
+          hover: 'rgb(var(--action-hover) / <alpha-value>)',
+        },
         ink: {
           DEFAULT: 'rgb(var(--ink) / <alpha-value>)',
           soft: 'rgb(var(--ink-soft) / <alpha-value>)',
@@ -74,11 +80,12 @@ export default <Partial<Config>>{
       },
       letterSpacing: { tightest: '-0.035em' },
       borderRadius: {
-        // 圆润的节奏:外壳 24 / 分区 18 / 小块 16 / 控件 14
-        panel: '24px',
-        card: '18px',
-        tile: '16px',
-        control: '14px',
+        // 收敛的节奏:外壳 16 / 分区 12 / 小块 12 / 控件 10。
+        // 原来 24/18/16/14 太圆,和胶囊按钮叠在一起像一堆药丸,读不出主次。
+        panel: '16px',
+        card: '12px',
+        tile: '12px',
+        control: '10px',
       },
       boxShadow: {
         panel: 'var(--shadow-1)',
