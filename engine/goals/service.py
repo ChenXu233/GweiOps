@@ -81,7 +81,9 @@ async def tenant_context(request: Request, slug: str) -> tuple[Tenant, int, int]
         )
         latest = await session.scalar(
             select(Incident)
-            .where(Incident.tenant_id == tenant.id)
+            # 事故按租户 slug 落库(incidents.tenant),不是 tenant_id:拿 id 比较会
+            # AttributeError,首屏 /api/bootstrap 直接 500。
+            .where(Incident.tenant == tenant.slug)
             .order_by(Incident.started_at.desc())
             .limit(1)
         )

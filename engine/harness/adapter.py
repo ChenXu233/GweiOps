@@ -138,6 +138,41 @@ def _read_report(workspace: Path) -> dict[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
+_STARTUP_ERROR_MARKERS = (
+    "not found",
+    "Permission denied",
+    "No such file",
+    "cannot connect",
+    "Connection refused",
+    "command not found",
+    "Traceback (most recent call last)",
+)
+
+
+def _looks_like_startup_error(text: str) -> bool:
+    """像不像"命令根本没起来",而不是 agent 在说话。"""
+    return any(marker in text for marker in _STARTUP_ERROR_MARKERS)
+
+
+def _stderr_hint(lines: list[str]) -> str:
+    """从 stderr 里挑一句能当失败原因的。
+
+    一条命令的启动错误通常很短("/bin/sh: docker: not found");agent 的推理
+    长篇大论写在 stderr 里,那是过程,不是原因。所以先按错误特征找,找不到时只在
+    整段都短(<=400 字符)的情况下原样带上 —— 否则宁可不带。
+    """
+    for line in reversed(lines):
+        text = line.strip()
+        if not text:
+            continue
+        if text.startswith("/bin/") or _looks_like_startup_error(text):
+            return text
+    joined = "\n".join(lines).strip()
+    if joined and len(joined) <= 400:
+        return joined
+    return ""
+
+
 def _fallback_report(result: HarnessResult) -> dict[str, Any]:
     """没交报告也要有个交代。
 
@@ -165,8 +200,12 @@ def _fallback_report(result: HarnessResult) -> dict[str, Any]:
             "report_missing": True,
         }
 
-    err_tail = (result.stderr or "").strip().splitlines()[-8:]
-    lines = out[-8:] + (["[stderr]"] + err_tail if err_tail else [])
+    err_tail = [line.strip() for line in (result.stderr or "").splitlines() if line.strip()]
+    # stderr 是启动器自己的话术:dsh 这类 agent 会把整段推理写进去。原样贴进回评,
+    # 等于把"它怎么想的"当成"发生了什么"发到别人的仓库里。只留真正像失败的那一行
+    # (或者整段本来就短、像一句错误);完整尾巴进 failure,给控制台与日志。
+    hint = _stderr_hint(err_tail)[:300]
+    lines = out[-8:] + ([hint] if hint else [])
     reason = "超时" if result.timed_out else f"退出码 {result.exit_code}"
     return {
         "source": "harness",
@@ -175,6 +214,7 @@ def _fallback_report(result: HarnessResult) -> dict[str, Any]:
         "counts": {},
         "exhausted": result.timed_out,
         "report_missing": True,
+        "failure": {"reason": reason, "stderr_tail": err_tail[-20:]},
     }
 
 

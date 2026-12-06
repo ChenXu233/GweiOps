@@ -151,6 +151,39 @@ class TestConsole:
         _drop_tenant_rows(slug)
         assert sorted(r["source"] for r in repos) == ["github", "gitlab"]
 
+    def test_a_legacy_repo_row_is_still_a_repo(self, client):
+        """早于项目这一级的仓库行没有 parent_id;列表不能把它当成项目漏掉。"""
+        import uuid
+
+        import sqlalchemy as sa
+        from sqlalchemy.orm import Session
+
+        from engine.db.models import Project, Tenant
+
+        slug = f"ws-{uuid.uuid4().hex[:8]}"
+        engine = sa.create_engine(os.environ["GWEI_TEST_DATABASE_URL"])
+        try:
+            with Session(engine) as db:
+                tenant = Tenant(slug=slug, name="老数据")
+                db.add(tenant)
+                db.flush()
+                db.add(
+                    Project(
+                        tenant_id=tenant.id,
+                        parent_id=None,
+                        slug="github-acme-legacy",
+                        source="github",
+                        name="acme/legacy",
+                    )
+                )
+                db.commit()
+        finally:
+            engine.dispose()
+
+        repos = client.get(f"/api/workspaces/{slug}/repos").json()
+        _drop_tenant_rows(slug)
+        assert [r["name"] for r in repos] == ["acme/legacy"]
+
     def test_repos_carry_their_project(self, client):
         """仓库上面还有项目:每行说清自己属于谁,范围闸的中间档才立得住。"""
         import uuid

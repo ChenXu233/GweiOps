@@ -106,6 +106,20 @@ async def connect(
         select(Project).where(Project.tenant_id == tenant_id, Project.slug == slug)
     )
     if found is not None:
+        # 早于项目这一级建出来的仓库行没有 parent_id。它确实是仓库(来源不为空),
+        # 但所有按 parent_id 认仓库的列表都会漏掉它;再接入一次就把归属补上。
+        # 有 parent 的行一个字都不动 —— 幂等仍成立。
+        if found.parent_id is None:
+            if not project.strip():
+                parent = await _project_row(session, tenant_id, project_slug_of(full_name))
+            else:
+                parent = await _project_row(
+                    session, tenant_id, _SLUG_PART.sub("-", project.strip())
+                )
+            if parent is not None and parent.id != found.id:
+                found.parent_id = parent.id
+                await session.flush()
+                logger.info("接入仓库 %s:%s 补上了项目归属", full_name, parent.slug)
         return found, False
 
     if not project.strip():

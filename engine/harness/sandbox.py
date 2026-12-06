@@ -34,6 +34,7 @@ import json
 import logging
 import os
 import shlex
+import signal
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -125,6 +126,58 @@ class SandboxError(WorkspaceError):
     """沙箱没起来、跑不了、或者临时用不了。都带一句人能读的原因。"""
 
 
+def _kill_tree(proc: asyncio.subprocess.Process) -> None:
+    """杀掉整棵进程树:POSIX 上按进程组,其它平台至少杀掉直接子进程。"""
+    if os.name == "posix":
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            return
+        except (ProcessLookupError, PermissionError):
+            pass
+    try:
+        proc.kill()
+    except ProcessLookupError:
+        pass
+
+
+async def _run_quiet(*args: str) -> bytes:
+    """跑一条只读命令,失败与噪声都不要。"""
+    proc = await asyncio.create_subprocess_exec(
+        *args,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    out, _ = await proc.communicate()
+    return out or b""
+
+
+async def _stop_stray_containers(incident_id: str) -> None:
+    """超时收尾:停掉带着这一场事故号、还活着的 harness 容器。
+
+    容器归 dockerd 管,不在引擎的进程组里,杀 sh 与 docker CLI 都停不掉它。
+    只认平台自己写进环境的 `GWEI_INCIDENT_ID`;没有 docker、没有这个变量、
+    查询失败都安静过去 —— 收尾是补刀,不是主路径。
+    """
+    if not incident_id:
+        return
+    needle = f"GWEI_INCIDENT_ID={incident_id}".encode()
+    try:
+        running = await _run_quiet("docker", "ps", "-q")
+    except OSError:
+        return
+    for cid in running.decode().split():
+        try:
+            env = await _run_quiet("docker", "inspect", "--format", "{{json .Config.Env}}", cid)
+        except OSError:
+            return
+        if needle not in env:
+            continue
+        try:
+            await _run_quiet("docker", "stop", "-t", "5", cid)
+        except OSError:
+            return
+
+
 # ---------------------------------------------------------------------------
 # local —— 一条命令,就在这台机器上
 # ---------------------------------------------------------------------------
@@ -162,20 +215,27 @@ class LocalSandbox:
     ) -> SandboxResult:
         root = Path(handle)
         resolved = command.replace("{workspace}", str(root))
+        # 独立进程组:超时要杀的是整棵树,不只是 /bin/sh 这一层。命令常写成
+        # `docker run ...`,只杀 sh 的话 docker CLI 死了、容器还在跑。
+        popen_extra = {"start_new_session": True} if os.name == "posix" else {}
         proc = await asyncio.create_subprocess_shell(
             resolved,
             cwd=str(root),
             env={**os.environ, **env},
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            **popen_extra,
         )
         timed_out = False
         try:
             out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
         except asyncio.TimeoutError:
             timed_out = True
-            proc.kill()
+            _kill_tree(proc)
             out, err = await proc.communicate()
+            # 容器由 dockerd 管,不在这个进程组里;按平台自己写进环境的
+            # GWEI_INCIDENT_ID 把它找出来停掉,别留一个没人收的 agent 在跑。
+            await _stop_stray_containers(env.get("GWEI_INCIDENT_ID", ""))
 
         report_path = root / REPORT_NAME
         report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {}

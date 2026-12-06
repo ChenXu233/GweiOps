@@ -11,7 +11,7 @@ import logging
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from engine.api.schemas import (
     ProjectDTO,
@@ -199,7 +199,9 @@ async def list_repos(request: Request) -> list[RepoDTO]:
                 func.max(Issue.created_at).label("last_activity"),
             )
             .outerjoin(Issue, Issue.project_id == Project.id)
-            .where(Project.parent_id.is_not(None))
+            # 仓库 = 有 parent 的子行;老数据里可能只剩 source 不为空这一条线索
+            # (项目行的 source 恒为空串)。两条任一成立都当仓库列出来。
+            .where(or_(Project.parent_id.is_not(None), Project.source != ""))
             .group_by(Project.id)
             .order_by(Project.created_at)
         )

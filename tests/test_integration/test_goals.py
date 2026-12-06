@@ -133,6 +133,40 @@ def test_missing_permission_becomes_a_trackable_admin_request():
     assert "admin_requests" in isolated_tables()
 
 
+def test_setup_verification_reads_incidents_by_tenant_slug(monkeypatch):
+    """事故按 slug 落库。按 tenant_id 查会 AttributeError —— 首屏 /api/bootstrap 直接 500。"""
+    from engine.db.models import Incident
+    from engine.goals import service as goals_service
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+
+    async def run():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        async with factory() as session:
+            session.add(Tenant(id=uuid.uuid4(), slug="acme", name="Acme"))
+            session.add(
+                Incident(
+                    id="inc-acme",
+                    tenant="acme",
+                    status="closed",
+                    verification={"status": "passed", "pr": {"created": True}},
+                )
+            )
+            await session.commit()
+        monkeypatch.setattr(goals_service, "async_session_factory", factory)
+        request = SimpleNamespace(scope={})
+        tenant_row, repos, issues = await goals_service.tenant_context(request, "acme")
+        await engine.dispose()
+        return tenant_row, repos, issues, request.scope.get("setup_verification")
+
+    tenant_row, repos, issues, verification = asyncio.run(run())
+    assert tenant_row.slug == "acme"
+    assert repos == 0 and issues == 0
+    assert verification["status"] == "passed"
+
+
 def test_goal_api_returns_declared_plan_and_persistent_admin_request(monkeypatch):
     planner = GoalPlanner(parse_goal(_manifest()), _Facts())
     tenant = Tenant(id=uuid.uuid4(), slug="acme", name="Acme")

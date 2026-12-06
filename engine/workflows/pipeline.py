@@ -962,11 +962,13 @@ async def _with_pr_evidence(report: dict, payload: dict, incident_id: str) -> di
         from engine.change_unit import create_ledger
 
         rows = await create_ledger().latest(tenant=payload.get("tenant_slug", ""), limit=200)
+        # 账本里的 task 是效果本身的名字(open_pull);能力名是 pr.open。
+        # 拿 task 去比 "pr.open" 会让「人工放行后已经建了 PR」的一轮永远判成没有 PR。
         units = [
             row.get("id")
             for row in rows
             if row.get("incident_id") == incident_id
-            and (row.get("effect") or {}).get("task") == "pr.open"
+            and (row.get("effect") or {}).get("capability") == "pr.open"
             and row.get("verdict") == "kept"
         ]
     created = bool(units)

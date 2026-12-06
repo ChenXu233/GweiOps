@@ -212,10 +212,17 @@ def test_missing_or_failed_checks_never_claim_verified(tmp_path):
 
 
 def test_pr_evidence_requires_both_pr_and_passed_check(monkeypatch):
+    """账本里的效果叫 open_pull,能力才叫 pr.open —— 判定必须看能力。"""
+
     class Ledger:
         async def latest(self, tenant="", limit=100):
             return [
-                {"id": "unit-pr", "incident_id": "wf-pr", "effect": {"task": "pr.open"}, "verdict": "kept"}
+                {
+                    "id": "unit-pr",
+                    "incident_id": "wf-pr",
+                    "effect": {"task": "open_pull", "capability": "pr.open"},
+                    "verdict": "kept",
+                }
             ]
 
     monkeypatch.setattr("engine.change_unit.create_ledger", lambda: Ledger())
@@ -256,6 +263,22 @@ def test_a_failing_harness_says_why(tmp_path):
     )
     assert result.report["summary"].startswith("agent 没跑完(退出码 3)")
     assert "boom" in result.report["summary"]
+
+
+def test_agent_reasoning_in_stderr_is_not_taken_as_the_failure(tmp_path):
+    """stderr 里一整段推理不是失败原因:能进回评的只有像错误的那一句。"""
+    script = (
+        "import sys;"
+        "print('Now, maybe there is another attempt expected after human approval. ' * 12,"
+        " file=sys.stderr);"
+        "raise SystemExit(3)"
+    )
+    result = asyncio.run(
+        run_harness(command=_py(script), workspace=tmp_path / "inc-3d", task="x")
+    )
+    assert result.report["summary"] == "agent 没跑完(退出码 3)"
+    assert "Now, maybe" not in result.report["summary"]
+    assert "Now, maybe" in "\n".join(result.report["failure"]["stderr_tail"])
 
 
 def test_a_hung_harness_is_cut_off_and_said_so(tmp_path):

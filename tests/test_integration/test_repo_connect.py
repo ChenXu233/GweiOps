@@ -146,6 +146,45 @@ class TestConnectWritesOneRow:
         # 一行仓库 + 一行项目,重复接入没有再长出一份
         assert rows == 2
 
+    def test_reconnecting_a_legacy_row_puts_it_back_under_a_project(self, db):
+        """老行没有 parent_id;再接一次要把它接回项目下,而不是当成没接入。"""
+        import asyncio
+
+        import sqlalchemy as sa
+        from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+        from sqlalchemy.pool import NullPool
+
+        from engine.projects.connect import connect
+
+        tenant_id, sync_engine = db
+        url = os.environ["GWEI_TEST_DATABASE_URL"].replace(
+            "postgresql+psycopg", "postgresql+asyncpg"
+        )
+
+        async def run():
+            engine = create_async_engine(url, poolclass=NullPool)
+            factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with factory() as session:
+                row, created = await connect(session, tenant_id, "github", "acme/legacy")
+                await session.commit()
+                repo_id = row.id
+            with sync_engine.begin() as conn:
+                conn.execute(
+                    sa.text("UPDATE projects SET parent_id = NULL WHERE id = :id"),
+                    {"id": repo_id},
+                )
+            async with factory() as session:
+                again, created_again = await connect(session, tenant_id, "github", "acme/legacy")
+                await session.commit()
+                repaired = again.parent_id
+            await engine.dispose()
+            return created, created_again, repaired
+
+        created, created_again, repaired = asyncio.run(run())
+        assert created is True
+        assert created_again is False
+        assert repaired is not None
+
     def test_disconnecting_leaves_the_ledger_alone(self, db):
         import asyncio
 

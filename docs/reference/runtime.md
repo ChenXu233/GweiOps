@@ -359,7 +359,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - 交进去:工作区里的 `task.md`(信号、仓库与基线分支、出口地址**与认证方式**、报告路径),以及环境变量 `GWEI_EXIT_URL`、`GWEI_TOKEN`、`GWEI_INCIDENT_ID`、`GWEI_REPORT`、`GWEI_TENANT`、`GWEI_BINDING`。
 - CNB 大载荷走 `GWEI_SANDBOX_OBJECT_STORAGE_*` 配置的 S3 兼容存储:输入用单键 GET 签名地址,报告与改动包用单键 PUT 签名地址,沙箱不接触桶凭据。`GWEI_SANDBOX_CACHE_ENABLED` 可开启按代码包 SHA-256 寻址的缓存,`GWEI_SANDBOX_CACHE_TTL_S` 控制有效期;内容变化或过期都重新上传。`GWEI_SANDBOX_ARTIFACT_RETENTION_S` 控制构建链接与报告保留期,过期返回 `sandbox.expired=true` 和 `expires_at`,不返回死链。
 - **凭据由平台注入**:存进 `harness-env` scope 的每个键(`PUT /api/settings/scopes/harness-env`)都以大写形式进入引擎进程的环境变量,并额外写成沙箱里的 `.harness-env`(0600,不进工作区改动)。`docker run` 只转发被点名的变量,所以命令里要么逐个 `-e NAME`,要么 `--env-file {workspace}/.harness-env` 一次带进去 —— 用后者,新加的键才不用改命令。已知键(`deepseek_api_key`、`deepseek_base_url`、`model`)在模型里声明了类型与形状,写错在写入时就是 422;控制台「设置 → 插件配置」写的就是 `harness-env` scope,密钥永不回显。
-- 收回来:沙箱里的 `report.json`(`summary` / `steps` / `counts` / `exhausted`),写进[事故](#事故)报告。没交报告也算有报告——退出码与最后几行输出带回去;超时的标 `exhausted`。
+- 收回来:沙箱里的 `report.json`(`summary` / `steps` / `counts` / `exhausted`),写进[事故](#事故)报告。没交报告也算有报告——退出码与最后几行输出带回去;stderr 只挑像启动失败的一行(整段进报告的 `failure.stderr_tail`),不把 agent 的推理当成结论。超时的标 `exhausted`;`local` 沙箱超时会杀整个进程组,并按 `GWEI_INCIDENT_ID` 停掉还在跑的 harness 容器,不留孤儿。
 - **改了什么由平台数**:工作区对着基线比一遍,结果写进报告里的 `diff`;沙箱自报的改动不进 PR。
 - 报告里带 `sandbox`:`{provider, id, url}` 指明本次事故的沙箱。`cnb` 给的是构建号与构建页地址;`local` 给的是进程号。
 - `harness-env.check_command` 声明真实代码检查命令。agent 返回后平台在本地沙箱的改动工作区里独立执行并记录命令、退出码、超时和输出尾部;模型自报测试通过会被覆盖。未配置、非零退出、超时或当前沙箱不支持独立复检都不能算已核验。
