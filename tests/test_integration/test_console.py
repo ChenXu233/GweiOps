@@ -116,6 +116,47 @@ class TestConsole:
         assert row["repos"] == 2
         assert row["sources"] == ["cnb", "github"]
 
+    def test_workspace_counts_repos_not_projects(self, client):
+        """一个项目下挂一个仓库:工作区选择器上只该算一个仓库。"""
+        import uuid
+
+        import sqlalchemy as sa
+        from sqlalchemy.orm import Session
+
+        from engine.db.models import Project, Tenant
+
+        slug = f"ws-{uuid.uuid4().hex[:8]}"
+        engine = sa.create_engine(os.environ["GWEI_TEST_DATABASE_URL"])
+        try:
+            with Session(engine) as db:
+                tenant = Tenant(slug=slug, name="一个项目一个仓库")
+                db.add(tenant)
+                db.flush()
+                parent = Project(
+                    tenant_id=tenant.id, parent_id=None, slug=f"p-{slug}", source="", name="Acme"
+                )
+                db.add(parent)
+                db.flush()
+                db.add(
+                    Project(
+                        tenant_id=tenant.id,
+                        parent_id=parent.id,
+                        source="github",
+                        name="acme/api",
+                        slug="github-acme-api",
+                    )
+                )
+                db.commit()
+        finally:
+            engine.dispose()
+
+        try:
+            data = client.get("/api/workspaces").json()
+        finally:
+            _drop_tenant_rows(slug)
+        row = next(w for w in data["items"] if w["slug"] == slug)
+        assert row["repos"] == 1
+
     def test_repo_identity_is_source_plus_name(self, client):
         """同一仓库名在两个来源上是两份数据:平台侧的数字 id 不是身份。"""
         import uuid

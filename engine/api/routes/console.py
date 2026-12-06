@@ -161,6 +161,9 @@ async def accessible_workspaces(request: Request, *, all_accessible: bool = Fals
             rows = (
                 await session.execute(
                     select(Project.tenant_id, Project.source, func.count(Project.id))
+                    # 项目行不是仓库:只数仓库行(有 parent,或老数据里只剩 source
+                    # 这一条线索)。把项目行也数进去,一个仓库会显示成两个。
+                    .where(or_(Project.parent_id.is_not(None), Project.source != ""))
                     .group_by(Project.tenant_id, Project.source)
                 )
             ).all()
