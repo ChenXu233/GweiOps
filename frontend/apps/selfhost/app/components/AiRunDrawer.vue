@@ -116,11 +116,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           >
             放行这一步
           </button>
-          <button v-if="run.status === 'planned' || run.status === 'paused'" class="btn-secondary btn-sm" @click="emit('act', 'execute')">
+          <button v-if="run.status === 'planned' || run.status === 'paused'" class="btn-outline btn-sm" @click="emit('act', 'execute')">
             {{ run.status === 'paused' ? '继续执行' : '开始执行' }}
           </button>
-          <button v-if="run.status === 'running'" class="btn-secondary btn-sm" @click="emit('act', 'pause')">暂停</button>
-          <button v-if="run.status === 'paused'" class="btn-secondary btn-sm" @click="emit('act', 'resume')">恢复</button>
+          <button v-if="run.status === 'running'" class="btn-outline btn-sm" @click="emit('act', 'pause')">暂停</button>
+          <button v-if="run.status === 'paused'" class="btn-outline btn-sm" @click="emit('act', 'resume')">恢复</button>
           <button
             v-if="!['completed', 'stopped'].includes(run.status)"
             class="btn-outline btn-sm"

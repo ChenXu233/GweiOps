@@ -48,7 +48,7 @@ const sourceLabel: Record<string, string> = {
 
     <template v-if="repo">
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="repos" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">身份</h2>
         </div>

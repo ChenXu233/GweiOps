@@ -341,7 +341,8 @@
 
   /* 主操作:一屏里应该只有一个。颜色由主题决定(--action),形状全站一致 */
   .btn-solid {
-    @apply btn text-[rgb(var(--action-ink))];
+    @apply btn;
+    color: rgb(var(--action-ink));
     background-color: rgb(var(--action));
   }
 
@@ -428,7 +429,7 @@
   }
 
   .nav-link-active {
-    @apply bg-well text-ink;
+    @apply bg-well font-semibold text-ink;
     box-shadow: inset 2px 0 0 rgb(var(--brand));
   }
 

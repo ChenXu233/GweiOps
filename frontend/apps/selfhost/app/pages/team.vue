@@ -371,7 +371,7 @@ onMounted(loadAll)
         <!-- 没有权限时按钮不消失:禁掉并说明缺哪一条,人还能读懂为什么不给点 -->
         <button
           v-if="tab === 'members'"
-          class="btn-solid h-8 px-3 text-[12px]"
+          class="btn-solid btn-sm"
           :disabled="!canManageUsers"
           :title="usersGapTitle"
           @click="inviteOpen = !inviteOpen"
@@ -380,7 +380,7 @@ onMounted(loadAll)
         </button>
         <button
           v-if="tab === 'roles'"
-          class="btn-solid h-8 px-3 text-[12px]"
+          class="btn-solid btn-sm"
           :disabled="!canManageRoles"
           :title="rolesGapTitle"
           @click="newRoleOpen = !newRoleOpen"
@@ -390,7 +390,7 @@ onMounted(loadAll)
       </div>
     </header>
 
-    <div class="flex items-center gap-1 rounded-card border border-line p-1 text-[12px]">
+    <div class="tabs">
       <button
         v-for="t in (['members', 'roles', 'audit'] as const)"
         :key="t"
@@ -413,13 +413,13 @@ onMounted(loadAll)
     <!-- 角色不够时先说清缺哪条,别让人对着一排灰按钮猜 -->
     <p
       v-if="tab === 'members' && !canManageUsers && !error"
-      class="rounded-card border border-amber/40 bg-amber/5 px-3 py-2 text-[12px] text-ink-soft"
+      class="callout callout-warn"
     >
       {{ usersGap.message }} {{ usersGap.next }}
     </p>
     <p
       v-if="tab === 'roles' && !canManageRoles && !error"
-      class="rounded-card border border-amber/40 bg-amber/5 px-3 py-2 text-[12px] text-ink-soft"
+      class="callout callout-warn"
     >
       {{ rolesGap.message }} {{ rolesGap.next }}
     </p>
@@ -433,22 +433,22 @@ onMounted(loadAll)
       >
         <div class="grid gap-3 sm:grid-cols-3">
           <label class="block">
-            <span class="mb-1 block text-[11.5px] text-ink-soft">邮箱</span>
-            <input v-model="invite.email" type="email" required class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
+            <span class="label">邮箱</span>
+            <input v-model="invite.email" type="email" required class="field">
           </label>
           <label class="block">
-            <span class="mb-1 block text-[11.5px] text-ink-soft">名字</span>
-            <input v-model="invite.display_name" type="text" class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
+            <span class="label">名字</span>
+            <input v-model="invite.display_name" type="text" class="field">
           </label>
           <div class="block">
-            <span class="mb-1 block text-[11.5px] text-ink-soft">密码</span>
-            <p class="rounded-card border border-line/70 bg-well/50 px-3 py-2 text-[11.5px] text-ink-soft">
+            <span class="label">密码</span>
+            <p class="callout callout-note">
               由他自己设 —— 邀请链接里不存密码
             </p>
           </div>
         </div>
         <div>
-          <span class="mb-1.5 block text-[11.5px] text-ink-soft">角色</span>
+          <span class="label">角色</span>
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="r in roles"
@@ -469,10 +469,10 @@ onMounted(loadAll)
           <button type="button" class="btn-outline h-7 w-fit px-2.5 text-[11.5px]" @click="copyInviteLink">复制链接</button>
         </div>
         <div class="flex items-center gap-2">
-          <button type="submit" class="btn-solid h-8 px-3 text-[12px]" :disabled="inviteBusy">
+          <button type="submit" class="btn-solid btn-sm" :disabled="inviteBusy">
             {{ inviteBusy ? '发送中…' : '发出邀请' }}
           </button>
-          <button type="button" class="btn-outline h-8 px-3 text-[12px]" @click="inviteOpen = false; inviteLink = ''">关闭</button>
+          <button type="button" class="btn-outline btn-sm" @click="inviteOpen = false; inviteLink = ''">关闭</button>
         </div>
       </form>
 
@@ -485,7 +485,7 @@ onMounted(loadAll)
             <span class="chip">{{ STATE_LABEL[i.state] }}</span>
             <span class="hidden text-[11px] text-ink-faint sm:block">{{ when(i.expires_at) }} 到期</span>
             <button
-              class="btn-outline h-7 px-2 text-[11.5px] text-coral"
+              class="btn-outline btn-xs text-coral"
               :disabled="!canManageUsers || revokingInvite === i.id"
               :title="usersGapTitle"
               @click="revokeInvite(i)"
@@ -524,13 +524,13 @@ onMounted(loadAll)
               class="flex shrink-0 items-center gap-1"
             >
               <button
-                class="btn-outline h-7 px-2 text-[11.5px]"
+                class="btn-outline btn-xs"
                 :disabled="!canManageUsers || memberBusyId === m.id"
                 :title="usersGapTitle"
                 @click="openMemberRoles(m)"
               >角色</button>
               <button
-                class="btn-outline h-7 px-2 text-[11.5px]"
+                class="btn-outline btn-xs"
                 :disabled="!canManageUsers || memberBusyId === m.id"
                 :title="usersGapTitle"
                 @click="toggleStatus(m)"
@@ -538,7 +538,7 @@ onMounted(loadAll)
                 {{ memberBusyId === m.id ? '…' : (m.status === 'active' ? '停用' : '启用') }}
               </button>
               <button
-                class="btn-outline h-7 px-2 text-[11.5px] text-coral"
+                class="btn-outline btn-xs text-coral"
                 :disabled="!canManageUsers || memberBusyId === m.id"
                 :title="usersGapTitle"
                 @click="removeMember(m)"
@@ -546,7 +546,7 @@ onMounted(loadAll)
             </div>
           </div>
           <!-- 行内失败原因:改状态 / 删人失败就写在那一行里面 -->
-          <p v-if="memberRowError[m.id]" class="rounded-card border border-coral/30 bg-coral/5 px-2.5 py-1.5 text-[11.5px] text-coral">
+          <p v-if="memberRowError[m.id]" class="callout callout-bad">
             {{ memberRowError[m.id] }}
           </p>
         </div>
@@ -556,14 +556,14 @@ onMounted(loadAll)
     <!-- 角色 -->
     <section v-else-if="tab === 'roles'" class="grid gap-3 sm:grid-cols-2">
       <form v-if="newRoleOpen" class="panel flex flex-col gap-2 p-4" @submit.prevent="createRole">
-        <input v-model="newRole.key" required placeholder="key(小写,如 oncall)" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
-        <input v-model="newRole.name" required placeholder="显示名" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
-        <input v-model="newRole.description" placeholder="一句话说明" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
+        <input v-model="newRole.key" required placeholder="key(小写,如 oncall)" class="field">
+        <input v-model="newRole.name" required placeholder="显示名" class="field">
+        <input v-model="newRole.description" placeholder="一句话说明" class="field">
         <div class="flex gap-2">
-          <button type="submit" class="btn-solid h-8 px-3 text-[12px]" :disabled="newRoleBusy">
+          <button type="submit" class="btn-solid btn-sm" :disabled="newRoleBusy">
             {{ newRoleBusy ? '创建中…' : '创建' }}
           </button>
-          <button type="button" class="btn-outline h-8 px-3 text-[12px]" @click="newRoleOpen = false">取消</button>
+          <button type="button" class="btn-outline btn-sm" @click="newRoleOpen = false">取消</button>
         </div>
         <p v-if="roleError" class="text-[11.5px] text-coral">{{ roleError }}</p>
         <p class="text-[11px] text-ink-faint">建完在卡片上勾权限。</p>
@@ -594,7 +594,7 @@ onMounted(loadAll)
 
     <!-- 审计 -->
     <section v-else class="flex flex-col gap-1.5">
-      <div v-if="!canReadAudit" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
+      <div v-if="!canReadAudit" class="callout callout-bad p-4">
         <p class="font-medium">没有审计查看权限</p>
         <p class="mt-1 leading-relaxed">当前账号缺少 audit.read 权限，请联系工作区管理员开通。</p>
       </div>
@@ -664,10 +664,10 @@ onMounted(loadAll)
 
         <p v-if="memberError" class="mt-2 text-[11.5px] text-coral">{{ memberError }}</p>
         <div class="mt-4 flex items-center gap-2">
-          <button class="btn-solid h-8 px-3 text-[12px]" :disabled="memberBusy" @click="saveMemberRoles">
+          <button class="btn-solid btn-sm" :disabled="memberBusy" @click="saveMemberRoles">
             {{ memberBusy ? '保存中…' : '保存' }}
           </button>
-          <button class="btn-outline h-8 px-3 text-[12px]" @click="memberForRoles = null">取消</button>
+          <button class="btn-outline btn-sm" @click="memberForRoles = null">取消</button>
         </div>
       </div>
     </div>
@@ -680,8 +680,8 @@ onMounted(loadAll)
           <button class="ml-auto text-[12px] text-ink-faint" @click="editing = null">关闭</button>
         </div>
         <div class="mt-3 grid gap-2">
-          <input v-model="draft.name" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
-          <input v-model="draft.description" class="rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong">
+          <input v-model="draft.name" class="field">
+          <input v-model="draft.description" class="field">
         </div>
         <div class="mt-3 grid max-h-[40vh] gap-1 overflow-auto">
           <label
@@ -734,10 +734,10 @@ onMounted(loadAll)
         </p>
         <p v-if="roleError" class="mt-2 text-[11.5px] text-coral">{{ roleError }}</p>
         <div class="mt-4 flex items-center gap-2">
-          <button class="btn-solid h-8 px-3 text-[12px]" :disabled="roleBusy" @click="saveRole">
+          <button class="btn-solid btn-sm" :disabled="roleBusy" @click="saveRole">
             {{ roleBusy ? '保存中…' : '保存' }}
           </button>
-          <button class="btn-outline h-8 px-3 text-[12px]" @click="editing = null">取消</button>
+          <button class="btn-outline btn-sm" @click="editing = null">取消</button>
         </div>
       </div>
     </div>

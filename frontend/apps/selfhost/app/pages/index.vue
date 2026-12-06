@@ -37,8 +37,8 @@ const pillars = [
           <span class="mono-label">GWEI OPS</span>
         </div>
         <div class="flex items-center gap-2">
-          <NuxtLink to="/login" class="btn-ghost h-8 px-3 text-[12.5px]">登录</NuxtLink>
-          <NuxtLink to="/login" class="btn-solid h-8 px-3.5 text-[12.5px]">免费开始</NuxtLink>
+          <NuxtLink to="/login" class="btn-ghost btn-sm">登录</NuxtLink>
+          <NuxtLink to="/login" class="btn-solid btn-sm">免费开始</NuxtLink>
         </div>
       </div>
     </header>
@@ -62,11 +62,11 @@ const pillars = [
         </p>
 
         <div class="mt-7 flex flex-wrap items-center gap-2.5">
-          <NuxtLink to="/login" class="btn-solid h-10 px-5 text-[13px]">
+          <NuxtLink to="/login" class="btn-solid btn-lg">
             免费开始
             <AppIcon name="arrow-right" :size="14" />
           </NuxtLink>
-          <NuxtLink to="/issues" class="btn-outline h-10 px-5 text-[13px]">看演示控制台</NuxtLink>
+          <NuxtLink to="/issues" class="btn-outline btn-lg">看演示控制台</NuxtLink>
         </div>
 
         <div class="mt-14 grid gap-px overflow-hidden rounded-panel bg-line sm:grid-cols-3">

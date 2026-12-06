@@ -98,7 +98,7 @@ async function installBundle(release: string) {
 
     <div
       v-if="actionError"
-      class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral"
+      class="callout callout-bad p-4"
     >
       {{ actionError }}
     </div>
@@ -106,7 +106,7 @@ async function installBundle(release: string) {
     <!-- 没有 plugins.write:先说清缺什么,别让人对着一排灰按钮猜 -->
     <div
       v-if="!canManage && !pluginError"
-      class="panel border-amber/30 bg-amber/5 px-4 py-3 text-[12.5px] text-ink-soft"
+      class="callout callout-warn px-4 py-3"
     >
       {{ gap.message }} {{ gap.next }}
     </div>
@@ -116,7 +116,7 @@ async function installBundle(release: string) {
       :error="bundleError"
       title="拉不到能力包"
     />
-    <div v-if="bundleActionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
+    <div v-if="bundleActionError" class="callout callout-bad p-4">
       {{ bundleActionError }}
     </div>
     <section v-if="bundles.length" class="space-y-3">

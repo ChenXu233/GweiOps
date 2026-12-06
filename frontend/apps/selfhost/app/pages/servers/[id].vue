@@ -174,7 +174,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       />
 
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="server" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">身份与健康</h2>
           <span class="chip ml-auto" :class="healthMeta[health].chip">
@@ -278,7 +278,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       </section>
 
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="key-round" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">连接与终端</h2>
         </div>

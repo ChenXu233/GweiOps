@@ -427,7 +427,7 @@ const sections = computed(() => {
     />
 
     <!-- 读失败说原因 + 重试;写死一句「确认引擎在跑」等于没说 -->
-    <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
+    <div v-if="error" class="callout callout-bad p-4">
       设置没读出来:{{ error }}
       <button class="ml-2 underline" @click="refresh">重试</button>
     </div>
@@ -435,7 +435,7 @@ const sections = computed(() => {
     <!-- 只读的时候把「缺哪条权限」写在页面上,别只把按钮变灰 -->
     <div
       v-if="readOnlyLine && data"
-      class="panel border-amber/30 bg-amber/5 px-4 py-3 text-[12.5px] text-ink-soft"
+      class="callout callout-warn px-4 py-3"
     >
       {{ readOnlyLine }}
     </div>
@@ -447,7 +447,7 @@ const sections = computed(() => {
     <template v-else-if="data">
       <!-- 外观 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="palette" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">外观</h2>
           <span class="eyebrow ml-auto">APPEARANCE</span>
@@ -481,7 +481,7 @@ const sections = computed(() => {
           :key="section.title"
           class="panel overflow-hidden"
         >
-          <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+          <div class="panel-head">
             <AppIcon :name="section.icon" :size="14" class="text-ink-faint" />
             <h2 class="text-[13px] font-semibold">{{ section.title }}</h2>
           </div>
@@ -503,7 +503,7 @@ const sections = computed(() => {
 
       <!-- 发布配置:租户默认与仓库行。生效值兜底展示,填了才产生覆盖 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="rocket" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">发布配置</h2>
           <span class="eyebrow ml-auto">RELEASE</span>
@@ -562,21 +562,21 @@ const sections = computed(() => {
             </div>
             <div v-if="releaseExpanded['*']" class="mt-3 grid gap-2 sm:grid-cols-2">
               <label v-for="(desc, field) in release.fields" :key="field" class="block">
-                <span class="mb-1 block text-[11.5px] text-ink-soft">{{ desc }}</span>
+                <span class="label">{{ desc }}</span>
                 <input
                   :value="releaseDraft('*', field)"
                   @input="setReleaseDraft('*', field, ($event.target as HTMLInputElement).value)"
                   :placeholder="release.tenant_default.values[field] || releaseEffective('*')[field] || ''"
                   :disabled="!canWriteSettings"
                   :title="readOnlyTitle"
-                  class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+                  class="field font-mono text-[12px]"
                   autocomplete="off"
                   spellcheck="false"
                 >
               </label>
               <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
                 <button
-                  class="btn-solid h-8 px-3 text-[12px]"
+                  class="btn-solid btn-sm"
                   :disabled="!canWriteSettings || releaseSaving === '*'"
                   :title="readOnlyTitle"
                   @click="saveReleaseRow('*')"
@@ -613,21 +613,21 @@ const sections = computed(() => {
             </div>
             <div v-if="releaseExpanded[repo]" class="mt-3 grid gap-2 sm:grid-cols-2">
               <label v-for="(desc, field) in release.fields" :key="field" class="block">
-                <span class="mb-1 block text-[11.5px] text-ink-soft">{{ desc }}</span>
+                <span class="label">{{ desc }}</span>
                 <input
                   :value="releaseDraft(repo, field)"
                   @input="setReleaseDraft(repo, field, ($event.target as HTMLInputElement).value)"
                   :placeholder="row.values[field] || row.effective[field] || ''"
                   :disabled="!canWriteSettings"
                   :title="readOnlyTitle"
-                  class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+                  class="field font-mono text-[12px]"
                   autocomplete="off"
                   spellcheck="false"
                 >
               </label>
               <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
                 <button
-                  class="btn-solid h-8 px-3 text-[12px]"
+                  class="btn-solid btn-sm"
                   :disabled="!canWriteSettings || releaseSaving === repo"
                   :title="readOnlyTitle"
                   @click="saveReleaseRow(repo)"
@@ -647,13 +647,13 @@ const sections = computed(() => {
                 placeholder="owner/repo — 给单个仓库加覆盖行"
                 :disabled="!canWriteSettings"
                 :title="readOnlyTitle"
-                class="w-64 rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+                class="field w-64 font-mono text-[12px]"
                 autocomplete="off"
                 spellcheck="false"
                 @keyup.enter="addRepoRow"
               >
               <button
-                class="btn-solid h-8 px-3 text-[12px]"
+                class="btn-solid btn-sm"
                 :disabled="!canWriteSettings"
                 :title="readOnlyTitle"
                 @click="addRepoRow"
@@ -666,7 +666,7 @@ const sections = computed(() => {
 
         <div
           v-if="releaseError"
-          class="mx-5 my-3 rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+          class="mx-5 my-3 callout callout-bad"
         >
           发布配置没读出来:{{ releaseError }}
           <button class="ml-2 underline" @click="loadRelease">重试</button>
@@ -675,7 +675,7 @@ const sections = computed(() => {
 
       <!-- 注册与账号核验:开关、方式、核验通道都在这 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="users" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">注册与账号核验</h2>
           <span class="chip ml-auto">
@@ -695,13 +695,13 @@ const sections = computed(() => {
 
         <div class="grid gap-2 px-5 py-4 sm:grid-cols-2">
           <label v-for="f in REG_FIELDS" :key="f.key" class="block">
-            <span class="mb-1 block text-[11.5px] text-ink-soft">{{ f.label }}</span>
+            <span class="label">{{ f.label }}</span>
             <input
               :value="regDraft[f.key] ?? ''"
               :placeholder="f.hint"
               :disabled="!canWriteSettings"
               :title="readOnlyTitle"
-              class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong disabled:opacity-60"
+              class="field disabled:opacity-60"
               autocomplete="off"
               @input="regDraft[f.key] = ($event.target as HTMLInputElement).value"
             >
@@ -710,7 +710,7 @@ const sections = computed(() => {
 
         <div class="flex items-center gap-2 px-5 pb-4">
           <button
-            class="btn-solid h-8 px-3 text-[12px]"
+            class="btn-solid btn-sm"
             :disabled="regBusy || !canWriteSettings"
             :title="readOnlyTitle"
             @click="saveRegistration"
@@ -720,14 +720,14 @@ const sections = computed(() => {
           <span v-if="regMsg" class="text-[11.5px] text-ink-faint">{{ regMsg }}</span>
         </div>
 
-        <div v-if="regErr" class="mx-5 mb-4 rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral">
+        <div v-if="regErr" class="mx-5 mb-4 callout callout-bad">
           {{ regErr }}
         </div>
       </section>
 
       <!-- 配额:限量按 数量/窗口 声明,用量读已落账的每一笔 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="layers" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">配额</h2>
           <span class="eyebrow ml-auto">QUOTA</span>
@@ -751,13 +751,13 @@ const sections = computed(() => {
 
         <div class="grid gap-2 px-5 py-4 sm:grid-cols-3">
           <label v-for="item in QUOTA_FIELDS" :key="item" class="block">
-            <span class="mb-1 block text-[11.5px] text-ink-soft">{{ item }}</span>
+            <span class="label">{{ item }}</span>
             <input
               :value="quotaDraft[item] ?? ''"
               placeholder="2000/30d"
               :disabled="!canWriteSettings"
               :title="readOnlyTitle"
-              class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+              class="field font-mono text-[12px]"
               autocomplete="off"
               @input="quotaDraft[item] = ($event.target as HTMLInputElement).value"
             >
@@ -766,7 +766,7 @@ const sections = computed(() => {
 
         <div class="flex items-center gap-2 px-5 pb-4">
           <button
-            class="btn-solid h-8 px-3 text-[12px]"
+            class="btn-solid btn-sm"
             :disabled="!canWriteSettings || quotaBusy"
             :title="readOnlyTitle"
             @click="saveQuota"
@@ -775,14 +775,14 @@ const sections = computed(() => {
           <span class="text-[11.5px] text-ink-faint">留空 = 用平台默认</span>
         </div>
 
-        <div v-if="quotaErr" class="mx-5 mb-4 rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral">
+        <div v-if="quotaErr" class="mx-5 mb-4 callout callout-bad">
           {{ quotaErr }}
         </div>
       </section>
 
       <!-- 系统配置:平台自身的运行参数,owner=system,运行期改完即生效 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="shield-check" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">系统配置</h2>
           <span class="eyebrow ml-auto">SYSTEM</span>
@@ -814,7 +814,7 @@ const sections = computed(() => {
             >
               <!-- 主标题用人话(引擎给的说明),字段名退成下方的小字:
                    一屏密钥字段光看 webhook_secret 这种名字,不知道自己在填什么。 -->
-              <span class="mb-1 flex items-center gap-1.5 text-[11.5px] text-ink-soft">
+              <span class="label flex items-center gap-1.5">
                 {{ f.description || f.name }}
                 <span v-if="f.required" class="text-coral">*</span>
               </span>
@@ -824,7 +824,7 @@ const sections = computed(() => {
                 @input="setDraft(s.name, f.name, ($event.target as HTMLTextAreaElement).value)"
                 :placeholder="f.set ? '已设置，留空不修改' : '未设置'"
                 rows="6"
-                class="w-full resize-y rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] leading-relaxed outline-none focus:border-line-strong"
+                class="field-area font-mono text-[12px]"
                 autocomplete="off"
                 spellcheck="false"
               />
@@ -834,7 +834,7 @@ const sections = computed(() => {
                 @input="setDraft(s.name, f.name, ($event.target as HTMLInputElement).value)"
                 :type="f.expose === 'never' ? 'password' : 'text'"
                 :placeholder="f.set ? '已设置，留空不修改' : '未设置'"
-                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+                class="field"
                 autocomplete="off"
               >
               <span class="mt-1 flex items-center gap-2 font-mono text-[10.5px] text-ink-faint">
@@ -857,7 +857,7 @@ const sections = computed(() => {
 
           <div class="mt-3 flex items-center gap-2">
             <button
-              class="btn-solid h-8 px-3 text-[12px]"
+              class="btn-solid btn-sm"
               :disabled="saving === s.name || !canWriteSettings"
               :title="readOnlyTitle"
               @click="onSave(s.name)"
@@ -870,7 +870,7 @@ const sections = computed(() => {
 
         <div
           v-if="scopeErrorText"
-          class="mx-5 my-3 rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+          class="mx-5 my-3 callout callout-bad"
         >
           {{ scopeErrorText }}
         </div>
@@ -882,7 +882,7 @@ const sections = computed(() => {
 
       <!-- 插件配置:每个插件自己的凭据与参数,与系统配置分开 -->
       <section v-if="pluginScopes.length" class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="plugins" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">插件配置</h2>
           <span class="eyebrow ml-auto">PLUGINS</span>
@@ -909,7 +909,7 @@ const sections = computed(() => {
               class="block"
               :class="f.multiline ? 'sm:col-span-2' : ''"
             >
-              <span class="mb-1 flex items-center gap-1.5 text-[11.5px] text-ink-soft">
+              <span class="label flex items-center gap-1.5">
                 {{ f.description || f.name }}
                 <span v-if="f.required" class="text-coral">*</span>
               </span>
@@ -919,7 +919,7 @@ const sections = computed(() => {
                 @input="setDraft(s.name, f.name, ($event.target as HTMLTextAreaElement).value)"
                 :placeholder="f.set ? '已设置，留空不修改' : '未设置'"
                 rows="6"
-                class="w-full resize-y rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] leading-relaxed outline-none focus:border-line-strong"
+                class="field-area font-mono text-[12px]"
                 autocomplete="off"
                 spellcheck="false"
               />
@@ -929,7 +929,7 @@ const sections = computed(() => {
                 @input="setDraft(s.name, f.name, ($event.target as HTMLInputElement).value)"
                 :type="f.expose === 'never' ? 'password' : 'text'"
                 :placeholder="f.set ? '已设置，留空不修改' : '未设置'"
-                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+                class="field"
                 autocomplete="off"
               >
               <span class="mt-1 flex items-center gap-2 font-mono text-[10.5px] text-ink-faint">
@@ -948,7 +948,7 @@ const sections = computed(() => {
 
           <div class="mt-3 flex items-center gap-2">
             <button
-              class="btn-solid h-8 px-3 text-[12px]"
+              class="btn-solid btn-sm"
               :disabled="saving === s.name || !canWriteSettings"
               :title="readOnlyTitle"
               @click="onSave(s.name)"
@@ -961,13 +961,13 @@ const sections = computed(() => {
 
         <div
           v-if="pushWarning"
-          class="mx-5 my-3 rounded-card border border-amber/30 bg-amber/5 px-3 py-2 text-[12px] text-ink-soft"
+          class="mx-5 my-3 callout callout-warn"
         >
           已存下,但没推给插件:{{ pushWarning }}
         </div>
         <div
           v-if="scopeErrorText"
-          class="mx-5 my-3 rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+          class="mx-5 my-3 callout callout-bad"
         >
           {{ scopeErrorText }}
         </div>
@@ -975,7 +975,7 @@ const sections = computed(() => {
 
       <!-- MCP 接入在它自己的页面上:那里要挑资源、勾权限、看工具清单 -->
       <section v-if="hasKeyAccess" class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="key-round" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">MCP 接入</h2>
           <span class="eyebrow ml-auto">AGENT ACCESS</span>

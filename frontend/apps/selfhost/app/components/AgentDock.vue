@@ -124,7 +124,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
           >
             <AppIcon name="list-checks" :size="13" />
           </button>
-          <button class="btn-icon h-7 w-7" aria-label="收起" @click="open = false">
+          <button class="btn-icon" aria-label="收起" @click="open = false">
             <AppIcon name="x" :size="14" />
           </button>
         </header>
@@ -259,14 +259,14 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
           <pre class="mt-1 max-h-24 overflow-auto rounded-card border border-line bg-well px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink-soft">{{ prettyArgs(JSON.stringify(agent.pending.value.args)) }}</pre>
           <div class="mt-2 flex items-center gap-2">
             <button
-              class="btn-solid h-7 px-2.5 text-[11.5px]"
+              class="btn-solid btn-xs"
               :disabled="agent.deciding.value"
               @click="agent.decide(true)"
             >
               {{ agent.deciding.value ? '提交中…' : '允许并执行' }}
             </button>
             <button
-              class="btn-outline h-7 px-2.5 text-[11.5px]"
+              class="btn-outline btn-xs"
               :disabled="agent.deciding.value"
               @click="agent.decide(false)"
             >
@@ -277,7 +277,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
           <!-- 决定失败时卡片留着:卡片消失会让人以为已经执行了 -->
           <p
             v-if="agent.error.value"
-            class="mt-2 rounded-card border border-coral/30 bg-coral/5 px-2 py-1.5 text-[11px] text-coral"
+            class="mt-2 callout callout-bad"
           >
             {{ agent.error.value }}
           </p>
@@ -294,7 +294,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
             :placeholder="allowed ? placeholder : '无使用权限'"
             :disabled="!allowed || agent.busy.value"
             rows="2"
-            class="w-full resize-none rounded-card border border-line bg-well px-2.5 py-2 text-[12.5px] leading-relaxed outline-none focus:border-line-strong disabled:opacity-60"
+            class="field-area resize-none"
             @keydown="onKey"
           />
           <div class="mt-1.5 flex items-center gap-2">

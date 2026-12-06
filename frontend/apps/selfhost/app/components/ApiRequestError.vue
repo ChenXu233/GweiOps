@@ -34,7 +34,7 @@ const next = computed(() => (alreadyExplained.value ? '' : why.value.next))
 </script>
 
 <template>
-  <div class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral" role="alert">
+  <div class="callout callout-bad p-4" role="alert">
     <p class="font-medium">{{ heading }}</p>
     <p class="mt-1 leading-relaxed">{{ body }}</p>
     <p v-if="next" class="mt-1 leading-relaxed">{{ next }}</p>

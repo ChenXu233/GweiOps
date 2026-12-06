@@ -113,7 +113,7 @@ watch(() => props.repo, () => load())
 
 <template>
   <section class="panel overflow-hidden">
-    <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+    <div class="panel-head">
       <AppIcon name="changes" :size="14" class="text-ink-faint" />
       <h2 class="text-[13px] font-semibold">发布管道</h2>
       <span v-if="config" class="chip">{{ effective.mode || '—' }}</span>
@@ -183,11 +183,11 @@ watch(() => props.repo, () => load())
 
       <div class="mt-4 grid gap-2 border-t border-line/60 pt-3.5 sm:grid-cols-2">
         <label v-for="(desc, field) in config.fields" :key="field" class="block">
-          <span class="mb-1 block text-[11.5px] text-ink-soft">{{ desc }}</span>
+          <span class="label">{{ desc }}</span>
           <input
             :value="draft[field] ?? ''"
             :placeholder="placeholder(field)"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+            class="field font-mono text-[12px]"
             autocomplete="off"
             spellcheck="false"
             :disabled="!canWrite || saving"

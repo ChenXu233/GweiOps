@@ -310,7 +310,7 @@ const needsHuman = computed(() =>
         </div>
       </header>
 
-      <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
+      <div v-if="error" class="callout callout-bad p-4">
         {{ error }}
         <button class="ml-2 underline" @click="refresh()">重试</button>
       </div>
@@ -332,7 +332,7 @@ const needsHuman = computed(() =>
       <div class="grid grid-cols-12 items-start gap-4">
         <!-- 时间线 -->
         <section class="panel col-span-12 overflow-hidden lg:col-span-8">
-          <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <div class="panel-head">
             <h2 class="text-[13px] font-semibold">时间线</h2>
             <span class="ml-auto mr-3 font-mono text-[11px] text-ink-faint">
               <template v-if="merged.files.length">
@@ -545,7 +545,7 @@ const needsHuman = computed(() =>
                 rows="3"
                 maxlength="500"
                 :disabled="busy === 'continue'"
-                class="mt-2 w-full resize-y rounded-control border border-line bg-panel px-3 py-2 text-[13px] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand/60"
+                class="mt-2 field-area"
                 placeholder="要改什么、为什么。写清楚一点,agent 会照这个改。"
               />
               <div class="mt-2 flex flex-wrap items-center gap-2">
@@ -571,7 +571,7 @@ const needsHuman = computed(() =>
         <!-- 右栏 -->
         <div class="col-span-12 space-y-4 lg:col-span-4">
           <section class="panel overflow-hidden">
-            <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <div class="panel-head">
               <h2 class="text-[13px] font-semibold">分支与 PR</h2>
               <span class="mono-label">THREAD</span>
             </div>
@@ -607,7 +607,7 @@ const needsHuman = computed(() =>
           </section>
 
           <section class="panel overflow-hidden">
-            <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <div class="panel-head">
               <h2 class="text-[13px] font-semibold">变更单元</h2>
               <span class="mono-label">{{ conclusions.length }} UNITS</span>
             </div>
@@ -636,7 +636,7 @@ const needsHuman = computed(() =>
           </section>
 
           <section class="panel overflow-hidden">
-            <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+            <div class="panel-head">
               <h2 class="text-[13px] font-semibold">原始记录</h2>
               <span class="mono-label">RAW</span>
             </div>
