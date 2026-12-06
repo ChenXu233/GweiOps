@@ -237,10 +237,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 <span class="num font-mono text-[12px] text-ink-faint">{{ when(row.created_at) }}</span>
               </td>
               <td class="px-4 py-3 text-right">
+                <!-- 危险动作不常驻:平时只给一个箭头,鼠标移上来才露出「撤销」 -->
                 <span
                   v-if="canRollback(row)"
-                  class="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium text-ink-soft transition-colors group-hover:border-coral/40 group-hover:text-coral"
+                  class="btn btn-xs border border-line text-ink-soft transition-colors group-hover:border-coral/40 group-hover:bg-coral/5 group-hover:text-coral"
                 >
+                  <AppIcon name="rotate-ccw" :size="11" />
                   撤销
                 </span>
                 <AppIcon

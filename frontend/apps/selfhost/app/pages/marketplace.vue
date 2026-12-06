@@ -247,7 +247,7 @@ async function installBundle(release: string) {
           <span class="font-mono text-[11px] text-ink-faint">v{{ plugin.version }}</span>
 
           <button
-            class="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1 text-[11.5px] font-medium transition-colors hover:border-ink/40 disabled:opacity-40"
+            class="btn btn-outline btn-xs"
             :disabled="!canManage || toggling === plugin.id || !plugin.platform_available"
             :title="!plugin.platform_available
               ? '平台没提供这个插件,先在部署里打开它'
