@@ -20,6 +20,51 @@ import pytest
 import engine.workflows.pipeline as pipeline_module
 
 
+def test_finishing_a_workflow_closes_its_session(monkeypatch):
+    """会话不关,议题会永远挂在「在跑」:时间线看的就是 ended_at。"""
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from engine.db.base import Base
+    from engine.db.models import AgentSession, Issue
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+
+    async def run():
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        async with factory() as session:
+            issue = Issue(
+                tenant_id=uuid.uuid4(),
+                github_id=1,
+                project_id=uuid.uuid4(),
+                number=1,
+                title="t",
+                body="",
+                labels=[],
+                status="OPEN",
+            )
+            session.add(issue)
+            await session.flush()
+            row = AgentSession(
+                issue_id=issue.id, status="FIX_REQUESTED", state={"workflow_id": "wf"}
+            )
+            session.add(row)
+            await session.commit()
+            session_id = str(row.id)
+        monkeypatch.setattr(pipeline_module, "async_session_factory", factory)
+        closed = await pipeline_module._close_session_impl(session_id)
+        async with factory() as session:
+            again = await session.get(AgentSession, uuid.UUID(session_id))
+            ended = again.ended_at is not None
+        await engine.dispose()
+        return closed, ended
+
+    closed, ended = asyncio.run(run())
+    assert closed["closed"] is True
+    assert ended is True
+
+
 # ============================================================================
 # Redis 增益层：降级行为
 # ============================================================================

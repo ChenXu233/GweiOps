@@ -15,6 +15,8 @@
 """
 
 import logging
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -733,6 +735,33 @@ async def persist_triage_step(payload: dict, analysis: dict, status: str) -> dic
 
 
 @DBOS.step()
+async def close_session_step(session_id: str) -> dict:
+    return await _close_session_impl(session_id)
+
+
+async def _close_session_impl(session_id: str) -> dict:
+    """这一场收口了,把这次 workflow 建的 AgentSession 标成结束。
+
+    时间线判断"执行还在跑"看的是 ended_at;不关的话,一条已经落了结论的议题
+    会永远挂在"在跑"。关会话只是时间线的簿记,关不掉也不能吞掉已经得出的结论。
+    """
+    if not session_id:
+        return {"closed": False}
+    try:
+        async with async_session_factory() as session:
+            row = await session.get(AgentSession, uuid.UUID(session_id))
+            if row is None or row.ended_at is not None:
+                return {"closed": False}
+            row.ended_at = datetime.now(timezone.utc)
+            row.status = "DONE"
+            await session.commit()
+        return {"closed": True}
+    except Exception as exc:  # noqa: BLE001 - 簿记失败不改变这一场的结论
+        logger.warning("关闭会话 %s 失败:%s", session_id, exc)
+        return {"closed": False}
+
+
+@DBOS.step()
 async def persist_pulled_step(source: str, tenant_slug: str, repo_full_name: str) -> dict:
     return await _persist_pulled_impl(source, tenant_slug, repo_full_name)
 
@@ -1276,6 +1305,7 @@ async def issue_triage_workflow(payload: dict) -> dict:
         analysis = hooked["payload"].get("analysis", analysis)
     else:
         logger.info("issue.triaged 被扩展点否决,这次不做意图提议")
+        await close_session_step(record.get("session_id", ""))
         return {
             "record": record,
             "intent": "",
@@ -1283,6 +1313,7 @@ async def issue_triage_workflow(payload: dict) -> dict:
         }
     intent = await propose_intent_step(payload, analysis, [])
     applied = await apply_effects_step(intent, payload)
+    await close_session_step(record.get("session_id", ""))
 
     return {
         "record": record,
@@ -1424,11 +1455,12 @@ async def _run_agent_impl(payload: dict) -> dict:
 
     最后一步是回话:不回,发 @gwei 评论的人在 GitHub 上什么也看不到,只会以为它没理人。
     """
-    await persist_triage_step(payload, {}, "FIX_REQUESTED")
+    record = await persist_triage_step(payload, {}, "FIX_REQUESTED")
     await open_incident_step(payload)
     report = await run_harness_step(payload) or {}
     await close_incident_step(payload, report)
     await reply_on_topic_step(payload, report)
+    await close_session_step(record.get("session_id", ""))
     return report
 
 
@@ -1456,6 +1488,7 @@ async def fix_suggestion_workflow(payload: dict) -> dict:
 
     intent = await propose_intent_step(payload, analysis, patches)
     applied = await apply_effects_step(intent, payload)
+    await close_session_step(record.get("session_id", ""))
 
     return {
         "record": record,
