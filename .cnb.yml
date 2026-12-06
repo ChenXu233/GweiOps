@@ -83,7 +83,13 @@ master:
           script: |
             set -euo pipefail
             # tag 名带 v 前缀,v0.2.0 也照原样落成 tag,不替人改写版本号
+            #
+            # INSTALL_DOCKER_CLI=1:部署用的是 deploy/docker-compose.deploy.yml,
+            # 它把宿主 docker.sock 挂进引擎、靠 HARNESS_COMMAND(docker run)起沙箱。
+            # 镜像里没有 docker 时,事故只会留下 "docker: not found"(退出码 127),
+            # 议题进来却永远等不到 PR。
             docker build \
+              --build-arg INSTALL_DOCKER_CLI=1 \
               -f engine/Dockerfile \
               -t "${IMAGE}:${CNB_BRANCH}" \
               -t "${IMAGE}:latest" \
