@@ -13,12 +13,15 @@ defineProps<{ eyebrow?: string; title: string; description?: string }>()
   <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
     <div class="min-w-0">
       <div v-if="eyebrow" class="eyebrow">{{ eyebrow }}</div>
-      <h1 class="page-title" :class="eyebrow ? 'mt-2' : ''">{{ title }}</h1>
+      <!-- 计数跟标题走:窄屏上它不该掉到按钮那一行去 -->
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1" :class="eyebrow ? 'mt-2' : ''">
+        <h1 class="page-title">{{ title }}</h1>
+        <slot name="meta" />
+      </div>
       <p v-if="description" class="page-desc">{{ description }}</p>
     </div>
 
-    <div v-if="$slots.meta || $slots.actions" class="flex shrink-0 flex-wrap items-center gap-2">
-      <slot name="meta" />
+    <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2">
       <slot name="actions" />
     </div>
   </header>
