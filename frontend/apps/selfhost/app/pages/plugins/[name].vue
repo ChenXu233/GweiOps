@@ -148,7 +148,7 @@ watch(name, load)
           <span class="font-mono text-[11px] text-ink-faint">{{ plugin.release }}</span>
         </template>
       </PageHeader>
-      <div v-if="actionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12px] text-coral">{{ actionError }}</div>
+      <div v-if="actionError" class="callout callout-bad p-4">{{ actionError }}</div>
       <div v-if="actionMessage" class="panel border-mint/30 bg-mint/5 p-4 text-[12px] text-ink-soft">{{ actionMessage }}</div>
 
       <!-- 这个插件的「交给 AI」:交出去的是它的清单与生命周期事实。
@@ -218,7 +218,7 @@ watch(name, load)
         <h2 class="text-[13px] font-semibold">子插件与版本</h2>
         <BundleTree :nodes="detail.bundle.root.children" class="mt-3" />
       </section>
-      <p v-if="detail?.bundle_error" class="panel border-coral/30 p-4 text-[12px] text-coral">{{ detail.bundle_error }}</p>
+      <p v-if="detail?.bundle_error" class="callout callout-bad p-4">{{ detail.bundle_error }}</p>
 
       <section class="grid gap-4 lg:grid-cols-2">
         <article class="panel p-5">

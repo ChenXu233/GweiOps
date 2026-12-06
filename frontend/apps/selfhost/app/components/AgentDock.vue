@@ -226,7 +226,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
                 <span v-if="agent.busy.value && !m.text" class="text-ink-faint">生成中…</span>
               </div>
 
-              <div v-else-if="m.role === 'error'" class="rounded-card border border-coral/30 bg-coral/5 px-3 py-2 text-[11.5px] text-coral">
+              <div v-else-if="m.role === 'error'" class="callout callout-bad">
                 {{ m.text }}
               </div>
 

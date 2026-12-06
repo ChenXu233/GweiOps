@@ -151,7 +151,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       <!-- 过期先说,别让人对着上次的事实做决定 -->
       <div
         v-if="health === 'stale'"
-        class="panel border-amber/30 bg-amber/5 p-4 text-[12.5px] text-amber"
+        class="callout callout-warn p-4"
       >
         <p class="font-medium">这台机器的清单已经过期。</p>
         <p class="mt-1 leading-relaxed">

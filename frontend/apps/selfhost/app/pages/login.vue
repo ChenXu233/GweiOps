@@ -388,7 +388,7 @@ onMounted(loadStatus)
         <p v-if="notice" class="mb-3 rounded-card border border-lime/40 bg-lime/5 px-3 py-2 text-[11.5px] text-ink-soft">
           {{ notice }}
         </p>
-        <p v-if="error" class="mb-3 rounded-card border border-coral/40 bg-coral/5 px-3 py-2 text-[11.5px] text-coral">
+        <p v-if="error" class="callout callout-bad mb-3">
           {{ error }}
         </p>
 

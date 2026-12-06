@@ -427,10 +427,7 @@ const sections = computed(() => {
     />
 
     <!-- 读失败说原因 + 重试;写死一句「确认引擎在跑」等于没说 -->
-    <div v-if="error" class="callout callout-bad p-4">
-      设置没读出来:{{ error }}
-      <button class="ml-2 underline" @click="refresh">重试</button>
-    </div>
+    <ApiRequestError v-if="error" :error="error" title="设置没读出来" :retry="() => refresh()" />
 
     <!-- 只读的时候把「缺哪条权限」写在页面上,别只把按钮变灰 -->
     <div
@@ -453,23 +450,24 @@ const sections = computed(() => {
           <span class="eyebrow ml-auto">APPEARANCE</span>
         </div>
 
-        <div class="grid gap-3 p-5 sm:grid-cols-3">
+        <div class="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
           <button
             v-for="t in themes"
             :key="t.key"
-            class="flex items-center gap-3 rounded-card border px-4 py-3 text-left transition-colors duration-200 ease-[var(--ease)]"
-            :class="mode === t.key ? 'border-ink/30 bg-well' : 'border-line hover:border-line-strong'"
+            class="flex items-center gap-3 rounded-card border px-3.5 py-3 text-left transition-colors duration-200 ease-[var(--ease)]"
+            :class="mode === t.key ? 'border-action bg-action/5' : 'border-line hover:border-line-strong'"
+            :aria-pressed="mode === t.key"
             @click="set(t.key)"
           >
             <span
-              class="grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-200"
-              :class="mode === t.key ? 'bg-ink text-paper' : 'bg-panel text-ink-faint'"
+              class="grid h-8 w-8 shrink-0 place-items-center rounded-tile transition-colors duration-200"
+              :class="mode === t.key ? 'bg-action text-action-ink' : 'bg-well text-ink-faint'"
             >
               <AppIcon :name="t.icon" :size="14" />
             </span>
             <span class="min-w-0">
               <span class="block text-[13px] font-medium">{{ t.label }}</span>
-              <span class="block truncate text-[12px] text-ink-faint">{{ t.hint }}</span>
+              <span class="block truncate text-[11.5px] text-ink-faint">{{ t.hint }}</span>
             </span>
           </button>
         </div>
@@ -664,12 +662,12 @@ const sections = computed(() => {
           </div>
         </template>
 
-        <div
-          v-if="releaseError"
-          class="mx-5 my-3 callout callout-bad"
-        >
-          发布配置没读出来:{{ releaseError }}
-          <button class="ml-2 underline" @click="loadRelease">重试</button>
+        <div v-if="releaseError" class="mx-5 my-3">
+          <ApiRequestError
+            :error="releaseError"
+            title="发布配置没读出来"
+            :retry="() => loadRelease()"
+          />
         </div>
       </section>
 

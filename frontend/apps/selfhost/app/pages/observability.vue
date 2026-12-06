@@ -83,15 +83,13 @@ function sortedLabels(row: MetricRow): Array<[string, string]> {
       分组按指标名前缀;“变化”是同名指标里这一条减去上一条序列的差值,只有一条序列的指标没有可比对象。
     </p>
 
-    <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-[12.5px] text-coral">拉不到指标快照:{{ error }}</p>
-        <button class="btn-outline btn-sm" :disabled="refreshing" @click="refresh">
-          <AppIcon name="refresh" :size="13" :class="refreshing ? 'animate-spin' : ''" />
-          重试
-        </button>
-      </div>
-    </div>
+    <ApiRequestError
+      v-if="error"
+      :error="error"
+      title="拉不到指标快照"
+      :retry="() => refresh()"
+      :retrying="refreshing"
+    />
 
     <div v-if="loading && !groups.length" class="space-y-4">
       <div v-for="i in 3" :key="i" class="h-[200px] skeleton" />

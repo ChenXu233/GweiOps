@@ -496,14 +496,20 @@
   }
 
   /* ---------------------------------------------------------------------
-     提示条:全站四种,不再各页手写 border + bg + 字号
+     提示条:全站四种,不再各页手写 border + bg + 字号。
+     默认是块级:里面几段文字就竖着排。要带图标时自己写 flex,别让默认布局
+     把多段文字压成一行。
      --------------------------------------------------------------------- */
   .callout {
-    @apply flex items-start gap-2 rounded-card border px-3.5 py-2.5 text-[12.5px] leading-relaxed;
+    @apply rounded-card border px-3.5 py-2.5 text-[12.5px] leading-relaxed;
   }
 
-  .callout > svg {
-    @apply mt-[1px];
+  .callout > p + p {
+    @apply mt-1;
+  }
+
+  .callout-row {
+    @apply flex items-start gap-2;
   }
 
   .callout-body {

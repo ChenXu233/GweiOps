@@ -279,13 +279,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
           <div class="flex-1 space-y-5 overflow-auto px-5 py-5">
             <!-- 读历史失败:说原因 + 重试,不假装只有这一条 -->
-            <div
+            <ApiRequestError
               v-if="detailError"
-              class="rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
-            >
-              这条变更的完整历史没读出来:{{ detailError }}
-              <button class="ml-2 underline" @click="retryDetail">重试</button>
-            </div>
+              :error="detailError"
+              title="这条变更的完整历史没读出来"
+              :retry="() => retryDetail()"
+            />
 
             <div v-if="detailLoading" class="space-y-2">
               <div v-for="i in 6" :key="i" class="h-9 animate-pulse rounded-lg bg-well/70" />
@@ -340,7 +339,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <!-- 撤销失败:原地出现原因,按钮还能再点一次 -->
             <p
               v-if="drawerError"
-              class="mb-3 rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+              class="callout callout-bad mb-3"
             >
               {{ drawerError }}
             </p>

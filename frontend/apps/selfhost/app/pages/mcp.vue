@@ -150,7 +150,7 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <div v-if="useMock" class="panel border-amber/30 bg-amber/5 p-4 text-[12.5px] text-ink-soft">
+    <div v-if="useMock" class="callout callout-warn p-4">
       演示模式没有引擎,也就没有可签的凭据。接上真实引擎后这一页就是签发与吊销的地方。
     </div>
 
@@ -164,10 +164,7 @@ onMounted(load)
 
     <template v-else>
       <!-- 读失败:原因 + 重试;「确实没有密钥」是下面那个空状态,两者不能混 -->
-      <div v-if="error" class="callout callout-bad p-4">
-        密钥清单没读出来:{{ error }}
-        <button class="ml-2 underline" @click="load">重试</button>
-      </div>
+      <ApiRequestError v-if="error" :error="error" title="密钥清单没读出来" :retry="() => load()" />
 
       <!-- 一、贴进客户端的两样东西 -->
       <section class="panel overflow-hidden">
@@ -226,12 +223,9 @@ onMounted(load)
           <span class="eyebrow ml-auto">ISSUE</span>
         </div>
 
-        <p
-          v-if="!canManage"
-          class="border-b border-amber/30 bg-amber/5 px-5 py-3 text-[12px] text-ink-soft"
-        >
-          {{ issueGap.message }} {{ issueGap.next }}
-        </p>
+        <div v-if="!canManage" class="border-b border-line px-5 py-3">
+          <div class="callout callout-warn">{{ issueGap.message }} {{ issueGap.next }}</div>
+        </div>
 
         <div class="space-y-4 px-5 py-4">
           <div class="grid gap-3 sm:grid-cols-2">
@@ -399,7 +393,7 @@ onMounted(load)
         <!-- 明文只出现这一次 -->
         <div
           v-if="fresh"
-          class="mx-5 mb-4 rounded-card border border-amber/30 bg-amber/5 px-3 py-3"
+          class="callout callout-warn mx-5 mb-4"
         >
           <div class="text-[12px] font-medium">「{{ fresh.name }}」的密钥,现在复制走</div>
           <p class="mt-1 text-[11.5px] text-ink-soft">

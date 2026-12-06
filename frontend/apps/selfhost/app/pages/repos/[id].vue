@@ -76,10 +76,12 @@ const sourceLabel: Record<string, string> = {
     </template>
 
     <!-- 读失败不能被说成「没有这个仓库」:两件事长得一样,人就会去别处找 -->
-    <div v-else-if="error" class="panel border-coral/30 bg-coral/5 p-6">
-      <p class="text-[13px] font-medium text-coral">仓库列表没读出来:{{ error }}</p>
-      <button class="btn-outline btn-sm mt-2" @click="refresh">重试</button>
-    </div>
+    <ApiRequestError
+      v-else-if="error"
+      :error="error"
+      title="仓库列表没读出来"
+      :retry="() => refresh()"
+    />
 
     <div v-else-if="!loading" class="panel p-6">
       <p class="text-[13px] font-medium">没有这个仓库</p>
