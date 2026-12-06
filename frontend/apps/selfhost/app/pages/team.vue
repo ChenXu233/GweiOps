@@ -360,14 +360,13 @@ onMounted(loadAll)
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 p-6">
-    <header class="flex items-end justify-between gap-4">
-      <div>
-        <p class="eyebrow">ACCESS</p>
-        <h1 class="mt-1 text-[20px] font-semibold tracking-tightest">成员与角色</h1>
-        <p class="mt-1 text-[12.5px] text-ink-soft">角色是数据:能建、能改权限、能删。子账号的权限不会超过建它的人。</p>
-      </div>
-      <div class="flex items-center gap-2">
+  <div class="space-y-5">
+    <PageHeader
+      eyebrow="ACCESS"
+      title="成员与角色"
+      description="角色是数据:能建、能改权限、能删。子账号的权限不会超过建它的人。"
+    >
+      <template #actions>
         <!-- 没有权限时按钮不消失:禁掉并说明缺哪一条,人还能读懂为什么不给点 -->
         <button
           v-if="tab === 'members'"
@@ -376,6 +375,7 @@ onMounted(loadAll)
           :title="usersGapTitle"
           @click="inviteOpen = !inviteOpen"
         >
+          <AppIcon name="plus" :size="13" />
           添加成员
         </button>
         <button
@@ -385,17 +385,18 @@ onMounted(loadAll)
           :title="rolesGapTitle"
           @click="newRoleOpen = !newRoleOpen"
         >
+          <AppIcon name="plus" :size="13" />
           新建角色
         </button>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <div class="tabs">
       <button
         v-for="t in (['members', 'roles', 'audit'] as const)"
         :key="t"
-        class="rounded-[6px] px-3 py-1.5"
-        :class="tab === t ? 'bg-ink text-paper' : 'text-ink-soft hover:bg-line/40'"
+        class="tab px-3"
+        :class="tab === t ? 'tab-active' : ''"
         @click="tab = t"
       >
         {{ t === 'members' ? '成员' : t === 'roles' ? '角色' : '审计' }}
@@ -454,8 +455,8 @@ onMounted(loadAll)
               v-for="r in roles"
               :key="r.id"
               type="button"
-              class="chip"
-              :class="invite.role_ids.includes(r.id) ? 'border-ink bg-ink text-paper' : ''"
+              class="chip-toggle"
+              :class="invite.role_ids.includes(r.id) ? 'chip-on' : ''"
               @click="toggleInviteRole(r.id)"
             >
               {{ r.name }}
@@ -610,16 +611,16 @@ onMounted(loadAll)
     </section>
 
     <!-- 成员角色弹层 -->
-    <div v-if="memberForRoles" class="fixed inset-0 z-40 grid place-items-center bg-ink/30 p-4" @click.self="memberForRoles = null">
-      <div class="panel w-full max-w-[420px] p-5">
+    <div v-if="memberForRoles" class="overlay grid place-items-center p-4" @click.self="memberForRoles = null">
+      <div class="dialog">
         <h2 class="text-[15px] font-semibold">改角色 · {{ memberForRoles.display_name || memberForRoles.email }}</h2>
         <div class="mt-3 flex flex-wrap gap-1.5">
           <button
             v-for="r in roles"
             :key="r.id"
             type="button"
-            class="chip"
-            :class="memberRoleIds.includes(r.id) ? 'border-ink bg-ink text-paper' : ''"
+            class="chip-toggle"
+            :class="memberRoleIds.includes(r.id) ? 'chip-on' : ''"
             @click="toggleMemberRole(r.id)"
           >
             {{ r.name }}
@@ -637,8 +638,8 @@ onMounted(loadAll)
                 v-for="project in projects"
                 :key="`p-${project.slug}`"
                 type="button"
-                class="chip text-[10.5px]"
-                :class="(memberScoped[key] ?? []).includes(project.slug) ? 'border-ink bg-ink text-paper' : ''"
+                class="chip-toggle text-[10.5px]"
+                :class="(memberScoped[key] ?? []).includes(project.slug) ? 'chip-on' : ''"
                 :title="`只在这个项目上给 ${key}(含以后新增的仓库)`"
                 @click="toggleMemberScope(key, project.slug)"
               >
@@ -648,8 +649,8 @@ onMounted(loadAll)
                 v-for="repo in repos"
                 :key="`r-${repo.slug}`"
                 type="button"
-                class="chip text-[10.5px]"
-                :class="(memberScoped[key] ?? []).includes(repo.slug) ? 'border-ink bg-ink text-paper' : ''"
+                class="chip-toggle text-[10.5px]"
+                :class="(memberScoped[key] ?? []).includes(repo.slug) ? 'chip-on' : ''"
                 :title="`只在这个仓库上给 ${key}`"
                 @click="toggleMemberScope(key, repo.slug)"
               >
@@ -673,8 +674,8 @@ onMounted(loadAll)
     </div>
 
     <!-- 角色编辑弹层 -->
-    <div v-if="editing" class="fixed inset-0 z-40 grid place-items-center bg-ink/30 p-4" @click.self="editing = null">
-      <div class="panel w-full max-w-[560px] p-5">
+    <div v-if="editing" class="overlay grid place-items-center p-4" @click.self="editing = null">
+      <div class="dialog max-w-[560px]">
         <div class="flex items-center gap-2">
           <h2 class="text-[15px] font-semibold">编辑角色 · {{ editing.name }}</h2>
           <button class="ml-auto text-[12px] text-ink-faint" @click="editing = null">关闭</button>
@@ -705,8 +706,8 @@ onMounted(loadAll)
                   v-for="project in projects"
                   :key="project.slug"
                   type="button"
-                  class="chip text-[10.5px]"
-                  :class="scopedOf(p.key).includes(project.slug) ? 'border-ink bg-ink text-paper' : ''"
+                  class="chip-toggle text-[10.5px]"
+                  :class="scopedOf(p.key).includes(project.slug) ? 'chip-on' : ''"
                   :title="`只在这个项目上给 ${p.key}(含以后新增的仓库)`"
                   @click.prevent="toggleScopeRepo(p.key, project.slug)"
                 >
@@ -718,8 +719,8 @@ onMounted(loadAll)
                   v-for="repo in repos"
                   :key="repo.slug"
                   type="button"
-                  class="chip text-[10.5px]"
-                  :class="scopedOf(p.key).includes(repo.slug) ? 'border-ink bg-ink text-paper' : ''"
+                  class="chip-toggle text-[10.5px]"
+                  :class="scopedOf(p.key).includes(repo.slug) ? 'chip-on' : ''"
                   :title="`只在这个仓库上给 ${p.key}`"
                   @click.prevent="toggleScopeRepo(p.key, repo.slug)"
                 >

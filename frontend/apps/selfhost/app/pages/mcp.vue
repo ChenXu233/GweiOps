@@ -279,8 +279,8 @@ onMounted(load)
               >
                 <span class="flex items-center gap-1.5">
                   <span
-                    class="grid h-3.5 w-3.5 place-items-center rounded-[4px] border"
-                    :class="draft.bindings.includes(r.key) ? 'border-ink bg-ink text-paper' : 'border-line-strong'"
+                    class="grid h-3.5 w-3.5 place-items-center rounded-[4px] border transition-colors"
+                    :class="draft.bindings.includes(r.key) ? 'border-action bg-action text-action-ink' : 'border-line-strong'"
                   >
                     <AppIcon v-if="draft.bindings.includes(r.key)" name="check" :size="9" />
                   </span>

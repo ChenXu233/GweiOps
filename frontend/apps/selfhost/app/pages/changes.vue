@@ -255,8 +255,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <!-- 详情抽屉:磨砂玻璃 -->
     <Teleport to="body">
-      <div v-if="selected" class="fixed inset-0 z-50">
-        <div class="absolute inset-0 animate-fade bg-ink/25 backdrop-blur-sm" @click="close" />
+      <div v-if="selected" class="overlay">
+        <div class="absolute inset-0 animate-fade" @click="close" />
 
         <aside
           class="glass absolute right-0 top-0 flex h-full w-full max-w-[540px] animate-slide flex-col border-l border-line/70"

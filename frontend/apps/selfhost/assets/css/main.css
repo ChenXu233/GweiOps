@@ -481,6 +481,16 @@
     @apply border-transparent bg-lime text-lime-ink;
   }
 
+  /* 可点选的小标签(角色、范围、筛选项)。选中态用主操作色:墨色在「纸」里是
+     主按钮的颜色,拿它当选中态会读成「这是个按钮」。 */
+  .chip-toggle {
+    @apply chip cursor-pointer transition-colors hover:border-line-strong hover:text-ink;
+  }
+
+  .chip-on {
+    @apply border-transparent bg-action text-action-ink hover:text-action-ink;
+  }
+
   .hairline {
     @apply border-b border-line;
   }
