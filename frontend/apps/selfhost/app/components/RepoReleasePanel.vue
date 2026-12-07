@@ -113,7 +113,7 @@ watch(() => props.repo, () => load())
 
 <template>
   <section class="panel overflow-hidden">
-    <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+    <div class="panel-head">
       <AppIcon name="changes" :size="14" class="text-ink-faint" />
       <h2 class="text-[13px] font-semibold">发布管道</h2>
       <span v-if="config" class="chip">{{ effective.mode || '—' }}</span>
@@ -135,28 +135,18 @@ watch(() => props.repo, () => load())
     </div>
 
     <!-- 读失败:说原因 + 给重试,不是一句「读不到」 -->
-    <div
-      v-if="loadError"
-      class="border-b border-coral/30 bg-coral/5 px-5 py-3 text-[12px] text-coral"
-    >
-      读发布配置失败:{{ loadError }}
-      <button class="ml-2 underline" @click="load()">重试</button>
+    <div v-if="loadError" class="border-b border-line px-5 py-3">
+      <ApiRequestError :error="loadError" title="读发布配置失败" :retry="() => load()" />
     </div>
 
     <!-- 保存失败:原因就地在控件旁边 -->
-    <div
-      v-if="error"
-      class="border-b border-coral/30 bg-coral/5 px-5 py-3 text-[12px] text-coral"
-    >
-      {{ error }}
+    <div v-if="error" class="border-b border-line px-5 py-3">
+      <div class="callout callout-bad">{{ error }}</div>
     </div>
 
     <!-- 没有写权限:一行持久的说明,不是一个哑掉的输入框 -->
-    <div
-      v-if="!canWrite && config"
-      class="border-b border-amber/30 bg-amber/5 px-5 py-3 text-[12px] text-ink-soft"
-    >
-      {{ gap.message }} {{ gap.next }}
+    <div v-if="!canWrite && config" class="border-b border-line px-5 py-3">
+      <div class="callout callout-warn">{{ gap.message }} {{ gap.next }}</div>
     </div>
 
     <div v-if="config" class="px-5 py-4">
@@ -183,11 +173,11 @@ watch(() => props.repo, () => load())
 
       <div class="mt-4 grid gap-2 border-t border-line/60 pt-3.5 sm:grid-cols-2">
         <label v-for="(desc, field) in config.fields" :key="field" class="block">
-          <span class="mb-1 block text-[11.5px] text-ink-soft">{{ desc }}</span>
+          <span class="label">{{ desc }}</span>
           <input
             :value="draft[field] ?? ''"
             :placeholder="placeholder(field)"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 font-mono text-[11.5px] outline-none focus:border-line-strong disabled:opacity-60"
+            class="field font-mono text-[12px]"
             autocomplete="off"
             spellcheck="false"
             :disabled="!canWrite || saving"

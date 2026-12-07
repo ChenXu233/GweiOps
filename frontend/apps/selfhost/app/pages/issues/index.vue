@@ -70,8 +70,10 @@ const counts = computed(() => data.value?.counts ?? {})
       title="议题"
       description="一个议题一条时间线。这里只按「要不要你」分成三段。"
     >
-      <template #actions>
+      <template #meta>
         <span class="eyebrow">{{ error || !data ? '数量未知' : data.total + ' 个' }}</span>
+      </template>
+      <template #actions>
         <button class="btn-outline btn-sm" :disabled="loading" @click="refresh">
           <AppIcon name="refresh" :size="13" :class="loading ? 'animate-spin' : ''" />
           刷新

@@ -21,8 +21,13 @@ const props = withDefaults(
     label?: string
     /** 这个页面常见的放权范围初值:能力名,逗号分隔。人可以改。 */
     suggestScope?: string
+    /**
+     * 列表里的一行用它:只留一个按钮,点开才展开表单。
+     * 默认形态是一整块面板,一页只有一个;一行一个面板会把列表压成噪音。
+     */
+    compact?: boolean
   }>(),
-  { context: () => ({}), goal: '', binding: '', label: '交给 AI 做一次', suggestScope: '' },
+  { context: () => ({}), goal: '', binding: '', label: '交给 AI 做一次', suggestScope: '', compact: false },
 )
 
 const { hrefFor: scopedTo } = useWorkspaces()
@@ -94,7 +99,20 @@ async function handToAutomation() {
 </script>
 
 <template>
-  <div class="panel p-4">
+  <!-- 紧凑形态:一行一个入口,不占一整块面板。展开后表单仍然完整。 -->
+  <div v-if="props.compact && !open">
+    <button
+      class="btn-ghost btn-xs"
+      :disabled="!canHandOff"
+      :title="canHandOff ? '把这一行的对象和一句目标交给 AI' : '需要 changes.read'"
+      @click="open = true"
+    >
+      <AppIcon name="sparkles" :size="12" />
+      {{ label }}
+    </button>
+  </div>
+
+  <div v-else class="panel p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="min-w-0">
         <p class="text-[12.5px] font-medium">交给 AI</p>
@@ -104,7 +122,7 @@ async function handToAutomation() {
       </div>
       <button
         v-if="!open"
-        class="btn-secondary btn-sm shrink-0"
+        class="btn-outline btn-sm shrink-0"
         :disabled="!canHandOff"
         :title="canHandOff ? '把这一页的对象和一句目标交给 AI' : '需要 changes.read'"
         @click="open = true"
@@ -120,7 +138,7 @@ async function handToAutomation() {
         <textarea
           v-model="text"
           rows="2"
-          class="input mt-1 w-full"
+          class="field mt-1 w-full"
           placeholder="例如:先看这台机器上 web 服务的状态,然后把副本调回 4,并验证恢复"
         />
       </label>
@@ -128,7 +146,7 @@ async function handToAutomation() {
 
       <div class="flex flex-wrap items-center gap-2">
         <button class="btn-solid btn-sm" type="submit" :disabled="!canHandOff">交给 AI 做一次</button>
-        <NuxtLink v-if="created" :to="scopedTo('/runs')" class="btn-secondary btn-sm">
+        <NuxtLink v-if="created" :to="scopedTo('/runs')" class="btn-outline btn-sm">
           看这一次的计划与证据
         </NuxtLink>
         <span class="text-[11px] text-ink-faint">没有可用模型时计划会明确失败,不会编一个出来。</span>
@@ -146,7 +164,7 @@ async function handToAutomation() {
           <span class="eyebrow">愿意放权的能力(逗号分隔)</span>
           <input
             v-model="scope"
-            class="input mt-1 w-full font-mono text-[12px]"
+            class="field mt-1 w-full font-mono text-[12px]"
             placeholder="例如 compose.scale, comment.create"
           />
         </label>

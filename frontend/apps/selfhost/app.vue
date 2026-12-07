@@ -33,7 +33,8 @@ onUnmounted(() => {
 
 <template>
   <div>
-    <NuxtLoadingIndicator :height="2" color="#c6f24e" :duration="1800" :throttle="120" />
+    <!-- 顶上一条进度线:颜色跟着主题走,不再写死一个只在「纸」里好看的 lime -->
+    <NuxtLoadingIndicator :height="2" color="rgb(var(--brand))" :duration="1800" :throttle="120" />
 
     <NuxtLayout>
       <NuxtPage />

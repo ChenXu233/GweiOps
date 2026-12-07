@@ -152,10 +152,8 @@ onUnmounted(() => {
             <AppIcon name="menu" :size="17" />
           </button>
 
-          <span class="chip hidden gap-1.5 sm:inline-flex">
-            <span class="dot bg-ok" />
-            {{ modeLabel }}
-          </span>
+          <!-- 部署档位:自部署的人看一次就够了,不该和「引擎在线」并排抢注意力 -->
+          <span class="mono-label hidden sm:inline">{{ modeLabel }}</span>
 
           <div class="ml-auto flex items-center gap-2">
             <button class="btn-outline btn-sm hidden sm:inline-flex" @click="showPalette()">

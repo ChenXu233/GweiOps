@@ -103,24 +103,24 @@ onMounted(load)
         </template>。
       </p>
       <label v-if="!invite.existing_account" class="block">
-        <span class="mb-1 block text-[11.5px] text-ink-soft">设一个密码(至少 8 位)</span>
+        <span class="label">设一个密码(至少 8 位)</span>
         <input
           v-model="password"
           type="password"
           minlength="8"
           required
-          class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+          class="field"
         >
       </label>
-      <p v-else class="rounded-card border border-line/70 bg-well/50 px-3 py-2 text-[12px] text-ink-soft">
+      <p v-else class="callout callout-note">
         这个邮箱已经有账号了 —— 将使用当前登录账号接受邀请,不会修改你的密码。
       </p>
       <label class="block">
-        <span class="mb-1 block text-[11.5px] text-ink-soft">在这个工作区里的名字(可留空)</span>
+        <span class="label">在这个工作区里的名字(可留空)</span>
         <input
           v-model="displayName"
           type="text"
-          class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+          class="field"
         >
       </label>
       <p v-if="error" class="text-[12px] text-coral">{{ error }}</p>

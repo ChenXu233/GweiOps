@@ -148,7 +148,7 @@ watch(name, load)
           <span class="font-mono text-[11px] text-ink-faint">{{ plugin.release }}</span>
         </template>
       </PageHeader>
-      <div v-if="actionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12px] text-coral">{{ actionError }}</div>
+      <div v-if="actionError" class="callout callout-bad p-4">{{ actionError }}</div>
       <div v-if="actionMessage" class="panel border-mint/30 bg-mint/5 p-4 text-[12px] text-ink-soft">{{ actionMessage }}</div>
 
       <!-- 这个插件的「交给 AI」:交出去的是它的清单与生命周期事实。
@@ -189,7 +189,7 @@ watch(name, load)
           <h2 class="text-[13px] font-semibold">资源目标</h2>
           <p class="mt-1 text-[11.5px] text-ink-faint">部署级覆盖,立即影响目标解析并活过重启。</p>
           <div class="mt-3 flex gap-2">
-            <input v-model="bindingDraft" class="input min-w-0 flex-1 font-mono text-[12px]" placeholder="例如 prod" :disabled="!canDeploy">
+            <input v-model="bindingDraft" class="field min-w-0 flex-1 font-mono text-[12px]" placeholder="例如 prod" :disabled="!canDeploy">
             <button class="btn-solid btn-sm" :disabled="!canDeploy || bindingSaving || !bindingDraft.trim()" :title="canDeploy ? '保存资源目标' : '需要 plugins.deployment.write'" @click="saveBinding">{{ bindingSaving ? '保存中…' : '绑定' }}</button>
           </div>
           <p v-for="row in plugin.lifecycle?.bindings || []" :key="row.workspace + row.resource" class="mt-2 font-mono text-[11px] text-ink-faint">{{ row.workspace || 'instance' }} → {{ row.resource }}</p>
@@ -206,8 +206,8 @@ watch(name, load)
             <label v-for="field in scope.fields" :key="field.name" class="block text-[11.5px]">
               <span class="font-medium">{{ field.name }}<span v-if="field.required" class="text-coral"> *</span></span>
               <span class="ml-2 text-ink-faint">{{ field.description }}</span>
-              <textarea v-if="field.multiline" rows="3" class="input mt-1 w-full font-mono" :value="draftValue(scope.name, field.name)" :placeholder="field.set ? '已设置,留空不修改' : '未设置'" :disabled="!canSettings" @input="setDraft(scope.name, field.name, ($event.target as HTMLTextAreaElement).value)" />
-              <input v-else class="input mt-1 w-full font-mono" :type="field.expose === 'never' ? 'password' : 'text'" :value="draftValue(scope.name, field.name)" :placeholder="field.set ? '已设置,留空不修改' : (field.value || '未设置')" :disabled="!canSettings" @input="setDraft(scope.name, field.name, ($event.target as HTMLInputElement).value)">
+              <textarea v-if="field.multiline" rows="3" class="field-area mt-1 w-full font-mono text-[12px]" :value="draftValue(scope.name, field.name)" :placeholder="field.set ? '已设置,留空不修改' : '未设置'" :disabled="!canSettings" @input="setDraft(scope.name, field.name, ($event.target as HTMLTextAreaElement).value)" />
+              <input v-else class="field-area mt-1 w-full font-mono text-[12px]" :type="field.expose === 'never' ? 'password' : 'text'" :value="draftValue(scope.name, field.name)" :placeholder="field.set ? '已设置,留空不修改' : (field.value || '未设置')" :disabled="!canSettings" @input="setDraft(scope.name, field.name, ($event.target as HTMLInputElement).value)">
             </label>
           </div>
           <button class="btn-solid btn-sm mt-4" :disabled="!canSettings || busy === scope.name" :title="canSettings ? '保存这个 scope' : '需要 settings.write'" @click="saveScope(scope)">{{ busy === scope.name ? '保存中…' : '保存配置' }}</button>
@@ -218,7 +218,7 @@ watch(name, load)
         <h2 class="text-[13px] font-semibold">子插件与版本</h2>
         <BundleTree :nodes="detail.bundle.root.children" class="mt-3" />
       </section>
-      <p v-if="detail?.bundle_error" class="panel border-coral/30 p-4 text-[12px] text-coral">{{ detail.bundle_error }}</p>
+      <p v-if="detail?.bundle_error" class="callout callout-bad p-4">{{ detail.bundle_error }}</p>
 
       <section class="grid gap-4 lg:grid-cols-2">
         <article class="panel p-5">
