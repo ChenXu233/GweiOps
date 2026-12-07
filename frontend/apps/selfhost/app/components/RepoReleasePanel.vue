@@ -135,17 +135,17 @@ watch(() => props.repo, () => load())
     </div>
 
     <!-- 读失败:说原因 + 给重试,不是一句「读不到」 -->
-    <div v-if="loadError" class="border-b border-line px-5 py-3">
+    <div v-if="loadError" class="border-b px-5 py-3">
       <ApiRequestError :error="loadError" title="读发布配置失败" :retry="() => load()" />
     </div>
 
     <!-- 保存失败:原因就地在控件旁边 -->
-    <div v-if="error" class="border-b border-line px-5 py-3">
+    <div v-if="error" class="border-b px-5 py-3">
       <div class="callout callout-bad">{{ error }}</div>
     </div>
 
     <!-- 没有写权限:一行持久的说明,不是一个哑掉的输入框 -->
-    <div v-if="!canWrite && config" class="border-b border-line px-5 py-3">
+    <div v-if="!canWrite && config" class="border-b px-5 py-3">
       <div class="callout callout-warn">{{ gap.message }} {{ gap.next }}</div>
     </div>
 
@@ -171,7 +171,7 @@ watch(() => props.repo, () => load())
         compose 必填项缺失,这个仓库现在发不出去。
       </p>
 
-      <div class="mt-4 grid gap-2 border-t border-line/60 pt-3.5 sm:grid-cols-2">
+      <div class="mt-4 grid gap-2 border-t pt-3.5 sm:grid-cols-2">
         <label v-for="(desc, field) in config.fields" :key="field" class="block">
           <span class="label">{{ desc }}</span>
           <input

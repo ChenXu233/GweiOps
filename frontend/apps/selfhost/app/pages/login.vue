@@ -266,7 +266,7 @@ onMounted(loadStatus)
 
       <form
         v-if="mode !== 'loading'"
-        class="glass rounded-panel border border-line/70 p-6 shadow-xl shadow-ink/5"
+        class="panel p-6 shadow-raised"
         @submit.prevent="
           mode === 'register'
             ? submitRegister()

@@ -272,7 +272,7 @@ onMounted(loadSources)
               </span>
             </div>
 
-            <div class="mt-auto grid grid-cols-2 gap-3 border-t border-line/70 pt-3.5">
+            <div class="mt-auto grid grid-cols-2 gap-3 border-t pt-3.5">
               <div>
                 <div class="eyebrow">议题</div>
                 <div class="num mt-1 text-[15px] font-semibold">{{ repo.issueCount }}</div>

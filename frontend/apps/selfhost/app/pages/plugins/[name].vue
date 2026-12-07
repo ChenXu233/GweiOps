@@ -200,7 +200,7 @@ watch(name, load)
         <h2 class="text-[13px] font-semibold">配置</h2>
         <p v-if="detail?.configuration_error" class="mt-3 text-[12px] text-coral">{{ detail.configuration_error }}</p>
         <p v-else-if="!scopes.length" class="mt-3 text-[12px] text-ink-faint">这个插件没有声明配置项,或当前身份没有 settings.read。</p>
-        <div v-for="scope in scopes" :key="scope.name" class="mt-4 rounded-panel border border-line/70 p-4">
+        <div v-for="scope in scopes" :key="scope.name" class="mt-4 rounded-panel bg-panel-2 p-4">
           <div class="flex items-center justify-between"><h3 class="font-mono text-[12px]">{{ scope.name }}</h3><span class="text-[11px] text-coral">{{ scope.missing.length ? '缺 ' + scope.missing.join('、') : '' }}</span></div>
           <div class="mt-3 grid gap-3 md:grid-cols-2">
             <label v-for="field in scope.fields" :key="field.name" class="block text-[11.5px]">
@@ -240,7 +240,7 @@ watch(name, load)
       </section>
 
       <section v-if="manifest && page && assetUrl" class="panel overflow-hidden">
-        <header class="flex items-center justify-between border-b border-line p-4"><h2 class="text-[13px] font-semibold">{{ page.title }}</h2><span class="chip font-mono text-[10.5px]">沙箱运行</span></header>
+        <header class="flex items-center justify-between border-b p-4"><h2 class="text-[13px] font-semibold">{{ page.title }}</h2><span class="chip font-mono text-[10.5px]">沙箱运行</span></header>
         <PluginFrame :plugin="manifest.name" :entry="page.entry" :title="page.title" class="block h-[70vh] w-full" />
       </section>
       <!-- 清单读到了、但没有声明页面:这跟「读失败」是两件事,各说各的 -->

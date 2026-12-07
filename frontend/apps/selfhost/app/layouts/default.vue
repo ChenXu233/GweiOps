@@ -142,7 +142,7 @@ onUnmounted(() => {
       :class="collapsed ? 'lg:pl-[68px]' : 'lg:pl-[244px]'"
     >
       <!-- 顶栏:导航已全部搬进侧边,这里只留全局动作 -->
-      <header class="glass-bar sticky top-0 z-30 border-b border-line/60">
+      <header class="glass-bar sticky top-0 z-30 border-b">
         <div class="flex h-14 items-center gap-3 px-5">
           <button
             class="btn-icon lg:hidden"
@@ -175,7 +175,7 @@ onUnmounted(() => {
         </div>
       </main>
 
-      <footer class="border-t border-line/60">
+      <footer class="border-t">
         <div class="mx-auto flex w-full max-w-[1180px] flex-wrap items-center justify-between gap-2 px-5 py-6">
           <span class="mono-label">既未 · GWEI OPS</span>
           <span class="mono-label">摆渡未济,恒守既济。</span>

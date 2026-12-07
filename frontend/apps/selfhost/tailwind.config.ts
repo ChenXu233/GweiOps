@@ -36,11 +36,13 @@ export default <Partial<Config>>{
           soft: 'rgb(var(--ink-soft) / <alpha-value>)',
           faint: 'rgb(var(--ink-faint) / <alpha-value>)',
         },
+        // line = 控件的边(输入框、按钮);divider = 面内的分隔线,更淡一档
         line: {
           DEFAULT: 'rgb(var(--line) / <alpha-value>)',
           soft: 'rgb(var(--line-soft) / <alpha-value>)',
           strong: 'rgb(var(--line-strong) / <alpha-value>)',
         },
+        divider: 'rgb(var(--divider) / <alpha-value>)',
         brand: 'rgb(var(--brand) / <alpha-value>)',
         lime: {
           DEFAULT: 'rgb(var(--lime) / <alpha-value>)',
@@ -79,6 +81,9 @@ export default <Partial<Config>>{
         ],
       },
       letterSpacing: { tightest: '-0.035em' },
+      // 描边与分隔线一律 hairline:1x 屏 1px,2x 屏 0.5px(一个物理像素)。
+      // 写死 1px 在高分屏上就是两个物理像素 —— 「一圈粗灰线」就是这么来的。
+      borderWidth: { DEFAULT: 'var(--hairline)' },
       borderRadius: {
         // 收敛的节奏:外壳 16 / 分区 12 / 小块 12 / 控件 10。
         // 原来 24/18/16/14 太圆,和胶囊按钮叠在一起像一堆药丸,读不出主次。

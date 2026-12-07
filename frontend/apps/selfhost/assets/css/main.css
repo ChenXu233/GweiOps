@@ -6,9 +6,11 @@
    - 纸(经典亮色):原来的暖纸底 + 墨色主操作,继续兼容,老用户不换风格
    - 暗:夜班值守
 
-   平面分三层:纸(paper)/ 面板(panel)/ 井(well),层次靠 1px 描边加极淡阴影,
-   不靠重投影。信号色只有四个:lime = 活着且已验证、amber = 等你判断、
-   coral = 失控、brand = 可交互。solid 是可反色的大色块。
+   平面分三层:纸(paper)/ 面板(panel)/ 井(well)。卡片不描边:靠色调差加极淡
+   阴影从纸上浮起来,描边只留给两样东西 —— 控件的边(输入框、按钮、分段轨)和
+   面内的分隔线。两者都走 hairline:2x 屏上自动收成半个像素,不再是一圈粗灰线。
+   信号色只有四个:lime = 活着且已验证、amber = 等你判断、coral = 失控、
+   brand = 可交互。solid 是可反色的大色块。
 
    控件一律用 .btn / .field / .chip / .tab 这一套,页面里不再手写尺寸和描边 ——
    手写是「同一个意思长四张脸」的来源。
@@ -37,22 +39,24 @@
      一块高饱和的东西就是「可以按的那个」,不用再靠胶囊形状去猜。
      --------------------------------------------------------------------- */
   :root {
-    /* 平面 */
-    --paper: 246 247 249;
+    /* 平面:纸比面板暗一档,卡片靠这档色调差浮起来 */
+    --paper: 243 245 248;
     --panel: 255 255 255;
-    --panel-2: 250 251 253;
-    --well: 240 242 246;
-    --sunken: 234 237 242;
+    --panel-2: 248 249 251;
+    --well: 238 241 245;
+    --sunken: 231 235 240;
 
     /* 墨 */
     --ink: 13 17 23;
     --ink-soft: 86 94 108;
     --ink-faint: 138 146 160;
 
-    /* 线 */
-    --line: 226 230 236;
-    --line-soft: 236 239 244;
-    --line-strong: 203 209 219;
+    /* 线:三种,各管一件事 —— 控件的边 / 面内分隔 / 悬停强调 */
+    --line: 218 224 232;
+    --line-soft: 232 236 241;
+    --line-strong: 190 198 210;
+    --divider: 233 237 242;
+    --hairline: 1px;
 
     /* 可反色大色块 */
     --solid: 13 17 23;
@@ -82,10 +86,6 @@
     --shadow-2: 0 2px 4px rgb(13 17 23 / 0.05), 0 12px 24px -14px rgb(13 17 23 / 0.16);
     --shadow-3: 0 24px 56px -18px rgb(13 17 23 / 0.20), 0 6px 16px rgb(13 17 23 / 0.05);
     --shadow-pop: 0 30px 72px -22px rgb(13 17 23 / 0.28);
-    --surface-sheen: rgb(255 255 255 / 0.7);
-    --panel-glass: 255 255 255;
-    --panel-glass-alpha: 0.86;
-    --edge-light: rgb(255 255 255 / 0.9);
   }
 
   /* ---------------------------------------------------------------------
@@ -93,19 +93,21 @@
      写法是 .theme-classic,与 :root 同级,后写覆盖先写。
      --------------------------------------------------------------------- */
   .theme-classic {
-    --paper: 247 246 242;
+    --paper: 244 243 238;
     --panel: 255 255 255;
-    --panel-2: 252 251 247;
-    --well: 240 239 233;
-    --sunken: 234 233 226;
+    --panel-2: 250 249 245;
+    --well: 238 237 230;
+    --sunken: 232 231 223;
 
     --ink: 18 18 16;
     --ink-soft: 96 95 89;
     --ink-faint: 140 139 130;
 
-    --line: 233 231 223;
-    --line-soft: 242 240 234;
-    --line-strong: 214 211 201;
+    --line: 222 219 208;
+    --line-soft: 238 236 228;
+    --line-strong: 198 195 183;
+    --divider: 238 236 229;
+    --hairline: 1px;
 
     --solid: 18 18 16;
     --solid-ink: 247 246 242;
@@ -125,10 +127,6 @@
     --shadow-2: 0 2px 6px rgb(18 18 16 / 0.04), 0 20px 40px -18px rgb(18 18 16 / 0.16);
     --shadow-3: 0 24px 56px -18px rgb(18 18 16 / 0.22), 0 6px 16px rgb(18 18 16 / 0.05);
     --shadow-pop: 0 30px 72px -22px rgb(18 18 16 / 0.28);
-    --surface-sheen: rgb(255 255 255 / 0.55);
-    --panel-glass: 255 255 255;
-    --panel-glass-alpha: 0.72;
-    --edge-light: rgb(255 255 255 / 0.85);
   }
 
   .dark {
@@ -142,9 +140,11 @@
     --ink-soft: 158 157 150;
     --ink-faint: 106 105 100;
 
-    --line: 38 38 44;
-    --line-soft: 28 28 33;
-    --line-strong: 62 62 70;
+    --line: 44 44 52;
+    --line-soft: 30 30 36;
+    --line-strong: 70 70 80;
+    --divider: 30 30 36;
+    --hairline: 1px;
 
     --solid: 26 26 31;
     --solid-ink: 240 239 233;
@@ -164,14 +164,21 @@
     --shadow-2: 0 2px 8px rgb(0 0 0 / 0.34), 0 22px 46px -20px rgb(0 0 0 / 0.66);
     --shadow-3: 0 26px 60px -20px rgb(0 0 0 / 0.72), 0 6px 16px rgb(0 0 0 / 0.35);
     --shadow-pop: 0 32px 80px -24px rgb(0 0 0 / 0.80);
-    --surface-sheen: rgb(255 255 255 / 0.035);
-    --panel-glass: 20 20 24;
-    --panel-glass-alpha: 0.66;
-    --edge-light: rgb(255 255 255 / 0.06);
   }
 
+  /* 高分屏上 1px 是两个物理像素,描边看起来粗一倍。hairline 在 2x 屏上收成半个
+     像素(正好一个物理像素):全站的边与分隔线一起变细,不用逐个组件去改。 */
+  @media (min-resolution: 2dppx) {
+    :root,
+    .theme-classic,
+    .dark {
+      --hairline: 0.5px;
+    }
+  }
+
+  /* 没写颜色的 border 一律是分隔线;控件的边由组件类显式写 border-line */
   * {
-    border-color: rgb(var(--line));
+    border-color: rgb(var(--divider));
   }
 
   html {
@@ -237,40 +244,37 @@
   /* ---------------------------------------------------------------------
      表面
      --------------------------------------------------------------------- */
+  /* 卡片不描边:靠「面板比纸亮一档」加一层极淡的阴影浮起来。描边只留给控件的边
+     和面内的分隔线 —— 一屏几十条灰线会把内容挤成一堆格子。 */
   .panel {
-    @apply rounded-panel border;
-    border-color: rgb(var(--line));
-    background-color: rgb(var(--panel-glass) / var(--panel-glass-alpha));
-    -webkit-backdrop-filter: blur(12px) saturate(115%);
-    backdrop-filter: blur(12px) saturate(115%);
-    box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-1);
-    background-image: linear-gradient(180deg, var(--surface-sheen), transparent 42%);
+    @apply rounded-panel bg-panel;
+    box-shadow: var(--shadow-1);
   }
 
+  /* 面板里的次级面:比面板暗一档,不再靠描边分层次 */
   .panel-quiet {
-    @apply rounded-panel border border-line-soft bg-panel-2;
+    @apply rounded-panel bg-panel-2;
   }
 
+  /* 面板里的凹面:表单提示、代码块、只读小块 */
   .panel-inset {
-    @apply rounded-card border bg-well/70;
-    border-color: rgb(var(--line-soft));
+    @apply rounded-card bg-well/70;
   }
 
   /* 可交互面板:悬停时抬起一像素并加深阴影 */
   .panel-lift {
     @apply transition duration-200 ease-[var(--ease)];
-    transition-property: transform, box-shadow, border-color;
+    transition-property: transform, box-shadow;
   }
 
   .panel-lift:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
     box-shadow: var(--shadow-2);
-    border-color: rgb(var(--line-strong));
   }
 
   /* 分区头:面板里那一行标题。全站同一个位置、同一种字号,不再各页手写 */
   .panel-head {
-    @apply flex items-center gap-2 border-b border-line px-5 py-3;
+    @apply flex items-center gap-2 border-b px-5 py-3;
   }
 
   .panel-head > h2 {
@@ -284,9 +288,9 @@
   /* 页面底噪:两团几乎看不见的色雾,给纯色背景一点纵深 */
   .app-bg {
     background-image:
-      linear-gradient(180deg, rgb(255 255 255 / 0.5) 0%, rgb(255 255 255 / 0) 42%),
-      radial-gradient(1100px 520px at 8% -10%, rgb(var(--brand) / 0.05), transparent 62%),
-      radial-gradient(900px 460px at 96% 0%, rgb(var(--lime) / 0.10), transparent 64%);
+      linear-gradient(180deg, rgb(255 255 255 / 0.35) 0%, rgb(255 255 255 / 0) 36%),
+      radial-gradient(1100px 520px at 8% -10%, rgb(var(--brand) / 0.04), transparent 62%),
+      radial-gradient(900px 460px at 96% 0%, rgb(var(--lime) / 0.08), transparent 64%);
     /* 锚在视口而不是内容盒:短页面和长页面看到的是同一层光 */
     background-attachment: fixed;
     background-repeat: no-repeat;
@@ -350,14 +354,14 @@
     background-color: rgb(var(--action-hover));
   }
 
-  /* 次操作:有描边、看得见但不抢 */
+  /* 次操作:有描边、看得见但不抢。描边是控件的边,走 hairline */
   .btn-outline {
     @apply btn border border-line bg-panel text-ink hover:border-line-strong hover:bg-well;
   }
 
-  /* 第三档:同一组里不重要的那个(取消、收起、复制) */
+  /* 第三档:同一组里不重要的那个(取消、收起、复制)。只靠底色,不再描边 */
   .btn-secondary {
-    @apply btn border border-line bg-well/60 text-ink-soft hover:bg-well hover:text-ink;
+    @apply btn bg-well/70 text-ink-soft hover:bg-well hover:text-ink;
   }
 
   .btn-ghost {
@@ -386,7 +390,7 @@
 
   /* 分段筛选:一组互斥选项。整条轨是底,选中的那块是面 —— 不再是满屏胶囊 */
   .tabs {
-    @apply inline-flex items-center gap-0.5 rounded-control border border-line bg-well/60 p-0.5;
+    @apply inline-flex items-center gap-0.5 rounded-control bg-well/80 p-0.5;
   }
 
   .tab {
@@ -444,55 +448,68 @@
   /* ---------------------------------------------------------------------
      小块面
      --------------------------------------------------------------------- */
-  /* 概览块:比面板内一层,靠底色分层,描边几乎看不见 */
+  /* 概览块:直接落在纸上时和面板同级(亮一档 + 极淡阴影);落在面板里时降一级,
+     只靠底色分层,不再描边 */
   .tile,
   .stat {
-    @apply rounded-tile border p-[18px];
-    border-color: rgb(var(--line));
-    background-color: rgb(var(--panel-glass) / calc(var(--panel-glass-alpha) - 0.04));
-    -webkit-backdrop-filter: blur(10px) saturate(112%);
-    backdrop-filter: blur(10px) saturate(112%);
-    box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow-1);
-    background-image: linear-gradient(180deg, var(--surface-sheen), transparent 46%);
+    @apply rounded-tile bg-panel p-[18px];
+    box-shadow: var(--shadow-1);
   }
 
-  /* 状态标签:只读的一小块状态,圆角小一点,和按钮区分开 */
+  .panel .tile,
+  .panel .stat,
+  .tile .tile {
+    @apply bg-panel-2;
+    box-shadow: none;
+  }
+
+  /* 状态标签:只读的一小块状态,圆角小一点,和按钮区分开。
+     不描边:描边 + 底色 + 文字三样一起上,一屏几十个标签就成了噪点。 */
   .chip {
-    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-line bg-well px-1.5 py-0.5 text-[11.5px] font-medium leading-tight text-ink-soft;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-well px-1.5 py-0.5 text-[11.5px] font-medium leading-tight text-ink-soft;
   }
 
   .chip-ok {
-    @apply border-ok/25 bg-ok/10 text-ok;
+    @apply bg-ok/10 text-ok;
   }
 
   .chip-warn {
-    @apply border-amber/30 bg-amber/10 text-amber;
+    @apply bg-amber/10 text-amber;
   }
 
   .chip-bad {
-    @apply border-coral/30 bg-coral/10 text-coral;
+    @apply bg-coral/10 text-coral;
   }
 
   .chip-info {
-    @apply border-brand/25 bg-brand/10 text-brand;
+    @apply bg-brand/10 text-brand;
   }
 
   .chip-lime {
-    @apply border-transparent bg-lime text-lime-ink;
+    @apply bg-lime text-lime-ink;
   }
 
   /* 可点选的小标签(角色、范围、筛选项)。选中态用主操作色:墨色在「纸」里是
      主按钮的颜色,拿它当选中态会读成「这是个按钮」。 */
   .chip-toggle {
-    @apply chip cursor-pointer transition-colors hover:border-line-strong hover:text-ink;
+    @apply chip cursor-pointer transition-colors hover:text-ink;
   }
 
   .chip-on {
-    @apply border-transparent bg-action text-action-ink hover:text-action-ink;
+    @apply bg-action text-action-ink hover:text-action-ink;
+  }
+
+  /* 可点选的卡片(外观四档、MCP 资源):没选中的只有一条极淡的边,选中的靠主操作色 */
+  .choice {
+    @apply rounded-card border px-3.5 py-3 text-left transition-colors duration-200 ease-[var(--ease)] hover:border-line-strong;
+  }
+
+  .choice-on {
+    @apply border-action bg-action/5;
   }
 
   .hairline {
-    @apply border-b border-line;
+    @apply border-b;
   }
 
   /* ---------------------------------------------------------------------
@@ -501,7 +518,7 @@
      把多段文字压成一行。
      --------------------------------------------------------------------- */
   .callout {
-    @apply rounded-card border px-3.5 py-2.5 text-[12.5px] leading-relaxed;
+    @apply rounded-card px-3.5 py-2.5 text-[12.5px] leading-relaxed;
   }
 
   .callout > p + p {
@@ -521,19 +538,19 @@
   }
 
   .callout-note {
-    @apply border-line bg-well/60 text-ink-soft;
+    @apply bg-well/70 text-ink-soft;
   }
 
   .callout-warn {
-    @apply border-amber/30 bg-amber/5 text-ink-soft;
+    @apply bg-amber/10 text-ink-soft;
   }
 
   .callout-bad {
-    @apply border-coral/30 bg-coral/5 text-coral;
+    @apply bg-coral/10 text-coral;
   }
 
   .callout-ok {
-    @apply border-ok/30 bg-ok/5 text-ink-soft;
+    @apply bg-ok/10 text-ink-soft;
   }
 
   /* ---------------------------------------------------------------------

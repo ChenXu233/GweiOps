@@ -66,7 +66,7 @@ const sourceLabel: Record<string, string> = {
             <dd class="mt-1 break-all font-mono text-[12px]">{{ repo.slug }}</dd>
           </div>
         </dl>
-        <p class="border-t border-line/60 px-5 py-3 text-[11.5px] leading-relaxed text-ink-faint">
+        <p class="border-t px-5 py-3 text-[11.5px] leading-relaxed text-ink-faint">
           同一个仓库名在两个来源上是两份不同的代码，所以身份是「来源 + 仓库全名」，
           而不是平台给的那个数字 id。
         </p>

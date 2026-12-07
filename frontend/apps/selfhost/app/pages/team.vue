@@ -466,7 +466,7 @@ onMounted(loadAll)
         <p v-if="inviteError" class="text-[11.5px]" :class="inviteError === '链接已复制' ? 'text-ink-soft' : 'text-coral'">{{ inviteError }}</p>
         <div v-if="inviteLink" class="flex flex-col gap-1.5">
           <p class="text-[11.5px] text-ink-soft">把这条链接交给对方,他自己设密码。链接只能用一次。</p>
-          <code class="block break-all rounded-card border border-line bg-well px-3 py-2 text-[11px]">{{ inviteLink }}</code>
+          <code class="block break-all rounded-card bg-well px-3 py-2 text-[11px]">{{ inviteLink }}</code>
           <button type="button" class="btn-outline h-7 w-fit px-2.5 text-[11.5px]" @click="copyInviteLink">复制链接</button>
         </div>
         <div class="flex items-center gap-2">
@@ -478,7 +478,7 @@ onMounted(loadAll)
       </form>
 
       <!-- 发出去还没接的邀请。用它回答"我上礼拜明明发了邀请"。 -->
-      <div v-if="invites.filter((i) => i.state === 'pending').length" class="panel flex flex-col divide-y divide-line/60">
+      <div v-if="invites.filter((i) => i.state === 'pending').length" class="panel flex flex-col divide-y">
         <div class="px-3.5 py-2 text-[11.5px] text-ink-soft">还没接的邀请</div>
         <div v-for="i in invites.filter((x) => x.state === 'pending')" :key="i.id" class="flex flex-col gap-1 px-3.5 py-2.5">
           <div class="flex items-center gap-3">
@@ -629,7 +629,7 @@ onMounted(loadAll)
 
         <!-- 这一行自己的范围授权。与角色里那份是两栏:角色说"他大概是运维",
              这里说"他在这一个项目上能放行"。 -->
-        <div class="mt-4 flex flex-col gap-2 border-t border-line/60 pt-3">
+        <div class="mt-4 flex flex-col gap-2 border-t pt-3">
           <p class="text-[11.5px] text-ink-soft">只对某几个项目 / 仓库生效的权限</p>
           <div v-for="key in SCOPED_KEYS" :key="key" class="flex flex-col gap-1">
             <span class="font-mono text-[11px] text-ink-faint">{{ key }}</span>

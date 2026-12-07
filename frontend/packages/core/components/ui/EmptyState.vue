@@ -9,7 +9,7 @@ withDefaults(
 
 <template>
   <div class="flex flex-col items-center justify-center gap-2.5 px-6 py-14 text-center">
-    <span class="grid h-10 w-10 place-items-center rounded-tile border border-line bg-well/60 text-ink-faint">
+    <span class="grid h-10 w-10 place-items-center rounded-tile bg-well/60 text-ink-faint">
       <AppIcon :name="icon" :size="17" />
     </span>
     <p class="text-[13px] font-medium text-ink">{{ title }}</p>

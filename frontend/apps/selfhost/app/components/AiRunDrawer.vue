@@ -89,8 +89,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 <template>
   <Teleport to="body">
     <div v-if="run" class="overlay flex justify-end" @click.self="emit('close')">
-      <section class="flex h-full w-full max-w-[560px] flex-col border-l border-line bg-panel shadow-2xl">
-        <header class="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
+      <section class="flex h-full w-full max-w-[560px] flex-col border-l bg-panel shadow-2xl">
+        <header class="flex items-start justify-between gap-3 border-b px-5 py-4">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span class="chip whitespace-nowrap" :class="status?.cls">{{ status?.label }}</span>
@@ -106,7 +106,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           </button>
         </header>
 
-        <div class="flex flex-wrap gap-2 border-b border-line/70 px-5 py-3">
+        <div class="flex flex-wrap gap-2 border-b px-5 py-3">
           <button
             v-if="run.status === 'waiting_human'"
             class="btn-solid btn-sm"
@@ -136,7 +136,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <section class="space-y-2">
             <h3 class="eyebrow">计划步骤</h3>
-            <article v-for="step in run.steps" :key="step.id" class="rounded-lg border border-line/70 bg-well/30 p-3">
+            <article v-for="step in run.steps" :key="step.id" class="rounded-lg bg-well/30 p-3">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono text-[12px] font-medium">{{ step.id }}</span>
                 <span class="chip whitespace-nowrap" :class="stepStatusMeta(step.status).cls">
@@ -155,7 +155,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
           <!-- 这一次改世界的那几步,可以一次提成持续自动化。范围就是这几步,
                不扩、不猜:批准的人看见的就是这份名单。 -->
-          <section v-if="writeCapabilities.length" class="space-y-2 rounded-lg border border-line/70 bg-well/30 p-3">
+          <section v-if="writeCapabilities.length" class="space-y-2 rounded-lg bg-well/30 p-3">
             <h3 class="eyebrow">以后自动执行</h3>
             <p class="text-[11.5px] text-ink-faint">
               这次计划里改世界的是 {{ writeCapabilities.join('、') }}。把它们存成持续自动化,

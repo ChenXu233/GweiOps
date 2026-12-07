@@ -26,7 +26,7 @@ const pillars = [
 
 <template>
   <div class="min-h-screen bg-paper text-ink">
-    <header class="glass-bar sticky top-0 z-40 border-b border-line/60">
+    <header class="glass-bar sticky top-0 z-40 border-b">
       <div class="mx-auto flex h-14 w-full max-w-[1080px] items-center justify-between px-5">
         <div class="flex items-center gap-2.5">
           <span class="relative grid h-7 w-7 place-items-center rounded-[9px] bg-ink text-paper">
@@ -46,7 +46,7 @@ const pillars = [
     <section class="relative overflow-hidden">
       <div class="grid-bg pointer-events-none absolute inset-0" />
       <div class="relative mx-auto max-w-[1080px] px-5 pb-16 pt-20">
-        <div class="inline-flex items-center gap-2 rounded-control border border-line bg-panel px-3 py-1.5">
+        <div class="inline-flex items-center gap-2 rounded-control bg-panel px-3 py-1.5 shadow-panel">
           <AppIcon name="zap" :size="12" class="text-brand" />
           <span class="font-mono text-[11.5px] tracking-wider text-ink-soft">人只在不可逆的地方拦一下</span>
         </div>
@@ -109,7 +109,7 @@ const pillars = [
       </div>
     </section>
 
-    <footer class="border-t border-line/60">
+    <footer class="border-t">
       <div class="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-2 px-5 py-8">
         <span class="mono-label">既未 · GWEI OPS</span>
         <span class="text-[12px] text-ink-faint">摆渡未济,恒守既济。</span>

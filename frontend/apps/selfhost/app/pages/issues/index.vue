@@ -129,7 +129,7 @@ const counts = computed(() => data.value?.counts ?? {})
         :key="s.key"
         class="panel scroll-mt-4 overflow-hidden"
       >
-        <div class="flex items-baseline gap-2.5 border-b border-line px-5 py-3">
+        <div class="flex items-baseline gap-2.5 border-b px-5 py-3">
           <span class="dot" :class="s.dot" />
           <h2 class="text-[13px] font-semibold">{{ s.label }}</h2>
           <span class="text-[11.5px] text-ink-faint">{{ s.hint }}</span>
@@ -138,7 +138,7 @@ const counts = computed(() => data.value?.counts ?? {})
 
         <p v-if="!s.items.length" class="px-5 py-4 text-[12px] text-ink-faint">{{ s.empty }}</p>
 
-        <ul v-else class="divide-y divide-line/60">
+        <ul v-else class="divide-y">
           <li v-for="card in s.items" :key="card.id">
             <NuxtLink
               :to="scopedTo('/issues/' + encodeURIComponent(card.id))"

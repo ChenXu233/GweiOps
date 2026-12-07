@@ -217,7 +217,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
             </dd>
           </div>
         </dl>
-        <p class="border-t border-line/60 px-5 py-3 text-[11.5px] leading-relaxed text-ink-faint">
+        <p class="border-t px-5 py-3 text-[11.5px] leading-relaxed text-ink-faint">
           身份是 SSH 主机公钥的哈希,不是 IP:同一台机器换地址还是同一台,换机器换了钥匙就是新的一台。
         </p>
       </section>
@@ -227,7 +227,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
         :key="block.key"
         class="panel overflow-hidden"
       >
-        <div class="flex items-baseline gap-2 border-b border-line px-5 py-3.5">
+        <div class="flex items-baseline gap-2 border-b px-5 py-3.5">
           <h2 class="text-[13px] font-semibold">{{ block.title }}</h2>
           <span class="font-mono text-[11.5px] text-ink-faint">{{ block.rows.length }}</span>
           <span class="ml-auto text-[11.5px] text-ink-faint">{{ block.hint }}</span>
@@ -236,7 +236,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
           这次采集没有读到{{ block.title }}。断连的机器和被读干净的机器在这里长得不一样 ——
           上面那条健康说明是哪一种。
         </p>
-        <ul v-else class="divide-y divide-line/60">
+        <ul v-else class="divide-y">
           <li
             v-for="row in block.rows"
             :key="row.id"
@@ -249,7 +249,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       </section>
 
       <section class="panel overflow-hidden">
-        <div class="flex items-baseline gap-2 border-b border-line px-5 py-3.5">
+        <div class="flex items-baseline gap-2 border-b px-5 py-3.5">
           <h2 class="text-[13px] font-semibold">变更</h2>
           <span class="font-mono text-[11.5px] text-ink-faint">{{ changes.length }}</span>
           <NuxtLink
@@ -268,7 +268,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
         <p v-else-if="!changes.length" class="px-5 py-4 text-[12px] text-ink-faint">
           这个目标上还没有变更记录。
         </p>
-        <ul v-else class="divide-y divide-line/60">
+        <ul v-else class="divide-y">
           <li v-for="row in changes" :key="row.id" class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-2.5">
             <span class="font-mono text-[11.5px]">{{ row.effect?.capability || row.effect?.task }}</span>
             <span class="text-[11.5px] text-ink-soft">{{ row.reason || row.intent?.summary }}</span>

@@ -206,7 +206,7 @@ function where(row: IncidentRow): string {
           >{{ key }} {{ value }}</span>
         </div>
 
-        <div class="mt-3 border-t border-line pt-3">
+        <div class="mt-3 border-t pt-3">
           <AiHandOff
             :goal="`接着查这一场事故(${row.id}):它定位到 ${where(row)},结论是 ${row.summary || '还没有结论'}`"
             :context="{ page: 'incidents', incident_id: row.id, severity: row.severity, owner: row.owner, environment: row.environment, location: row.location }"

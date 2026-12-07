@@ -153,7 +153,7 @@ async function handToAutomation() {
       </div>
 
       <!-- 「以后自动」是另一条路:提一份,由够权限的人单独评。这里不放批准按钮。 -->
-      <div class="mt-2 rounded-lg border border-line/70 bg-well/30 p-3">
+      <div class="mt-2 rounded-lg bg-well/30 p-3">
         <p class="text-[12px] font-medium">以后自动执行</p>
         <p class="mt-0.5 text-[11.5px] text-ink-faint">
           把这次的做法存成持续自动化:要写清愿意放权的能力、额度与理由,再由持有

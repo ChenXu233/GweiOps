@@ -238,7 +238,7 @@ function when(iso: string) {
       </article>
     </section>
 
-    <section v-if="finished.length" class="space-y-3 border-t border-line/70 pt-5">
+    <section v-if="finished.length" class="space-y-3 border-t pt-5">
       <div class="flex items-center justify-between">
         <h2 class="text-[13px] font-semibold">已结束</h2>
         <span class="eyebrow">{{ finished.length }} 条</span>
@@ -264,7 +264,7 @@ function when(iso: string) {
     <!-- 持续自动化:「以后自动执行」那一条。与上面的「做一次」分开摆:
          Run 是一次性授权,这份是单独评审过的持续放权。批准按钮在这里,
          不在任何一次 Run 的抽屉里 —— AI 批不了自己提的那份。 -->
-    <section class="space-y-3 border-t border-line/70 pt-5">
+    <section class="space-y-3 border-t pt-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-[13px] font-semibold">持续自动化</h2>

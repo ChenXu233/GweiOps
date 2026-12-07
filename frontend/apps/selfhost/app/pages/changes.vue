@@ -200,7 +200,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       <div v-else-if="!error" class="overflow-x-auto">
         <table class="w-full min-w-[720px] border-collapse text-left">
           <thead>
-            <tr class="border-b border-line bg-well/40">
+            <tr class="border-b bg-well/40">
               <th class="px-4 py-2.5 font-normal"><span class="mono-label">结论</span></th>
               <th class="px-4 py-2.5 font-normal"><span class="mono-label">意图</span></th>
               <th class="px-4 py-2.5 font-normal"><span class="mono-label">能力</span></th>
@@ -213,7 +213,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <tr
               v-for="row in visible"
               :key="row.id"
-              class="group cursor-pointer border-b border-line/60 transition-colors last:border-0 hover:bg-well/40"
+              class="group cursor-pointer border-b transition-colors last:border-0 hover:bg-well/40"
               @click="open(row)"
             >
               <td class="px-4 py-3">
@@ -264,11 +264,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         <div class="absolute inset-0 animate-fade" @click="close" />
 
         <aside
-          class="glass absolute right-0 top-0 flex h-full w-full max-w-[540px] animate-slide flex-col border-l border-line/70"
+          class="glass absolute right-0 top-0 flex h-full w-full max-w-[540px] animate-slide flex-col border-l"
           role="dialog"
           aria-modal="true"
         >
-          <div class="flex items-start justify-between gap-3 border-b border-line/60 px-5 py-4">
+          <div class="flex items-start justify-between gap-3 border-b px-5 py-4">
             <div class="min-w-0">
               <span class="chip" :class="current ? verdictMeta[current.verdict].cls : ''">
                 {{ current ? verdictMeta[current.verdict].label : '' }}
@@ -296,7 +296,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             </div>
 
             <template v-else-if="current">
-              <dl class="overflow-hidden rounded-xl border border-line/70">
+              <dl class="overflow-hidden rounded-xl bg-well/40">
                 <div
                   v-for="row in [
                     { k: '能力', v: current.effect?.capability || '—' },
@@ -309,7 +309,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                     { k: '记录时间', v: current.created_at },
                   ]"
                   :key="row.k"
-                  class="flex items-start gap-3 border-b border-line/60 px-4 py-2.5 last:border-0"
+                  class="flex items-start gap-3 border-b px-4 py-2.5 last:border-0"
                 >
                   <dt class="w-24 shrink-0 pt-0.5 text-[12px] text-ink-faint">{{ row.k }}</dt>
                   <dd class="min-w-0 flex-1 break-all font-mono text-[12px] leading-relaxed text-ink-soft">
@@ -318,7 +318,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 </div>
               </dl>
 
-              <div v-if="current.reason" class="rounded-xl border border-line/70 bg-well/50 p-4">
+              <div v-if="current.reason" class="rounded-xl bg-well/50 p-4">
                 <div class="mono-label">原因</div>
                 <p class="mt-1.5 text-[12.5px] leading-relaxed text-ink-soft">{{ current.reason }}</p>
               </div>
@@ -340,7 +340,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             </template>
           </div>
 
-          <div class="border-t border-line/60 px-5 py-4">
+          <div class="border-t px-5 py-4">
             <!-- 撤销失败:原地出现原因,按钮还能再点一次 -->
             <p
               v-if="drawerError"
