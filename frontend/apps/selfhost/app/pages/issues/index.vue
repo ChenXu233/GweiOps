@@ -98,7 +98,7 @@ const counts = computed(() => data.value?.counts ?? {})
 
       <label class="ml-auto flex items-center gap-2">
         <AppIcon name="search" :size="13" class="text-ink-faint" />
-        <input v-model="q" class="field h-8 w-[200px] text-[12.5px]" placeholder="搜标题、仓库或编号" />
+        <input v-model="q" class="field-quiet w-[200px]" placeholder="搜标题、仓库或编号" />
       </label>
     </div>
 
@@ -146,7 +146,7 @@ const counts = computed(() => data.value?.counts ?? {})
             >
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline gap-2">
-                  <span class="truncate text-[13.5px] font-medium">{{ card.title }}</span>
+                  <span class="line-clamp-2 text-[13.5px] font-medium leading-snug">{{ card.title }}</span>
                   <span class="shrink-0 font-mono text-[11px] text-ink-faint">
                     {{ targetLabel(card.repo) }}#{{ card.number }}
                   </span>

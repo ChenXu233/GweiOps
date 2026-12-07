@@ -10,19 +10,23 @@ defineProps<{ eyebrow?: string; title: string; description?: string }>()
 </script>
 
 <template>
-  <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-    <div class="min-w-0">
-      <div v-if="eyebrow" class="eyebrow">{{ eyebrow }}</div>
-      <!-- 计数跟标题走:窄屏上它不该掉到按钮那一行去 -->
-      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1" :class="eyebrow ? 'mt-2' : ''">
-        <h1 class="page-title">{{ title }}</h1>
-        <slot name="meta" />
+  <!-- 标题与动作在同一行:窄屏上动作位也不换行,免得「刷新」孤零零掉到说明下面 -->
+  <header>
+    <div class="flex items-start justify-between gap-x-4 gap-y-2">
+      <div class="min-w-0">
+        <div v-if="eyebrow" class="eyebrow">{{ eyebrow }}</div>
+        <!-- 计数跟标题走:读起来像标题的一部分,不是一排按钮 -->
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1" :class="eyebrow ? 'mt-2' : ''">
+          <h1 class="page-title">{{ title }}</h1>
+          <slot name="meta" />
+        </div>
       </div>
-      <p v-if="description" class="page-desc">{{ description }}</p>
+
+      <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <slot name="actions" />
+      </div>
     </div>
 
-    <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2">
-      <slot name="actions" />
-    </div>
+    <p v-if="description" class="page-desc">{{ description }}</p>
   </header>
 </template>

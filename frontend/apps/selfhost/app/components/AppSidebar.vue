@@ -136,7 +136,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
     <!-- 搜索 -->
     <div class="shrink-0 px-3" :class="rail ? 'lg:px-3.5' : ''">
       <button
-        class="flex w-full items-center rounded-xl border border-line bg-panel/70 text-ink-faint transition-colors duration-200 ease-[var(--ease)] hover:border-line-strong hover:text-ink"
+        class="flex w-full items-center rounded-xl bg-well/60 text-ink-faint transition-colors duration-200 ease-[var(--ease)] hover:bg-well hover:text-ink"
         :class="rail ? 'h-9 justify-center' : 'h-9 gap-2 px-2.5'"
         aria-label="搜索页面"
         @click="showPalette()"

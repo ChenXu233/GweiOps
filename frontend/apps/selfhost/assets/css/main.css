@@ -166,8 +166,11 @@
     --shadow-pop: 0 32px 80px -24px rgb(0 0 0 / 0.80);
   }
 
-  /* 高分屏上 1px 是两个物理像素,描边看起来粗一倍。hairline 在 2x 屏上收成半个
-     像素(正好一个物理像素):全站的边与分隔线一起变细,不用逐个组件去改。 */
+  /* 高分屏上 1px 是两个物理像素,描边看起来粗一倍。2x 屏上把宽度降到半个像素,
+     让按设备像素取整的引擎画出真正的发丝线,不用逐个组件去改。
+     实测(Chromium 131,dsf 2):0.5px 描边会被向上取整成 1px,仍是两个物理像素;
+     1x 屏上 1px 与 0.5px 都渲染成一个物理像素。所以这个变量在 Chromium 里不改变
+     任何东西,粗细的改善来自别处:卡片不再描边,线色本身调淡。 */
   @media (min-resolution: 2dppx) {
     :root,
     .theme-classic,
@@ -390,7 +393,7 @@
 
   /* 分段筛选:一组互斥选项。整条轨是底,选中的那块是面 —— 不再是满屏胶囊 */
   .tabs {
-    @apply inline-flex items-center gap-0.5 rounded-control bg-well/80 p-0.5;
+    @apply inline-flex max-w-full items-center gap-0.5 rounded-control bg-well/80 p-0.5;
   }
 
   .tab {
@@ -405,6 +408,12 @@
     @apply h-9 w-full rounded-control border border-line bg-panel px-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand disabled:cursor-not-allowed disabled:bg-well/60 disabled:text-ink-faint;
   }
 
+  /* 筛选器:它不是输入框,是一个「当前看的是哪一档」的开关 —— 只靠底色,不再描边。
+     页面里少一圈框,内容就多一分。 */
+  .field-quiet {
+    @apply h-8 w-full rounded-control bg-well/80 px-3 text-[12.5px] text-ink outline-none transition-colors hover:bg-well focus:bg-well focus:ring-1 focus:ring-brand/40 disabled:cursor-not-allowed disabled:text-ink-faint;
+  }
+
   /* 多行输入与下拉:和 .field 同一套描边与字号,只是高度不固定 */
   .field-area {
     @apply w-full resize-y rounded-control border border-line bg-panel px-3 py-2 text-[13px] leading-relaxed text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brand disabled:cursor-not-allowed disabled:bg-well/60 disabled:text-ink-faint;
@@ -412,9 +421,19 @@
 
   .field-select {
     @apply field cursor-pointer appearance-none bg-no-repeat pr-8;
+  }
+
+  /* 下拉的箭头:两个变体共用一张图 */
+  .field-select,
+  .field-quiet-select {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238a92a0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-position: right 0.6rem center;
     background-size: 14px 14px;
+  }
+
+  /* 筛选器的下拉:底色 + 箭头,不带 .field 的描边 */
+  .field-quiet-select {
+    @apply field-quiet cursor-pointer appearance-none bg-no-repeat pr-8;
   }
 
   .kbd {
