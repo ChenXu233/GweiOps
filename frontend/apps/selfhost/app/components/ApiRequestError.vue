@@ -6,6 +6,9 @@
 // 传现成的一句话:说明调用方已经用 explainText 归纳过(例如 composable 里),原样显示。
 //
 // retry 是可选的。画一个点了没反应的按钮,正是这张单要修的病。
+//
+// 没有错误时整块不渲染:explainError(null) 会落进"连不上引擎"那一支,
+// 曾经让每个没报错的页面顶部都挂一条假的读取失败。
 import { explainError } from '@gwei/core/api/explain'
 
 const props = withDefaults(defineProps<{
@@ -34,7 +37,7 @@ const next = computed(() => (alreadyExplained.value ? '' : why.value.next))
 </script>
 
 <template>
-  <div class="callout callout-bad p-4" role="alert">
+  <div v-if="error" class="callout callout-bad p-4" role="alert">
     <div class="callout-row">
       <AppIcon name="alert" :size="14" class="mt-[2px] shrink-0" />
       <div class="callout-body">
