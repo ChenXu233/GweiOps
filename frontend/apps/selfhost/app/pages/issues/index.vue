@@ -98,7 +98,7 @@ const counts = computed(() => data.value?.counts ?? {})
 
       <label class="ml-auto flex items-center gap-2">
         <AppIcon name="search" :size="13" class="text-ink-faint" />
-        <input v-model="q" class="field h-8 w-[200px] text-[12.5px]" placeholder="搜标题、仓库或编号" />
+        <input v-model="q" class="field-quiet w-[200px]" placeholder="搜标题、仓库或编号" />
       </label>
     </div>
 
@@ -129,7 +129,7 @@ const counts = computed(() => data.value?.counts ?? {})
         :key="s.key"
         class="panel scroll-mt-4 overflow-hidden"
       >
-        <div class="flex items-baseline gap-2.5 border-b border-line px-5 py-3">
+        <div class="flex items-baseline gap-2.5 border-b px-5 py-3">
           <span class="dot" :class="s.dot" />
           <h2 class="text-[13px] font-semibold">{{ s.label }}</h2>
           <span class="text-[11.5px] text-ink-faint">{{ s.hint }}</span>
@@ -138,7 +138,7 @@ const counts = computed(() => data.value?.counts ?? {})
 
         <p v-if="!s.items.length" class="px-5 py-4 text-[12px] text-ink-faint">{{ s.empty }}</p>
 
-        <ul v-else class="divide-y divide-line/60">
+        <ul v-else class="divide-y">
           <li v-for="card in s.items" :key="card.id">
             <NuxtLink
               :to="scopedTo('/issues/' + encodeURIComponent(card.id))"
@@ -146,7 +146,7 @@ const counts = computed(() => data.value?.counts ?? {})
             >
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline gap-2">
-                  <span class="truncate text-[13.5px] font-medium">{{ card.title }}</span>
+                  <span class="line-clamp-2 text-[13.5px] font-medium leading-snug">{{ card.title }}</span>
                   <span class="shrink-0 font-mono text-[11px] text-ink-faint">
                     {{ targetLabel(card.repo) }}#{{ card.number }}
                   </span>

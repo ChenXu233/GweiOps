@@ -100,7 +100,7 @@ function sortedLabels(row: MetricRow): Array<[string, string]> {
     <template v-else-if="groups.length">
       <section v-for="group in groups" :key="group.prefix" class="panel overflow-hidden">
         <div
-          class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5"
+          class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5"
         >
           <div class="flex min-w-0 items-center gap-2.5">
             <AppIcon name="layers" :size="15" class="text-ink-faint" />
@@ -112,7 +112,7 @@ function sortedLabels(row: MetricRow): Array<[string, string]> {
 
         <div class="max-h-[440px] overflow-y-auto">
           <div
-            class="hidden grid-cols-12 gap-3 border-b border-line/70 bg-well/40 px-5 py-2 sm:grid"
+            class="hidden grid-cols-12 gap-3 border-b bg-well/40 px-5 py-2 sm:grid"
           >
             <div class="col-span-5 eyebrow">指标</div>
             <div class="col-span-3 eyebrow">标签</div>
@@ -125,7 +125,7 @@ function sortedLabels(row: MetricRow): Array<[string, string]> {
           <div
             v-for="row in group.rows"
             :key="row.key"
-            class="grid grid-cols-12 items-center gap-x-3 gap-y-1.5 border-b border-line/60 px-5 py-2.5 transition-colors last:border-0 hover:bg-well/40"
+            class="grid grid-cols-12 items-center gap-x-3 gap-y-1.5 border-b px-5 py-2.5 transition-colors last:border-0 hover:bg-well/40"
           >
             <div class="col-span-12 min-w-0 sm:col-span-5">
               <span class="break-all font-mono text-[12px] text-ink">{{ row.name }}</span>

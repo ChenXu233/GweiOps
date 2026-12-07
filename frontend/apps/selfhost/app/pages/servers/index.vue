@@ -129,7 +129,7 @@ function levelOf(view: ServerView): string {
 
         <p class="text-[12px] leading-relaxed text-ink-soft">{{ healthText(view) }}</p>
 
-        <dl class="grid grid-cols-4 gap-2 border-t border-line/60 pt-3 text-center">
+        <dl class="grid grid-cols-4 gap-2 border-t pt-3 text-center">
           <div>
             <dt class="eyebrow">进程</dt>
             <dd class="num mt-1 text-[13px]">{{ view.processes.length }}</dd>

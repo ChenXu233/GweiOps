@@ -21,7 +21,7 @@ function permissionText(node: BundleNode): string {
 
 <template>
   <ul class="space-y-2">
-    <li v-for="node in nodes" :key="node.child_id + ':' + node.release" class="rounded-tile border border-line/70 bg-well/40 px-3 py-2.5">
+    <li v-for="node in nodes" :key="node.child_id + ':' + node.release" class="rounded-tile bg-well/40 px-3 py-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-mono text-[11.5px] font-medium">{{ node.name }}</span>
         <span class="font-mono text-[10.5px] text-ink-faint">v{{ node.version }}</span>

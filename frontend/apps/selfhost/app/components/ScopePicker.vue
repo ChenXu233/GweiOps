@@ -46,7 +46,7 @@ function pickRepo(value: string) {
     <span class="eyebrow shrink-0">范围</span>
 
     <select
-      class="field h-8 max-w-[180px] text-[12.5px]"
+      class="field-quiet-select max-w-[180px]"
       :value="activeProject"
       @change="pickProject(($event.target as HTMLSelectElement).value)"
     >
@@ -57,7 +57,7 @@ function pickRepo(value: string) {
     </select>
 
     <select
-      class="field h-8 max-w-[200px] text-[12.5px]"
+      class="field-quiet-select max-w-[200px]"
       :value="repo"
       @change="pickRepo(($event.target as HTMLSelectElement).value)"
     >

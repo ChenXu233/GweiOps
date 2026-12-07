@@ -81,13 +81,13 @@ async function installBundle(release: string) {
 
     <!-- 「发现 ≠ 启用」是这一页唯一需要先讲清的事,但它不该占一整块面板:
          收进页头说明里的一句话,真要细看再展开。 -->
-    <details class="group rounded-card border border-line bg-well/40 px-4 py-2.5">
+    <details class="group rounded-card bg-well/40 px-4 py-2.5">
       <summary class="flex cursor-pointer list-none items-center gap-2 text-[12px] text-ink-soft">
         <AppIcon name="shield-check" :size="14" class="text-ink-faint" />
         <span>发现不等于启用:平台提供一层,租户再选一层,两层都成立才会真的动手。</span>
         <AppIcon name="chevron-down" :size="13" class="ml-auto text-ink-faint transition-transform group-open:rotate-180" />
       </summary>
-      <p class="mt-2 border-t border-line pt-2 text-[12px] leading-relaxed text-ink-soft">
+      <p class="mt-2 border-t pt-2 text-[12px] leading-relaxed text-ink-soft">
         上面那层是部署:这个平台提不提供它(改环境变量或清单)。下面那层是这个租户选没选它——
         租户只能在自己的集合里选,开不了平台关掉的插件。
       </p>
@@ -154,7 +154,7 @@ async function installBundle(release: string) {
           聚合权限：{{ permissionSummary(plan.root) }}
         </p>
         <p v-if="plan.root.error" class="mt-2 text-[11.5px] text-coral">{{ plan.root.error }}</p>
-        <details v-if="plan.root.children?.length" class="mt-4 border-t border-line/70 pt-3">
+        <details v-if="plan.root.children?.length" class="mt-4 border-t pt-3">
           <summary class="cursor-pointer text-[12px] font-medium text-ink-soft">展开子插件、版本与权限</summary>
           <BundleTree :nodes="plan.root.children" class="mt-3" />
         </details>
@@ -236,7 +236,7 @@ async function installBundle(release: string) {
           </span>
         </div>
 
-        <div class="mt-auto flex items-center justify-between border-t border-line/70 pt-3.5">
+        <div class="mt-auto flex items-center justify-between border-t pt-3.5">
           <NuxtLink
             :to="scopedTo('/plugins/' + encodeURIComponent(plugin.id))"
             class="inline-flex items-center gap-1 text-[12px] font-medium text-ink-soft transition-colors hover:text-ink"

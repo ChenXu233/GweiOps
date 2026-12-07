@@ -36,11 +36,13 @@ export default <Partial<Config>>{
           soft: 'rgb(var(--ink-soft) / <alpha-value>)',
           faint: 'rgb(var(--ink-faint) / <alpha-value>)',
         },
+        // line = 控件的边(输入框、按钮);divider = 面内的分隔线,更淡一档
         line: {
           DEFAULT: 'rgb(var(--line) / <alpha-value>)',
           soft: 'rgb(var(--line-soft) / <alpha-value>)',
           strong: 'rgb(var(--line-strong) / <alpha-value>)',
         },
+        divider: 'rgb(var(--divider) / <alpha-value>)',
         brand: 'rgb(var(--brand) / <alpha-value>)',
         lime: {
           DEFAULT: 'rgb(var(--lime) / <alpha-value>)',

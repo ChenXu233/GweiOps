@@ -19,7 +19,7 @@ const metricCols = computed(() => ((props.widget.metrics?.length ?? 0) <= 1 ? 'g
 
 <template>
   <div class="flex flex-col">
-    <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+    <div class="flex items-center justify-between gap-3 border-b px-5 py-3.5">
       <h2 class="truncate text-[13px] font-semibold">{{ widget.title }}</h2>
       <div class="flex shrink-0 items-center gap-2">
         <span v-if="widget.source && widget.stale" class="chip chip-warn" aria-live="polite">
@@ -41,7 +41,7 @@ const metricCols = computed(() => ((props.widget.metrics?.length ?? 0) <= 1 ? 'g
       </div>
     </div>
 
-    <ul v-else class="divide-y divide-line/70">
+    <ul v-else class="divide-y">
       <li
         v-for="(item, i) in widget.items"
         :key="i"

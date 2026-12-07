@@ -94,7 +94,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
 
 <template>
   <aside
-    class="fixed inset-y-0 left-0 z-50 flex h-[100dvh] flex-col overflow-hidden border-r border-line/70 bg-panel/85 backdrop-blur-xl transition-[width,transform] duration-300 ease-[var(--ease)]"
+    class="fixed inset-y-0 left-0 z-50 flex h-[100dvh] flex-col overflow-hidden border-r bg-panel/85 backdrop-blur-xl transition-[width,transform] duration-300 ease-[var(--ease)]"
     :class="[
       rail ? 'lg:w-[68px]' : 'w-[244px]',
       open ? 'translate-x-0' : '-translate-x-full',
@@ -136,7 +136,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
     <!-- 搜索 -->
     <div class="shrink-0 px-3" :class="rail ? 'lg:px-3.5' : ''">
       <button
-        class="flex w-full items-center rounded-xl border border-line bg-panel/70 text-ink-faint transition-colors duration-200 ease-[var(--ease)] hover:border-line-strong hover:text-ink"
+        class="flex w-full items-center rounded-xl bg-well/60 text-ink-faint transition-colors duration-200 ease-[var(--ease)] hover:bg-well hover:text-ink"
         :class="rail ? 'h-9 justify-center' : 'h-9 gap-2 px-2.5'"
         aria-label="搜索页面"
         @click="showPalette()"
@@ -194,7 +194,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
     </nav>
 
     <!-- 底部:外观 + 租户(图标轨只留两个按钮) -->
-    <div class="shrink-0 border-t border-line/70" :class="rail ? 'px-2.5 py-2' : 'p-2.5'">
+    <div class="shrink-0 border-t" :class="rail ? 'px-2.5 py-2' : 'p-2.5'">
       <div v-if="rail" class="flex flex-col items-center gap-1.5">
         <ThemeSwitch collapsed />
         <button
@@ -210,7 +210,7 @@ onUnmounted(() => mq?.removeEventListener('change', sync))
       <template v-else>
         <ThemeSwitch />
 
-        <div class="mt-2 flex items-center gap-2.5 rounded-xl border border-line-soft bg-well/60 px-2.5 py-2">
+        <div class="mt-2 flex items-center gap-2.5 rounded-xl bg-well/60 px-2.5 py-2">
           <span
             class="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-ink text-[11.5px] font-semibold text-paper"
           >

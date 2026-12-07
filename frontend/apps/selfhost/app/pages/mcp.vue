@@ -156,7 +156,7 @@ onMounted(load)
 
     <div
       v-else-if="!canRead"
-      class="panel border-line p-4 text-[12.5px] text-ink-soft"
+      class="panel p-4 text-[12.5px] text-ink-soft"
     >
       你手上没有 <code class="font-mono text-[11.5px]">keys.read</code>,看不到这台机器的密钥。
       找所有者要一条,或者让他替你签。
@@ -202,7 +202,7 @@ onMounted(load)
             <summary class="cursor-pointer text-[11.5px] text-ink-faint hover:text-ink-soft">
               客户端配置长什么样
             </summary>
-            <pre class="mt-2 overflow-x-auto rounded-card border border-line bg-well px-3 py-2.5 font-mono text-[11px] leading-relaxed text-ink-soft">{
+            <pre class="mt-2 overflow-x-auto rounded-card bg-well px-3 py-2.5 font-mono text-[11px] leading-relaxed text-ink-soft">{
   "mcpServers": {
     "gweiops": {
       "type": "http",
@@ -223,7 +223,7 @@ onMounted(load)
           <span class="eyebrow ml-auto">ISSUE</span>
         </div>
 
-        <div v-if="!canManage" class="border-b border-line px-5 py-3">
+        <div v-if="!canManage" class="border-b px-5 py-3">
           <div class="callout callout-warn">{{ issueGap.message }} {{ issueGap.next }}</div>
         </div>
 
@@ -267,8 +267,8 @@ onMounted(load)
                 v-for="r in resources"
                 :key="r.key"
                 type="button"
-                class="rounded-card border px-3 py-2 text-left transition-colors"
-                :class="draft.bindings.includes(r.key) ? 'border-ink/30 bg-well' : 'border-line hover:border-line-strong'"
+                class="choice px-3 py-2"
+                :class="draft.bindings.includes(r.key) ? 'choice-on' : ''"
                 @click="toggle(draft.bindings, r.key)"
               >
                 <span class="flex items-center gap-1.5">
@@ -302,7 +302,7 @@ onMounted(load)
                 :key="p.key"
                 type="button"
                 class="chip transition-colors"
-                :class="draft.permissions.includes(p.key) ? 'border-ink/30 bg-ink text-paper' : 'hover:border-line-strong'"
+                :class="draft.permissions.includes(p.key) ? 'bg-ink text-paper' : 'hover:text-ink'"
                 :title="p.key"
                 @click="toggle(draft.permissions, p.key)"
               >
@@ -325,7 +325,7 @@ onMounted(load)
                   :key="t.name"
                   type="button"
                   class="chip transition-colors"
-                  :class="draft.tools.includes(t.name) ? 'border-ink/30 bg-ink text-paper' : 'hover:border-line-strong'"
+                  :class="draft.tools.includes(t.name) ? 'bg-ink text-paper' : 'hover:text-ink'"
                   :title="`${t.name} · 需要 ${t.permission}`"
                   @click="toggle(draft.tools, t.name)"
                 >
@@ -339,7 +339,7 @@ onMounted(load)
                   :key="t.name"
                   type="button"
                   class="chip font-mono text-[11px] transition-colors"
-                  :class="draft.tools.includes(t.name) ? 'border-ink/30 bg-ink text-paper' : 'hover:border-line-strong'"
+                  :class="draft.tools.includes(t.name) ? 'bg-ink text-paper' : 'hover:text-ink'"
                   :title="`${t.name} · 需要 ${t.permission}`"
                   @click="toggle(draft.tools, t.name)"
                 >
@@ -353,7 +353,7 @@ onMounted(load)
           </div>
 
           <!-- 签发前先看见对方会拿到什么 -->
-          <div class="rounded-card border border-line bg-well/60 px-3 py-2.5">
+          <div class="rounded-card bg-well/60 px-3 py-2.5">
             <div class="flex items-center gap-2">
               <span class="text-[11.5px] text-ink-soft">按上面的勾选,这个 agent 的工具清单</span>
               <span class="chip ml-auto">{{ preview.length }} 个</span>
@@ -400,7 +400,7 @@ onMounted(load)
             这一行只出现这一次,关掉就再也拿不到;丢了就吊销重签,没有第二种处理。
           </p>
           <div class="mt-2 flex items-center gap-2">
-            <code class="min-w-0 flex-1 truncate rounded-card border border-line bg-well px-2 py-1.5 font-mono text-[11.5px]">{{ fresh.key }}</code>
+            <code class="min-w-0 flex-1 truncate rounded-card bg-well px-2 py-1.5 font-mono text-[11.5px]">{{ fresh.key }}</code>
             <button class="btn-outline btn-sm" @click="copy(fresh.key, 'key')">
               {{ copied === 'key' ? '已复制' : '复制' }}
             </button>
@@ -417,7 +417,7 @@ onMounted(load)
           <span class="eyebrow ml-auto">{{ activeKeys.length }} 把在用</span>
         </div>
 
-        <div v-if="activeKeys.length" class="divide-y divide-line/60">
+        <div v-if="activeKeys.length" class="divide-y">
           <article v-for="k in activeKeys" :key="k.id" class="px-5 py-3.5">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-[12.5px] font-medium">{{ k.name || '未具名' }}</span>
@@ -469,11 +469,11 @@ onMounted(load)
           hint="签一把,外界的 agent 就能接上来了。"
         />
 
-        <details v-if="revokedKeys.length" class="border-t border-line/60">
+        <details v-if="revokedKeys.length" class="border-t">
           <summary class="cursor-pointer px-5 py-3 text-[11.5px] text-ink-faint hover:text-ink-soft">
             已吊销 {{ revokedKeys.length }} 把(记录留着:谁签的、什么时候用过)
           </summary>
-          <div class="divide-y divide-line/40">
+          <div class="divide-y">
             <div
               v-for="k in revokedKeys"
               :key="k.id"

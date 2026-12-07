@@ -454,8 +454,8 @@ const sections = computed(() => {
           <button
             v-for="t in themes"
             :key="t.key"
-            class="flex items-center gap-3 rounded-card border px-3.5 py-3 text-left transition-colors duration-200 ease-[var(--ease)]"
-            :class="mode === t.key ? 'border-action bg-action/5' : 'border-line hover:border-line-strong'"
+            class="choice flex items-center gap-3"
+            :class="mode === t.key ? 'choice-on' : ''"
             :aria-pressed="mode === t.key"
             @click="set(t.key)"
           >
@@ -487,7 +487,7 @@ const sections = computed(() => {
           <div
             v-for="row in section.rows"
             :key="row.k"
-            class="flex items-center justify-between gap-4 border-b border-line/60 px-5 py-3 last:border-0"
+            class="flex items-center justify-between gap-4 border-b px-5 py-3 last:border-0"
           >
             <span class="text-[12.5px] text-ink-soft">{{ row.k }}</span>
             <span class="text-[12.5px] font-medium">{{ row.v }}</span>
@@ -508,7 +508,7 @@ const sections = computed(() => {
         </div>
 
         <!-- 合并规则要讲,但不必永远摊开:默认一行,点开看细节 -->
-        <details class="group border-b border-line px-5 py-3">
+        <details class="group border-b px-5 py-3">
           <summary class="flex cursor-pointer list-none items-center gap-2 text-[12px] text-ink-soft">
             <span>配置按「出厂默认 → 部署环境 → 租户默认 → 仓库行」逐键合并,留空的项不产生覆盖。</span>
             <AppIcon name="chevron-down" :size="13" class="ml-auto shrink-0 text-ink-faint transition-transform group-open:rotate-180" />
@@ -524,7 +524,7 @@ const sections = computed(() => {
 
         <template v-if="release">
           <!-- 生效值:现在实际会怎样 -->
-          <div class="border-b border-line/60 px-5 py-4">
+          <div class="border-b px-5 py-4">
             <div class="flex items-center gap-2">
               <span class="text-[12.5px] font-medium">当前生效</span>
               <span class="chip">{{ release.effective.mode }}</span>
@@ -545,7 +545,7 @@ const sections = computed(() => {
           </div>
 
           <!-- 租户默认 -->
-          <div class="border-b border-line/60 px-5 py-4">
+          <div class="border-b px-5 py-4">
             <div class="flex items-center gap-2">
               <button
                 class="text-[12.5px] font-medium hover:underline"
@@ -594,7 +594,7 @@ const sections = computed(() => {
           <div
             v-for="(row, repo) in release.repos"
             :key="repo"
-            class="border-b border-line/60 px-5 py-4 last:border-0"
+            class="border-b px-5 py-4 last:border-0"
           >
             <div class="flex items-center gap-2">
               <button
@@ -642,7 +642,7 @@ const sections = computed(() => {
           </div>
 
           <!-- 新增仓库行 -->
-          <div class="border-b border-line/60 px-5 py-4 last:border-0">
+          <div class="border-b px-5 py-4 last:border-0">
             <div class="flex flex-wrap items-center gap-2">
               <input
                 v-model="newRepo"
@@ -685,7 +685,7 @@ const sections = computed(() => {
           </span>
         </div>
 
-        <div class="border-b border-line px-5 py-3">
+        <div class="border-b px-5 py-3">
           <p class="text-[12px] text-ink-soft">
             现在生效的方式:
             <span class="font-mono text-ink">{{ regPolicy?.methods.join(', ') || '—' }}</span>
@@ -743,7 +743,7 @@ const sections = computed(() => {
           <span class="eyebrow ml-auto">QUOTA</span>
         </div>
 
-        <div v-for="item in quota?.items ?? []" :key="item.resource" class="border-b border-line/60 px-5 py-3">
+        <div v-for="item in quota?.items ?? []" :key="item.resource" class="border-b px-5 py-3">
           <div class="flex items-baseline justify-between gap-3">
             <span class="font-mono text-[12px]">{{ item.resource }}</span>
             <span class="text-[11.5px] text-ink-soft">
@@ -805,7 +805,7 @@ const sections = computed(() => {
         <div
           v-for="s in systemScopes"
           :key="s.name"
-          class="border-b border-line/60 px-5 py-4 last:border-0"
+          class="border-b px-5 py-4 last:border-0"
         >
           <div class="flex items-center gap-2">
             <span class="text-[12.5px] font-medium">{{ s.name }}</span>
@@ -901,7 +901,7 @@ const sections = computed(() => {
         <div
           v-for="s in pluginScopes"
           :key="s.name"
-          class="border-b border-line/60 px-5 py-4 last:border-0"
+          class="border-b px-5 py-4 last:border-0"
         >
           <div class="flex items-center gap-2">
             <span class="text-[12.5px] font-medium">{{ s.name }}</span>

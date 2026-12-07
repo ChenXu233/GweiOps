@@ -33,7 +33,7 @@ function onClickOutsideOrEsc() {
   <!-- 图标轨:只留一个字母与一个小点,点开是同一个菜单 -->
   <button
     v-if="rail"
-    class="mx-auto grid h-9 w-9 place-items-center rounded-xl border border-line/70 bg-well/60 text-[12px] font-semibold"
+    class="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-well/60 text-[12px] font-semibold"
     :title="current?.name || '工作区'"
     @click.stop="open = !open"
   >
@@ -42,7 +42,7 @@ function onClickOutsideOrEsc() {
 
   <div v-else class="relative">
     <button
-      class="flex w-full items-center gap-2 rounded-xl border border-line/70 bg-well/50 px-2.5 py-2 text-left transition-colors duration-200 ease-[var(--ease)] hover:border-line-strong"
+      class="flex w-full items-center gap-2 rounded-xl bg-well/50 px-2.5 py-2 text-left transition-colors duration-200 ease-[var(--ease)] hover:bg-well"
       :aria-expanded="open"
       @click.stop="open = !open"
     >

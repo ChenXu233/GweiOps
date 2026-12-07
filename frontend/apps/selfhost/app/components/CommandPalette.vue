@@ -84,11 +84,11 @@ function onKey(e: KeyboardEvent) {
       <div class="absolute inset-0 animate-fade" @click="emit('close')" />
 
       <div
-        class="glass relative w-full max-w-[540px] animate-rise overflow-hidden rounded-panel border border-line shadow-pop"
+        class="glass relative w-full max-w-[540px] animate-rise overflow-hidden rounded-panel shadow-pop"
         role="dialog"
         aria-modal="true"
       >
-        <div class="flex items-center gap-2.5 border-b border-line/70 px-4 py-3">
+        <div class="flex items-center gap-2.5 border-b px-4 py-3">
           <AppIcon name="search" :size="16" class="text-ink-faint" />
           <input
             ref="inputEl"

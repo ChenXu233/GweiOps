@@ -121,12 +121,12 @@ function statusClass(status: string) {
             </button>
           </div>
         </div>
-<div v-if="formOf(step).title && formOf(step).route" class="mt-3 border-t border-line/70 pt-3">
+<div v-if="formOf(step).title && formOf(step).route" class="mt-3 border-t pt-3">
           <NuxtLink :to="scopedTo(formOf(step).route || '/setup')" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-soft hover:text-ink">
             {{ formOf(step).title }} <AppIcon name="arrow-right" :size="12" />
           </NuxtLink>
         </div>
-        <div v-if="formOf(step).fields?.length" class="mt-3 border-t border-line/70 pt-3">
+        <div v-if="formOf(step).fields?.length" class="mt-3 border-t pt-3">
           <div class="grid gap-3 md:grid-cols-2">
             <label v-for="field in formOf(step).fields" :key="field.name" class="block text-[11.5px]">
               <span class="font-medium">{{ field.label }}<span v-if="field.required" class="text-coral"> *</span></span>
@@ -146,7 +146,7 @@ function statusClass(status: string) {
       当前没有启用插件声明这个 Goal。可以先到插件页安装并启用来源能力包。
     </section>
 
-    <section id="requests" class="space-y-3 border-t border-line/70 pt-5">
+    <section id="requests" class="space-y-3 border-t pt-5">
       <div class="flex items-center justify-between">
         <h2 class="text-[13px] font-semibold">管理员协作请求</h2>
         <span class="eyebrow">{{ pendingRequests.length }} 待处理</span>

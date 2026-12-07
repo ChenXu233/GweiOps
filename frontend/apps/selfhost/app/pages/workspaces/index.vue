@@ -194,11 +194,11 @@ watch(() => current.value?.slug, () => loadOnboarding())
           <span class="eyebrow">{{ onboardingError || !onboarding ? '—' : onboarding.steps.filter((s) => s.done).length + ' / ' + onboarding.steps.length }}</span>
         </div>
 
-        <ol v-if="onboarding?.steps?.length" class="divide-y divide-line/60">
+        <ol v-if="onboarding?.steps?.length" class="divide-y">
           <li v-for="step in onboarding.steps" :key="step.key" class="flex items-start gap-3 px-5 py-3.5">
             <span
               class="grid h-6 w-6 shrink-0 place-items-center rounded-full border"
-              :class="step.done ? 'border-ok/40 bg-ok/10 text-ok' : 'border-line text-ink-faint'"
+              :class="step.done ? 'border-ok/40 bg-ok/10 text-ok' : 'border-line-strong text-ink-faint'"
             >
               <AppIcon :name="step.done ? 'check' : 'dot-circle'" :size="13" />
             </span>

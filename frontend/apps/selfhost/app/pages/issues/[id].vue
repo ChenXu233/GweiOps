@@ -424,12 +424,12 @@ const needsHuman = computed(() =>
                   <!-- 决策要点:常驻,不折叠 -->
                   <dl
                     v-if="detailRows(seg).length"
-                    class="mt-2 overflow-hidden rounded-tile border border-line/60 bg-well/30"
+                    class="mt-2 overflow-hidden rounded-tile bg-well/30"
                   >
                     <div
                       v-for="row in detailRows(seg)"
                       :key="row.k"
-                      class="flex items-start gap-3 border-b border-line/40 px-3 py-2 last:border-0"
+                      class="flex items-start gap-3 border-b px-3 py-2 last:border-0"
                     >
                       <dt class="w-[5.5rem] shrink-0 pt-0.5 text-[11.5px] text-ink-faint">{{ row.k }}</dt>
                       <dd class="min-w-0 flex-1">
@@ -509,7 +509,7 @@ const needsHuman = computed(() =>
                       <div
                         v-for="(ev, i) in seg.evidence"
                         :key="i"
-                        class="rounded-tile border border-line/60 bg-sunken/40 p-3"
+                        class="rounded-tile bg-sunken/40 p-3"
                       >
                         <div class="flex flex-wrap items-center gap-2">
                           <span class="mono-label">{{ ev.label }}</span>
@@ -527,7 +527,7 @@ const needsHuman = computed(() =>
 
             <!-- 继续改:这条线还没到头,人的下一句话从这里进去 -->
             <form
-              class="mt-2 border-t border-line/60 pt-4"
+              class="mt-2 border-t pt-4"
               @submit.prevent="submitRound"
             >
               <div class="flex items-baseline gap-2">
@@ -608,7 +608,7 @@ const needsHuman = computed(() =>
               <h2 class="text-[13px] font-semibold">变更单元</h2>
               <span class="mono-label">{{ conclusions.length }} UNITS</span>
             </div>
-            <div v-if="conclusions.length" class="divide-y divide-line/50">
+            <div v-if="conclusions.length" class="divide-y">
               <NuxtLink
                 v-for="c in conclusions"
                 :key="unitOf(c.seg)"

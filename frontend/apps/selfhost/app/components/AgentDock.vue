@@ -109,7 +109,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
         v-if="open"
         class="panel flex h-[min(70vh,560px)] w-[min(92vw,392px)] flex-col overflow-hidden shadow-2xl"
       >
-        <header class="flex items-center gap-2 border-b border-line px-4 py-3">
+        <header class="flex items-center gap-2 border-b px-4 py-3">
           <AppIcon name="sparkles" :size="14" class="text-ink-faint" />
           <span class="text-[13px] font-medium">控制台助手</span>
           <span class="chip ml-1">
@@ -130,7 +130,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
         </header>
 
         <!-- 权限面板：谁、剩几次、要不要人点 -->
-        <div v-if="showTools" class="max-h-[45%] overflow-y-auto border-b border-line bg-well/50 px-4 py-3">
+        <div v-if="showTools" class="max-h-[45%] overflow-y-auto border-b bg-well/50 px-4 py-3">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="mono-label">本次对话</span>
             <span class="chip">{{ agent.session.value?.actor || '未登录' }}</span>
@@ -230,7 +230,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
                 {{ m.text }}
               </div>
 
-              <details v-else class="rounded-card border border-line bg-well/60 px-2.5 py-2">
+              <details v-else class="rounded-card bg-well/60 px-2.5 py-2">
                 <summary class="flex cursor-pointer items-center gap-1.5 text-[11.5px]">
                   <AppIcon name="terminal" :size="12" class="text-ink-faint" />
                   <span class="font-mono">{{ m.tool?.name }}</span>
@@ -238,7 +238,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
                   <span v-else class="chip chip-warn ml-auto text-[10px]">进行中</span>
                 </summary>
                 <pre class="mt-1.5 overflow-x-auto font-mono text-[10.5px] leading-relaxed text-ink-soft">{{ prettyArgs(m.tool?.args || '') }}</pre>
-                <pre v-if="m.tool?.result" class="mt-1 overflow-x-auto border-t border-line/60 pt-1.5 font-mono text-[10.5px] leading-relaxed text-ink-faint">{{ m.tool.result }}</pre>
+                <pre v-if="m.tool?.result" class="mt-1 overflow-x-auto border-t pt-1.5 font-mono text-[10.5px] leading-relaxed text-ink-faint">{{ m.tool.result }}</pre>
               </details>
 
               <span class="mono-label block">{{ when(m.at) }}</span>
@@ -256,7 +256,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
             改世界的调用待批准
           </div>
           <div class="mt-1 font-mono text-[11.5px]">{{ agent.pending.value.name }}</div>
-          <pre class="mt-1 max-h-24 overflow-auto rounded-card border border-line bg-well px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink-soft">{{ prettyArgs(JSON.stringify(agent.pending.value.args)) }}</pre>
+          <pre class="mt-1 max-h-24 overflow-auto rounded-card bg-well px-2 py-1.5 font-mono text-[10.5px] leading-relaxed text-ink-soft">{{ prettyArgs(JSON.stringify(agent.pending.value.args)) }}</pre>
           <div class="mt-2 flex items-center gap-2">
             <button
               class="btn-solid btn-xs"
@@ -284,7 +284,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
         </div>
 
         <!-- 输入 -->
-        <footer class="border-t border-line px-3 py-2.5">
+        <footer class="border-t px-3 py-2.5">
           <p v-if="agent.error.value && !agent.pending.value" class="mb-1.5 text-[11px] text-coral">{{ agent.error.value }}</p>
           <p v-else-if="agent.busy.value" class="mb-1.5 text-[11px] text-ink-faint">
             引擎正在跑这一轮。输入框暂时锁住,想中断就点「停」。
@@ -321,7 +321,7 @@ const dockLabel = computed(() => (open.value ? '收起助手' : '打开助手'))
 
     <!-- 把手 -->
     <button
-      class="relative grid h-12 w-12 place-items-center rounded-full border border-line bg-paper text-ink shadow-lg transition-transform hover:scale-105"
+      class="relative grid h-12 w-12 place-items-center rounded-full bg-panel text-ink shadow-float transition-transform hover:scale-105"
       :title="dockLabel"
       :aria-label="dockLabel"
       @click="toggle"

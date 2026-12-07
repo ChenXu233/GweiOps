@@ -165,7 +165,7 @@ function formatSync(value: string): string {
 
           <h3 class="mt-4 text-[13.5px] font-semibold">{{ entry.title }}</h3>
 
-          <div class="mt-2.5 flex items-center gap-2 rounded-tile border border-line bg-well/60 px-3 py-2">
+          <div class="mt-2.5 flex items-center gap-2 rounded-tile bg-well/60 px-3 py-2">
             <code class="min-w-0 flex-1 break-all font-mono text-[12px] text-ink">{{ entry.path }}</code>
             <button
               class="btn-outline btn-sm min-w-[76px] shrink-0"
@@ -177,7 +177,7 @@ function formatSync(value: string): string {
             </button>
           </div>
 
-          <dl class="mt-4 space-y-3 border-t border-line/70 pt-3.5">
+          <dl class="mt-4 space-y-3 border-t pt-3.5">
             <div>
               <dt class="mono-label">收什么事件</dt>
               <dd class="mt-1 text-[12px] leading-relaxed text-ink-soft">{{ entry.events }}</dd>
@@ -240,7 +240,7 @@ function formatSync(value: string): string {
 
           <h3 class="mt-4 break-all font-mono text-[13px] font-medium leading-snug">{{ repo.name }}</h3>
 
-          <div class="mt-auto grid grid-cols-2 gap-3 border-t border-line/70 pt-3.5">
+          <div class="mt-auto grid grid-cols-2 gap-3 border-t pt-3.5">
             <div>
               <div class="mono-label">议题</div>
               <div class="num mt-1 text-[15px] font-semibold">{{ repo.issueCount }}</div>
