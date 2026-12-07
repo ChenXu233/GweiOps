@@ -81,10 +81,6 @@ export default <Partial<Config>>{
         ],
       },
       letterSpacing: { tightest: '-0.035em' },
-      // 描边与分隔线一律走 --hairline(1x 屏 1px,2x 屏 0.5px)。写死 1px 在高分屏上
-      // 就是两个物理像素。兜底值不能省:--hairline 取不到时 calc() 整体失效,
-      // 描边会退回 medium(3px),比不写还粗。
-      borderWidth: { DEFAULT: 'var(--hairline, 1px)' },
       borderRadius: {
         // 收敛的节奏:外壳 16 / 分区 12 / 小块 12 / 控件 10。
         // 原来 24/18/16/14 太圆,和胶囊按钮叠在一起像一堆药丸,读不出主次。

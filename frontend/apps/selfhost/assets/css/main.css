@@ -7,8 +7,8 @@
    - 暗:夜班值守
 
    平面分三层:纸(paper)/ 面板(panel)/ 井(well)。卡片不描边:靠色调差加极淡
-   阴影从纸上浮起来,描边只留给两样东西 —— 控件的边(输入框、按钮、分段轨)和
-   面内的分隔线。两者都走 hairline:2x 屏上自动收成半个像素,不再是一圈粗灰线。
+   阴影从纸上浮起来。描边只留给两样东西 —— 控件的边(输入框、按钮)和面内的分隔线,
+   两者都只用 1px,颜色比原来淡一档。
    信号色只有四个:lime = 活着且已验证、amber = 等你判断、coral = 失控、
    brand = 可交互。solid 是可反色的大色块。
 
@@ -56,7 +56,6 @@
     --line-soft: 232 236 241;
     --line-strong: 190 198 210;
     --divider: 233 237 242;
-    --hairline: 1px;
 
     /* 可反色大色块 */
     --solid: 13 17 23;
@@ -107,7 +106,6 @@
     --line-soft: 238 236 228;
     --line-strong: 198 195 183;
     --divider: 238 236 229;
-    --hairline: 1px;
 
     --solid: 18 18 16;
     --solid-ink: 247 246 242;
@@ -144,7 +142,6 @@
     --line-soft: 30 30 36;
     --line-strong: 70 70 80;
     --divider: 30 30 36;
-    --hairline: 1px;
 
     --solid: 26 26 31;
     --solid-ink: 240 239 233;
@@ -164,19 +161,6 @@
     --shadow-2: 0 2px 8px rgb(0 0 0 / 0.34), 0 22px 46px -20px rgb(0 0 0 / 0.66);
     --shadow-3: 0 26px 60px -20px rgb(0 0 0 / 0.72), 0 6px 16px rgb(0 0 0 / 0.35);
     --shadow-pop: 0 32px 80px -24px rgb(0 0 0 / 0.80);
-  }
-
-  /* 高分屏上 1px 是两个物理像素,描边看起来粗一倍。2x 屏上把宽度降到半个像素,
-     让按设备像素取整的引擎画出真正的发丝线,不用逐个组件去改。
-     实测(Chromium 131,dsf 2):0.5px 描边会被向上取整成 1px,仍是两个物理像素;
-     1x 屏上 1px 与 0.5px 都渲染成一个物理像素。所以这个变量在 Chromium 里不改变
-     任何东西,粗细的改善来自别处:卡片不再描边,线色本身调淡。 */
-  @media (min-resolution: 2dppx) {
-    :root,
-    .theme-classic,
-    .dark {
-      --hairline: 0.5px;
-    }
   }
 
   /* 没写颜色的 border 一律是分隔线;控件的边由组件类显式写 border-line */
@@ -357,7 +341,7 @@
     background-color: rgb(var(--action-hover));
   }
 
-  /* 次操作:有描边、看得见但不抢。描边是控件的边,走 hairline */
+  /* 次操作:有描边、看得见但不抢。描边是控件的边,走 --line */
   .btn-outline {
     @apply btn border border-line bg-panel text-ink hover:border-line-strong hover:bg-well;
   }
