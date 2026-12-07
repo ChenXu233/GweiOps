@@ -175,7 +175,7 @@ function when(iso: string) {
           <textarea
             v-model="goal"
             rows="2"
-            class="input mt-1 w-full"
+            class="field mt-1 w-full"
             :placeholder="canHandOff ? '例如:先看一下 web 服务的当前副本数,然后把副本调回 4,并验证恢复' : '需要 changes.read 才能把事情交给 AI'"
             :disabled="!canHandOff"
           />
@@ -185,7 +185,7 @@ function when(iso: string) {
           <button class="btn-solid btn-sm" type="submit" :disabled="!canHandOff || busy === 'create'">
             {{ busy === 'create' ? '交给 AI 中…' : '交给 AI 做一次' }}
           </button>
-          <button class="btn-secondary btn-sm" type="button" @click="showSteps = !showSteps">
+          <button class="btn-outline btn-sm" type="button" @click="showSteps = !showSteps">
             {{ showSteps ? '收起结构化步骤' : '改用结构化步骤' }}
           </button>
           <span class="text-[11.5px] text-ink-faint">没有可用模型时计划会明确失败;此时可改用结构化步骤手动执行。</span>
@@ -195,7 +195,7 @@ function when(iso: string) {
           <textarea
             v-model="stepsDraft"
             rows="4"
-            class="input mt-1 w-full font-mono text-[12px]"
+            class="field mt-1 w-full font-mono text-[12px]"
             placeholder='[{"id":"look","capability":"changes.read","args":{},"risk":"read"}]'
           />
         </label>
@@ -289,7 +289,7 @@ function when(iso: string) {
             <span class="eyebrow">愿意放权的能力(逗号分隔)</span>
             <input
               v-model="proposal.capabilities"
-              class="input mt-1 w-full font-mono text-[12px]"
+              class="field mt-1 w-full font-mono text-[12px]"
               placeholder="compose.scale"
             />
           </label>
@@ -297,7 +297,7 @@ function when(iso: string) {
             <span class="eyebrow">作用目标(binding)</span>
             <input
               v-model="proposal.binding"
-              class="input mt-1 w-full font-mono text-[12px]"
+              class="field mt-1 w-full font-mono text-[12px]"
               placeholder="prod-cluster;留空 = 不提目标"
             />
           </label>
@@ -306,20 +306,20 @@ function when(iso: string) {
           <span class="eyebrow">理由</span>
           <input
             v-model="proposal.reason"
-            class="input mt-1 w-full"
+            class="field mt-1 w-full"
             placeholder="例如:无状态服务掉副本时先补回来,验证不过再撤回"
           />
         </label>
         <div class="flex flex-wrap items-end gap-2">
           <label class="block">
             <span class="eyebrow">窗口内动作上限</span>
-            <input v-model.number="proposal.max_actions" type="number" min="1" max="200" class="input mt-1 w-24" />
+            <input v-model.number="proposal.max_actions" type="number" min="1" max="200" class="field mt-1 w-24" />
           </label>
           <label class="block">
             <span class="eyebrow">窗口(小时)</span>
-            <input v-model.number="proposal.window_hours" type="number" min="1" max="720" class="input mt-1 w-24" />
+            <input v-model.number="proposal.window_hours" type="number" min="1" max="720" class="field mt-1 w-24" />
           </label>
-          <button class="btn-secondary btn-sm" type="submit" :disabled="proposing">
+          <button class="btn-outline btn-sm" type="submit" :disabled="proposing">
             {{ proposing ? '提交中…' : '提一份' }}
           </button>
           <span class="text-[11px] text-ink-faint">提出来是「待评审」;批准要 <code class="font-mono">automation.manage</code>。</span>
@@ -364,7 +364,7 @@ function when(iso: string) {
             </button>
             <button
               v-if="item.status === 'active'"
-              class="btn-secondary btn-sm"
+              class="btn-outline btn-sm"
               :disabled="!canReviewAutomation || automationBusyOf(item.id)"
               @click="onAutomation(item.id, 'pause')"
             >
@@ -389,6 +389,6 @@ function when(iso: string) {
       @act="onAct"
       @propose="onProposeFromRun"
     />
-    <p v-if="drawerError" class="fixed bottom-4 right-4 z-[60] panel border-coral/30 bg-coral/5 px-4 py-2 text-[12px] text-coral">{{ drawerError }}</p>
+    <p v-if="drawerError" class="fixed bottom-4 right-4 z-[60] callout callout-bad">{{ drawerError }}</p>
   </div>
 </template>

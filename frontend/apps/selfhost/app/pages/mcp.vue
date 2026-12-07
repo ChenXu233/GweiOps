@@ -150,7 +150,7 @@ onMounted(load)
       </template>
     </PageHeader>
 
-    <div v-if="useMock" class="panel border-amber/30 bg-amber/5 p-4 text-[12.5px] text-ink-soft">
+    <div v-if="useMock" class="callout callout-warn p-4">
       演示模式没有引擎,也就没有可签的凭据。接上真实引擎后这一页就是签发与吊销的地方。
     </div>
 
@@ -164,14 +164,11 @@ onMounted(load)
 
     <template v-else>
       <!-- 读失败:原因 + 重试;「确实没有密钥」是下面那个空状态,两者不能混 -->
-      <div v-if="error" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">
-        密钥清单没读出来:{{ error }}
-        <button class="ml-2 underline" @click="load">重试</button>
-      </div>
+      <ApiRequestError v-if="error" :error="error" title="密钥清单没读出来" :retry="() => load()" />
 
       <!-- 一、贴进客户端的两样东西 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="plug" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">客户端填什么</h2>
           <span class="eyebrow ml-auto">ENDPOINT</span>
@@ -188,7 +185,7 @@ onMounted(load)
               <span class="block text-[11px] text-ink-faint">地址(streamable HTTP)</span>
               <div class="mt-0.5 flex items-center gap-2">
                 <code class="min-w-0 flex-1 truncate font-mono text-[12px]">{{ mcpUrl }}</code>
-                <button class="btn-ghost h-6 px-1.5 text-[11px]" @click="copy(mcpUrl, 'url')">
+                <button class="btn-ghost" @click="copy(mcpUrl, 'url')">
                   {{ copied === 'url' ? '已复制' : '复制' }}
                 </button>
               </div>
@@ -220,23 +217,20 @@ onMounted(load)
 
       <!-- 二、签一把。没有 keys.manage 时整块不禁掉消失:先说清缺什么 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="key-round" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">签一把密钥</h2>
           <span class="eyebrow ml-auto">ISSUE</span>
         </div>
 
-        <p
-          v-if="!canManage"
-          class="border-b border-amber/30 bg-amber/5 px-5 py-3 text-[12px] text-ink-soft"
-        >
-          {{ issueGap.message }} {{ issueGap.next }}
-        </p>
+        <div v-if="!canManage" class="border-b border-line px-5 py-3">
+          <div class="callout callout-warn">{{ issueGap.message }} {{ issueGap.next }}</div>
+        </div>
 
         <div class="space-y-4 px-5 py-4">
           <div class="grid gap-3 sm:grid-cols-2">
             <label class="block">
-              <span class="mb-1 block text-[11.5px] text-ink-soft">
+              <span class="label">
                 这把密钥给谁用 <span class="text-coral">*</span>
               </span>
               <input
@@ -244,12 +238,12 @@ onMounted(load)
                 placeholder="例:claude-code 本机"
                 :disabled="!canManage"
                 :title="issueGapTitle"
-                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong disabled:opacity-60"
+                class="field disabled:opacity-60"
                 autocomplete="off"
               >
             </label>
             <label class="block">
-              <span class="mb-1 block text-[11.5px] text-ink-soft">
+              <span class="label">
                 到期时间 <span class="text-ink-faint">(留空 = 不过期)</span>
               </span>
               <input
@@ -257,7 +251,7 @@ onMounted(load)
                 type="datetime-local"
                 :disabled="!canManage"
                 :title="issueGapTitle"
-                class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong disabled:opacity-60"
+                class="field disabled:opacity-60"
               >
             </label>
           </div>
@@ -279,8 +273,8 @@ onMounted(load)
               >
                 <span class="flex items-center gap-1.5">
                   <span
-                    class="grid h-3.5 w-3.5 place-items-center rounded-[4px] border"
-                    :class="draft.bindings.includes(r.key) ? 'border-ink bg-ink text-paper' : 'border-line-strong'"
+                    class="grid h-3.5 w-3.5 place-items-center rounded-[4px] border transition-colors"
+                    :class="draft.bindings.includes(r.key) ? 'border-action bg-action text-action-ink' : 'border-line-strong'"
                   >
                     <AppIcon v-if="draft.bindings.includes(r.key)" name="check" :size="9" />
                   </span>
@@ -383,7 +377,7 @@ onMounted(load)
 
           <div class="flex items-center gap-2">
             <button
-              class="btn-solid h-9 px-3.5 text-[12.5px]"
+              class="btn-solid btn-sm"
               :disabled="issuing || !canManage"
               :title="issueGapTitle"
               @click="submit"
@@ -399,7 +393,7 @@ onMounted(load)
         <!-- 明文只出现这一次 -->
         <div
           v-if="fresh"
-          class="mx-5 mb-4 rounded-card border border-amber/30 bg-amber/5 px-3 py-3"
+          class="callout callout-warn mx-5 mb-4"
         >
           <div class="text-[12px] font-medium">「{{ fresh.name }}」的密钥,现在复制走</div>
           <p class="mt-1 text-[11.5px] text-ink-soft">
@@ -407,17 +401,17 @@ onMounted(load)
           </p>
           <div class="mt-2 flex items-center gap-2">
             <code class="min-w-0 flex-1 truncate rounded-card border border-line bg-well px-2 py-1.5 font-mono text-[11.5px]">{{ fresh.key }}</code>
-            <button class="btn-outline h-8 px-3 text-[12px]" @click="copy(fresh.key, 'key')">
+            <button class="btn-outline btn-sm" @click="copy(fresh.key, 'key')">
               {{ copied === 'key' ? '已复制' : '复制' }}
             </button>
-            <button class="btn-ghost h-8 px-2 text-[12px]" @click="fresh = null">收起</button>
+            <button class="btn-ghost" @click="fresh = null">收起</button>
           </div>
         </div>
       </section>
 
       <!-- 三、清单 -->
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="list-checks" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">密钥清单</h2>
           <span class="eyebrow ml-auto">{{ activeKeys.length }} 把在用</span>
@@ -433,7 +427,7 @@ onMounted(load)
               <span v-if="k.last_used_at" class="chip ml-auto">最近用过 {{ when(k.last_used_at) }}</span>
               <span v-else class="chip ml-auto">没用过</span>
               <button
-                class="btn-ghost h-7 px-2 text-[11.5px] text-coral"
+                class="btn-ghost btn-xs text-coral"
                 :disabled="!canManage || revoking === k.id"
                 :title="issueGapTitle"
                 @click="onRevoke(k)"

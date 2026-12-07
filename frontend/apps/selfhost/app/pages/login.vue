@@ -280,7 +280,7 @@ onMounted(loadStatus)
         <!-- 注册方式:邮箱 / 手机号。没有第二种方式时不显示切换。 -->
         <div
           v-if="mode === 'register' && (policy?.methods.length || 0) > 1"
-          class="mb-3 flex gap-1 rounded-card border border-line bg-well p-1"
+          class="tabs mb-3 flex w-full"
         >
           <button
             v-for="m in policy?.methods.filter((x) => x !== 'oidc') || []"
@@ -295,18 +295,18 @@ onMounted(loadStatus)
         </div>
 
         <label v-if="mode === 'setup' || mode === 'register'" class="mb-3 block">
-          <span class="mb-1 block text-[11.5px] text-ink-soft">名字</span>
+          <span class="label">名字</span>
           <input
             v-model="displayName"
             type="text"
             autocomplete="name"
             placeholder="怎么称呼你"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+            class="field"
           >
         </label>
 
         <label v-if="mode !== 'reset-confirm'" class="mb-3 block">
-          <span class="mb-1 block text-[11.5px] text-ink-soft">
+          <span class="label">
             {{ mode === 'register' && method === 'phone' ? '手机号' : '邮箱' }}
           </span>
           <input
@@ -316,7 +316,7 @@ onMounted(loadStatus)
             required
             autocomplete="tel"
             placeholder="+86 138 0000 0000"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+            class="field"
           >
           <input
             v-else
@@ -325,32 +325,32 @@ onMounted(loadStatus)
             required
             autocomplete="username"
             placeholder="you@example.com"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+            class="field"
           >
         </label>
 
         <label v-if="mode === 'login' || mode === 'setup'" class="mb-4 block">
-          <span class="mb-1 block text-[11.5px] text-ink-soft">密码</span>
+          <span class="label">密码</span>
           <input
             v-model="password"
             type="password"
             required
             :autocomplete="mode === 'setup' ? 'new-password' : 'current-password'"
             :placeholder="mode === 'setup' ? '至少 8 位' : ''"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+            class="field"
           >
         </label>
 
         <template v-if="mode === 'register'">
           <label class="mb-3 block">
-            <span class="mb-1 block text-[11.5px] text-ink-soft">密码</span>
+            <span class="label">密码</span>
             <input
               v-model="password"
               type="password"
               required
               autocomplete="new-password"
               placeholder="至少 8 位"
-              class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+              class="field"
             >
           </label>
 
@@ -368,27 +368,27 @@ onMounted(loadStatus)
               required
               autocomplete="one-time-code"
               placeholder="6 位数字"
-              class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+              class="field"
             >
           </label>
         </template>
 
         <label v-if="mode === 'reset-confirm'" class="mb-4 block">
-          <span class="mb-1 block text-[11.5px] text-ink-soft">新密码</span>
+          <span class="label">新密码</span>
           <input
             v-model="newPassword"
             type="password"
             required
             autocomplete="new-password"
             placeholder="至少 8 位"
-            class="w-full rounded-card border border-line bg-well px-3 py-2 text-[12.5px] outline-none focus:border-line-strong"
+            class="field"
           >
         </label>
 
         <p v-if="notice" class="mb-3 rounded-card border border-lime/40 bg-lime/5 px-3 py-2 text-[11.5px] text-ink-soft">
           {{ notice }}
         </p>
-        <p v-if="error" class="mb-3 rounded-card border border-coral/40 bg-coral/5 px-3 py-2 text-[11.5px] text-coral">
+        <p v-if="error" class="callout callout-bad mb-3">
           {{ error }}
         </p>
 
@@ -400,7 +400,7 @@ onMounted(loadStatus)
         <button
           v-if="mode === 'login' && canOidc"
           type="button"
-          class="mt-2 h-10 w-full rounded-card border border-line text-[12.5px] text-ink-soft hover:text-ink"
+          class="btn btn-outline btn-lg mt-2 w-full"
           @click="oidcLogin"
         >
           {{ policy?.oidc.label || '用统一身份登录' }}

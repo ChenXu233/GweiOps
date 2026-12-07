@@ -189,7 +189,7 @@ watch(() => current.value?.slug, () => loadOnboarding())
       </section>
 
       <section class="panel overflow-hidden">
-        <div class="flex items-center justify-between border-b border-line/70 px-5 py-3.5">
+        <div class="panel-head">
           <h2 class="text-[13px] font-semibold">开通进度</h2>
           <span class="eyebrow">{{ onboardingError || !onboarding ? '—' : onboarding.steps.filter((s) => s.done).length + ' / ' + onboarding.steps.length }}</span>
         </div>

@@ -37,8 +37,8 @@ const pillars = [
           <span class="mono-label">GWEI OPS</span>
         </div>
         <div class="flex items-center gap-2">
-          <NuxtLink to="/login" class="btn-ghost h-8 px-3 text-[12.5px]">登录</NuxtLink>
-          <NuxtLink to="/login" class="btn-solid h-8 px-3.5 text-[12.5px]">免费开始</NuxtLink>
+          <NuxtLink to="/login" class="btn-ghost btn-sm">登录</NuxtLink>
+          <NuxtLink to="/login" class="btn-solid btn-sm">免费开始</NuxtLink>
         </div>
       </div>
     </header>
@@ -46,7 +46,7 @@ const pillars = [
     <section class="relative overflow-hidden">
       <div class="grid-bg pointer-events-none absolute inset-0" />
       <div class="relative mx-auto max-w-[1080px] px-5 pb-16 pt-20">
-        <div class="inline-flex items-center gap-2 rounded-full border border-line bg-panel/70 px-3 py-1.5 backdrop-blur">
+        <div class="inline-flex items-center gap-2 rounded-control border border-line bg-panel px-3 py-1.5">
           <AppIcon name="zap" :size="12" class="text-brand" />
           <span class="font-mono text-[11.5px] tracking-wider text-ink-soft">人只在不可逆的地方拦一下</span>
         </div>
@@ -62,28 +62,29 @@ const pillars = [
         </p>
 
         <div class="mt-7 flex flex-wrap items-center gap-2.5">
-          <NuxtLink to="/login" class="btn-solid h-10 px-5 text-[13px]">
+          <NuxtLink to="/login" class="btn-solid btn-lg">
             免费开始
             <AppIcon name="arrow-right" :size="14" />
           </NuxtLink>
-          <NuxtLink to="/issues" class="btn-outline h-10 px-5 text-[13px]">看演示控制台</NuxtLink>
+          <NuxtLink to="/issues" class="btn-outline btn-lg">看演示控制台</NuxtLink>
         </div>
 
-        <div class="mt-14 grid gap-px overflow-hidden rounded-panel bg-line sm:grid-cols-3">
-          <div class="bg-lime p-6 text-lime-ink">
-            <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-lime-ink/55">MTTR</div>
-            <div class="num mt-3 text-[40px] font-semibold leading-none tracking-tightest">8.2<span class="ml-1 text-[14px] font-normal opacity-60">分钟</span></div>
-            <p class="mt-2 text-[12px] opacity-70">从信号到部署完成的中位耗时</p>
+        <!-- 三个数:一张卡一种底色会读成三件不相干的事。统一成白卡,只让数字自己说话 -->
+        <div class="mt-14 grid gap-4 sm:grid-cols-3">
+          <div class="panel p-6">
+            <div class="mono-label">MTTR</div>
+            <div class="num mt-3 text-[40px] font-semibold leading-none tracking-tightest">8.2<span class="ml-1 text-[14px] font-normal text-ink-faint">分钟</span></div>
+            <p class="mt-2 text-[12px] text-ink-soft">从信号到部署完成的中位耗时</p>
           </div>
-          <div class="bg-panel p-6">
+          <div class="panel p-6">
             <div class="mono-label">夜间修复</div>
             <div class="num mt-3 text-[40px] font-semibold leading-none tracking-tightest">12,000<span class="ml-1 text-[14px] font-normal text-ink-faint">+</span></div>
             <p class="mt-2 text-[12px] text-ink-soft">在没人看着的时候完成并验证</p>
           </div>
-          <div class="bg-solid p-6 text-solid-ink">
-            <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-solid-ink/45">回滚</div>
-            <div class="num mt-3 text-[40px] font-semibold leading-none tracking-tightest">0.6<span class="ml-1 text-[14px] font-normal opacity-50">%</span></div>
-            <p class="mt-2 text-[12px] opacity-55">只有千分之六需要回退</p>
+          <div class="panel p-6">
+            <div class="mono-label">回滚</div>
+            <div class="num mt-3 text-[40px] font-semibold leading-none tracking-tightest">0.6<span class="ml-1 text-[14px] font-normal text-ink-faint">%</span></div>
+            <p class="mt-2 text-[12px] text-ink-soft">只有千分之六需要回退</p>
           </div>
         </div>
       </div>
@@ -94,10 +95,10 @@ const pillars = [
         <article
           v-for="p in pillars"
           :key="p.tag"
-          class="rounded-panel border border-line bg-panel p-6 transition-colors hover:border-ink/20"
+          class="panel panel-lift p-6"
         >
           <div class="flex items-center justify-between">
-            <span class="grid h-9 w-9 place-items-center rounded-xl bg-well text-ink-soft">
+            <span class="grid h-9 w-9 place-items-center rounded-tile bg-well text-ink-soft">
               <AppIcon :name="p.icon" :size="16" />
             </span>
             <span class="mono-label">{{ p.tag }}</span>

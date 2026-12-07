@@ -20,6 +20,19 @@ const filters = computed(() => ({
   ...(resource.value.trim() ? { resource: resource.value.trim() } : {}),
 }))
 
+const activeFilters = computed(
+  () => Object.values(filters.value).filter((v) => v !== '' && v !== undefined).length,
+)
+
+function clearFilters() {
+  status.value = ''
+  severity.value = ''
+  owner.value = ''
+  environment.value = ''
+  service.value = ''
+  resource.value = ''
+}
+
 // 筛选项来自共享的资源清单:服务、服务器都是同一张表里的对象,不是各页各写一遍的字符串。
 const { targets: domainTargets } = useDomainTargets()
 
@@ -57,6 +70,12 @@ const statusMeta: Record<string, { label: string; cls: string }> = {
   closed: { label: '已收口', cls: 'chip-ok' },
 }
 
+const severityMeta: Record<string, { label: string; cls: string }> = {
+  critical: { label: '严重', cls: 'chip-bad' },
+  warning: { label: '警告', cls: 'chip-warn' },
+  info: { label: '提示', cls: '' },
+}
+
 function where(row: IncidentRow): string {
   const location = row.location ?? {}
   const ref = String(location.ref ?? location.name ?? '')
@@ -66,111 +85,136 @@ function where(row: IncidentRow): string {
 </script>
 
 <template>
-  <section class="page">
-    <header class="page-head">
-      <div>
-        <h1>事故</h1>
-        <p class="muted">告警收进来之后发生了什么:定位到哪、做了什么、结论是什么。</p>
-      </div>
-      <div class="head-actions">
-        <!-- 结构化动作的两个入口:手动刷新(看),或把这一批交给 AI(查)。 -->
-        <AiHandOff
-          :goal="`按当前筛选(状态 ${status || '全部'}、严重度 ${severity || '全部'})排查这批事故:先读定位与证据,再指出最该先处理的一条`"
-          :context="{ page: 'incidents', filters: filters, incidents: items.map((row) => ({ id: row.id, severity: row.severity, location: row.location })) }"
-          label="交给 AI 排查"
-        />
-        <button class="btn" :disabled="pending" @click="refresh()">刷新</button>
-      </div>
-    </header>
+  <div class="space-y-5">
+    <PageHeader
+      eyebrow="INCIDENTS"
+      title="事故"
+      description="告警收进来之后发生了什么:定位到哪、做了什么、结论是什么。"
+    >
+      <template #meta>
+        <span class="eyebrow">
+          {{ error || (pending && !data) ? '数量未知' : items.length + ' 场' }}
+        </span>
+      </template>
+      <template #actions>
+        <button class="btn-outline btn-sm" :disabled="pending" @click="refresh()">
+          <AppIcon name="refresh" :size="13" :class="pending ? 'animate-spin' : ''" />
+          刷新
+        </button>
+      </template>
+    </PageHeader>
 
-    <div class="filters">
-      <label>
-        状态
-        <select v-model="status">
-          <option value="">全部</option>
-          <option value="open">还没收口</option>
-          <option value="closed">已收口</option>
-        </select>
-      </label>
-      <label>
-        严重度
-        <select v-model="severity">
-          <option value="">全部</option>
-          <option value="critical">严重</option>
-          <option value="warning">警告</option>
-          <option value="info">提示</option>
-        </select>
-      </label>
-      <label>
-        负责人
-        <input v-model="owner" placeholder="按负责人筛" />
-      </label>
-      <label>
-        环境
-        <input v-model="environment" placeholder="按环境筛" />
-      </label>
-      <label>
-        服务
-        <input v-model="service" list="gwei-targets" placeholder="从资源里选,或手打" />
-      </label>
-      <label>
-        资源
-        <input v-model="resource" list="gwei-targets" placeholder="从资源里选,或手打" />
-      </label>
+    <!-- 结构化动作的入口:把这一批交给 AI(查),或手动刷新(看) -->
+    <AiHandOff
+      :goal="`按当前筛选(状态 ${status || '全部'}、严重度 ${severity || '全部'})排查这批事故:先读定位与证据,再指出最该先处理的一条`"
+      :context="{ page: 'incidents', filters: filters, incidents: items.map((row) => ({ id: row.id, severity: row.severity, location: row.location })) }"
+      label="交给 AI 排查"
+    />
+
+    <!-- 筛选:六个框一口气铺开看不出主次,收进「筛选」里,有几个在用就标几个 -->
+    <div class="panel p-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="block">
+          <span class="label">状态</span>
+          <select v-model="status" class="field-select h-8 w-[132px] text-[12.5px]">
+            <option value="">全部</option>
+            <option value="open">还没收口</option>
+            <option value="closed">已收口</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="label">严重度</span>
+          <select v-model="severity" class="field-select h-8 w-[132px] text-[12.5px]">
+            <option value="">全部</option>
+            <option value="critical">严重</option>
+            <option value="warning">警告</option>
+            <option value="info">提示</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="label">负责人</span>
+          <input v-model="owner" class="field h-8 w-[150px] text-[12.5px]" placeholder="按负责人筛" />
+        </label>
+        <label class="block">
+          <span class="label">环境</span>
+          <input v-model="environment" class="field h-8 w-[130px] text-[12.5px]" placeholder="按环境筛" />
+        </label>
+        <label class="block">
+          <span class="label">服务</span>
+          <input v-model="service" list="gwei-targets" class="field h-8 w-[170px] text-[12.5px]" placeholder="从资源里选" />
+        </label>
+        <label class="block">
+          <span class="label">资源</span>
+          <input v-model="resource" list="gwei-targets" class="field h-8 w-[170px] text-[12.5px]" placeholder="从资源里选" />
+        </label>
+
+        <button v-if="activeFilters" class="btn-ghost btn-sm" @click="clearFilters">
+          清空 {{ activeFilters }} 个筛选
+        </button>
+      </div>
       <datalist id="gwei-targets">
         <option v-for="target in targets" :key="target" :value="target" />
       </datalist>
     </div>
 
-    <p v-if="error" class="error">读取失败:{{ error.message }}</p>
-    <p v-else-if="pending" class="muted">读取中…</p>
-    <p v-else-if="!items.length" class="muted">这个范围里还没有事故。</p>
+    <ApiRequestError v-if="error" :error="error" title="拉不到事故" :retry="() => refresh()" :retrying="pending" />
 
-    <ul v-else class="rows">
-      <li v-for="row in items" :key="row.id" class="row">
-        <div class="row-head">
-          <span class="chip" :class="statusMeta[row.status]?.cls">{{ statusMeta[row.status]?.label ?? row.status }}</span>
-          <span v-if="row.severity" class="chip chip-warn">{{ row.severity }}</span>
-          <strong>{{ row.signal_title || row.summary || row.id }}</strong>
-          <span class="muted mono">{{ row.started_at }}</span>
+    <div v-if="pending && !data" class="panel space-y-px overflow-hidden">
+      <div v-for="i in 4" :key="i" class="h-[92px] animate-pulse bg-well/50" />
+    </div>
+
+    <div v-else-if="!error && !items.length" class="panel">
+      <EmptyState
+        icon="siren"
+        :title="activeFilters ? '这个范围里没有事故' : '还没有事故'"
+        :hint="activeFilters ? '放宽筛选条件,或者清空看全部。' : '外部系统推一条告警进来,这里就会出现第一场。'"
+      />
+    </div>
+
+    <ul v-else class="space-y-3">
+      <li v-for="row in items" :key="row.id" class="panel p-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="chip" :class="statusMeta[row.status]?.cls">
+            {{ statusMeta[row.status]?.label ?? row.status }}
+          </span>
+          <span v-if="row.severity" class="chip" :class="severityMeta[row.severity]?.cls ?? ''">
+            {{ severityMeta[row.severity]?.label ?? row.severity }}
+          </span>
+          <strong class="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+            {{ row.signal_title || row.summary || row.id }}
+          </strong>
+          <span class="num shrink-0 font-mono text-[11.5px] text-ink-faint">{{ row.started_at }}</span>
         </div>
-        <p class="summary">{{ row.summary || '没有结论摘要' }}</p>
-        <p class="muted">
-          定位:{{ where(row) }}
-          <span v-if="row.owner"> · 负责人 {{ row.owner }}</span>
-          <span v-if="row.environment"> · 环境 {{ row.environment }}</span>
-          <span v-if="row.exhausted"> · 没能确定位置,转人工</span>
-        </p>
-        <div class="row-actions">
+
+        <p class="mt-2 text-[12.5px] leading-relaxed text-ink-soft">{{ row.summary || '没有结论摘要' }}</p>
+
+        <div class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] text-ink-faint">
+          <span class="flex items-center gap-1.5">
+            <AppIcon name="server" :size="12" />{{ where(row) }}
+          </span>
+          <span v-if="row.owner" class="flex items-center gap-1.5">
+            <AppIcon name="users" :size="12" />{{ row.owner }}
+          </span>
+          <span v-if="row.environment" class="flex items-center gap-1.5">
+            <AppIcon name="layers" :size="12" />{{ row.environment }}
+          </span>
+          <span v-if="row.exhausted" class="text-amber">没能确定位置,转人工</span>
+          <span
+            v-for="(value, key) in row.counts ?? {}"
+            :key="key"
+            class="font-mono"
+          >{{ key }} {{ value }}</span>
+        </div>
+
+        <div class="mt-3 border-t border-line pt-3">
           <AiHandOff
             :goal="`接着查这一场事故(${row.id}):它定位到 ${where(row)},结论是 ${row.summary || '还没有结论'}`"
             :context="{ page: 'incidents', incident_id: row.id, severity: row.severity, owner: row.owner, environment: row.environment, location: row.location }"
             label="查这一场"
+            compact
           />
         </div>
-        <p v-if="row.counts && Object.keys(row.counts).length" class="muted">
-          变更:<span v-for="(value, key) in row.counts" :key="key" class="count">{{ key }} {{ value }}</span>
-        </p>
       </li>
     </ul>
-  </section>
+  </div>
 </template>
-
-<style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.head-actions { display: flex; align-items: center; gap: 8px; }
-.row-actions { margin-top: 6px; }
-.page-head h1 { margin: 0 0 4px; font-size: 20px; }
-.filters { display: flex; flex-wrap: wrap; gap: 12px; }
-.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.filters select, .filters input { min-width: 160px; }
-.rows { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.row { border: 1px solid var(--line, #2a2a2a); border-radius: 10px; padding: 12px; }
-.row-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.summary { margin: 6px 0; }
-.muted { color: var(--muted, #9a9a9a); font-size: 13px; margin: 2px 0; }
-.mono { font-family: var(--mono, monospace); }
-.count { margin-right: 8px; }
-.error { color: var(--bad, #e5534b); }
-</style>

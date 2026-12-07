@@ -64,14 +64,14 @@ function statusClass(status: string) {
     >
       <template #actions>
         <form class="flex gap-2" @submit.prevent="refresh">
-          <input v-model="goal" class="input w-56 font-mono text-[12px]" aria-label="Goal 名称" />
-          <button class="btn-secondary btn-sm" type="submit" :disabled="loading">读取 Goal</button>
+          <input v-model="goal" class="field w-56 font-mono text-[12px]" aria-label="Goal 名称" />
+          <button class="btn-outline btn-sm" type="submit" :disabled="loading">读取 Goal</button>
         </form>
       </template>
     </PageHeader>
 
     <ApiRequestError :error="error" title="读取 Goal 失败" :retry="() => refresh()" />
-    <div v-if="actionError" class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral">{{ actionError }}</div>
+    <div v-if="actionError" class="callout callout-bad p-4">{{ actionError }}</div>
 
     <!-- 开通这一页的「交给 AI」:交出去的是这个 Goal 的当前计划,不是一段自己拼的步骤。
          写操作(凭据、插件授权、首次写)照旧在这张单子上由人做。 -->
@@ -108,7 +108,7 @@ function statusClass(status: string) {
             <p v-if="step.requires.length" class="mt-1 text-[11px] text-ink-faint">依赖：{{ step.requires.join('、') }}</p>
           </div>
           <div class="flex shrink-0 gap-2">
-            <button class="btn-secondary btn-sm" :disabled="busy === 'check:' + step.id" @click="recheck(step.id)">
+            <button class="btn-outline btn-sm" :disabled="busy === 'check:' + step.id" @click="recheck(step.id)">
               {{ busy === 'check:' + step.id ? '重查中…' : '重新检查' }}
             </button>
             <button
@@ -131,8 +131,8 @@ function statusClass(status: string) {
             <label v-for="field in formOf(step).fields" :key="field.name" class="block text-[11.5px]">
               <span class="font-medium">{{ field.label }}<span v-if="field.required" class="text-coral"> *</span></span>
               <span v-if="field.hint" class="ml-1 text-ink-faint">{{ field.hint }}</span>
-              <textarea v-if="field.multiline" rows="3" class="input mt-1 w-full font-mono" :value="draftValue(step.id, field.name)" :placeholder="field.secret ? '已设置时留空不修改' : ''" :disabled="!canWrite" @input="setDraft(step.id, field.name, ($event.target as HTMLTextAreaElement).value)" />
-              <input v-else class="input mt-1 w-full" :type="field.secret ? 'password' : 'text'" :value="draftValue(step.id, field.name)" :placeholder="field.secret ? '已设置时留空不修改' : ''" :disabled="!canWrite" @input="setDraft(step.id, field.name, ($event.target as HTMLInputElement).value)">
+              <textarea v-if="field.multiline" rows="3" class="field-area mt-1 w-full font-mono text-[12px]" :value="draftValue(step.id, field.name)" :placeholder="field.secret ? '已设置时留空不修改' : ''" :disabled="!canWrite" @input="setDraft(step.id, field.name, ($event.target as HTMLTextAreaElement).value)" />
+              <input v-else class="field mt-1 w-full" :type="field.secret ? 'password' : 'text'" :value="draftValue(step.id, field.name)" :placeholder="field.secret ? '已设置时留空不修改' : ''" :disabled="!canWrite" @input="setDraft(step.id, field.name, ($event.target as HTMLInputElement).value)">
             </label>
           </div>
           <button class="btn-solid btn-sm mt-3" :disabled="!canWrite || saving === step.id" :title="canWrite ? '保存并重新检查真实状态' : '需要 settings.write'" @click="saveForm(step)">
@@ -158,7 +158,7 @@ function statusClass(status: string) {
           <p class="mt-1 text-[11.5px] text-ink-soft">需要 {{ item.permission }} · {{ item.created_at }}</p>
         </div>
         <button
-          class="btn-secondary btn-sm shrink-0"
+          class="btn-outline btn-sm shrink-0"
           :disabled="!canComplete || busy === 'complete:' + item.id"
           :title="canComplete ? '标记请求已处理' : '需要 changes.approve'"
           @click="completeRequest(item.id)"

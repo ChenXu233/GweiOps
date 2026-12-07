@@ -151,7 +151,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       <!-- 过期先说,别让人对着上次的事实做决定 -->
       <div
         v-if="health === 'stale'"
-        class="panel border-amber/30 bg-amber/5 p-4 text-[12.5px] text-amber"
+        class="callout callout-warn p-4"
       >
         <p class="font-medium">这台机器的清单已经过期。</p>
         <p class="mt-1 leading-relaxed">
@@ -174,7 +174,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       />
 
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="server" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">身份与健康</h2>
           <span class="chip ml-auto" :class="healthMeta[health].chip">
@@ -278,7 +278,7 @@ const errorText = computed(() => (error.value ? explainError(error.value).messag
       </section>
 
       <section class="panel overflow-hidden">
-        <div class="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <div class="panel-head">
           <AppIcon name="key-round" :size="14" class="text-ink-faint" />
           <h2 class="text-[13px] font-semibold">连接与终端</h2>
         </div>

@@ -34,17 +34,23 @@ const next = computed(() => (alreadyExplained.value ? '' : why.value.next))
 </script>
 
 <template>
-  <div class="panel border-coral/30 bg-coral/5 p-4 text-[12.5px] text-coral" role="alert">
-    <p class="font-medium">{{ heading }}</p>
-    <p class="mt-1 leading-relaxed">{{ body }}</p>
-    <p v-if="next" class="mt-1 leading-relaxed">{{ next }}</p>
-    <button
-      v-if="retry"
-      class="mt-2 underline disabled:opacity-60"
-      :disabled="retrying"
-      @click="retry()"
-    >
-      {{ retrying ? '重试中…' : '重试' }}
-    </button>
+  <div class="callout callout-bad p-4" role="alert">
+    <div class="callout-row">
+      <AppIcon name="alert" :size="14" class="mt-[2px] shrink-0" />
+      <div class="callout-body">
+        <p class="callout-title">{{ heading }}</p>
+        <p>{{ body }}</p>
+        <p v-if="next">{{ next }}</p>
+        <button
+          v-if="retry"
+          class="btn-outline btn-xs mt-2.5"
+          :disabled="retrying"
+          @click="retry()"
+        >
+          <AppIcon name="refresh" :size="12" :class="retrying ? 'animate-spin' : ''" />
+          {{ retrying ? '重试中…' : '重试' }}
+        </button>
+      </div>
+    </div>
   </div>
 </template>

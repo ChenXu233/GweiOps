@@ -80,11 +80,11 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <Teleport to="body">
-    <div class="fixed inset-0 z-[60] flex items-start justify-center px-4 pt-[12vh]">
-      <div class="absolute inset-0 animate-fade bg-ink/25 backdrop-blur-md" @click="emit('close')" />
+    <div class="overlay z-[60] flex items-start justify-center px-4 pt-[12vh]">
+      <div class="absolute inset-0 animate-fade" @click="emit('close')" />
 
       <div
-        class="glass relative w-full max-w-[540px] animate-rise overflow-hidden rounded-2xl border border-line/70 shadow-pop"
+        class="glass relative w-full max-w-[540px] animate-rise overflow-hidden rounded-panel border border-line shadow-pop"
         role="dialog"
         aria-modal="true"
       >

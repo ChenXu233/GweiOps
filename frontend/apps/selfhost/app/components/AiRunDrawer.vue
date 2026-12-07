@@ -88,7 +88,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <Teleport to="body">
-    <div v-if="run" class="fixed inset-0 z-50 flex justify-end bg-ink/40 backdrop-blur-sm" @click.self="emit('close')">
+    <div v-if="run" class="overlay flex justify-end" @click.self="emit('close')">
       <section class="flex h-full w-full max-w-[560px] flex-col border-l border-line bg-panel shadow-2xl">
         <header class="flex items-start justify-between gap-3 border-b border-line/70 px-5 py-4">
           <div class="min-w-0">
@@ -116,11 +116,11 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           >
             放行这一步
           </button>
-          <button v-if="run.status === 'planned' || run.status === 'paused'" class="btn-secondary btn-sm" @click="emit('act', 'execute')">
+          <button v-if="run.status === 'planned' || run.status === 'paused'" class="btn-outline btn-sm" @click="emit('act', 'execute')">
             {{ run.status === 'paused' ? '继续执行' : '开始执行' }}
           </button>
-          <button v-if="run.status === 'running'" class="btn-secondary btn-sm" @click="emit('act', 'pause')">暂停</button>
-          <button v-if="run.status === 'paused'" class="btn-secondary btn-sm" @click="emit('act', 'resume')">恢复</button>
+          <button v-if="run.status === 'running'" class="btn-outline btn-sm" @click="emit('act', 'pause')">暂停</button>
+          <button v-if="run.status === 'paused'" class="btn-outline btn-sm" @click="emit('act', 'resume')">恢复</button>
           <button
             v-if="!['completed', 'stopped'].includes(run.status)"
             class="btn-outline btn-sm"

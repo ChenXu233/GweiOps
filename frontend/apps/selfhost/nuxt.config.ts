@@ -60,9 +60,10 @@ export default defineNuxtConfig({
       ],
       script: [
         {
-          // 首帧前定主题:避免亮暗模式闪一下
+          // 首帧前定主题:避免亮暗模式闪一下。
+          // 顺序与 useTheme.apply 保持一致:先定明暗,再定是否经典纸面。
           innerHTML:
-            "(function(){try{var m=localStorage.getItem('gwei-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var e=document.documentElement;if(d){e.classList.add('dark');}e.style.colorScheme=d?'dark':'light';}catch(e){}})()",
+            "(function(){try{var m=localStorage.getItem('gwei-theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var e=document.documentElement;if(d){e.classList.add('dark');}else if(m==='classic'){e.classList.add('theme-classic');}e.style.colorScheme=d?'dark':'light';}catch(e){}})()",
         },
       ],
     },

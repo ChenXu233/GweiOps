@@ -141,22 +141,25 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       title="变更账本"
       description="每一次改变都是一条可回滚的事件，不是一个被覆盖的字段。"
     >
-      <template #actions>
+      <template #meta>
         <span class="eyebrow">{{ error || (loading && !items.length) ? '数量未知' : total + ' 条记录' }}</span>
+      </template>
+      <template #actions>
         <button class="btn-outline btn-sm" :disabled="loading" @click="refresh()">
           <AppIcon name="refresh" :size="13" :class="loading ? 'animate-spin' : ''" />
           刷新
         </button>
-        <!-- 回滚是危险动作:AI 只出判断,按钮仍然由人来按。 -->
-        <AiHandOff
-          :goal="`看一遍当前的变更账本(筛选:${filter}),判断哪几条该回滚、哪几条可以先留着;不要替我执行回滚`"
-          :context="{ page: 'changes', filter: filter, items: items.slice(0, 20).map((row) => ({ id: row.id, capability: row.capability, verdict: row.verdict, binding: row.binding, reason: row.reason })) }"
-          label="让 AI 判断"
-        />
       </template>
     </PageHeader>
 
-    <div class="no-scrollbar flex items-center gap-1 overflow-x-auto pb-1">
+    <!-- 回滚是危险动作:AI 只出判断,按钮仍然由人来按。 -->
+    <AiHandOff
+      :goal="`看一遍当前的变更账本(筛选:${filter}),判断哪几条该回滚、哪几条可以先留着;不要替我执行回滚`"
+      :context="{ page: 'changes', filter: filter, items: items.slice(0, 20).map((row) => ({ id: row.id, capability: row.capability, verdict: row.verdict, binding: row.binding, reason: row.reason })) }"
+      label="让 AI 判断"
+    />
+
+    <div class="tabs no-scrollbar overflow-x-auto">
       <button class="tab" :class="filter === 'all' ? 'tab-active' : ''" @click="filter = 'all'">
         全部
         <span class="num font-mono text-[11px] opacity-60">{{ error || (loading && !items.length) ? '—' : items.length }}</span>
@@ -234,10 +237,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
                 <span class="num font-mono text-[12px] text-ink-faint">{{ when(row.created_at) }}</span>
               </td>
               <td class="px-4 py-3 text-right">
+                <!-- 危险动作不常驻:平时只给一个箭头,鼠标移上来才露出「撤销」 -->
                 <span
                   v-if="canRollback(row)"
-                  class="rounded-full border border-line px-2.5 py-1 text-[11.5px] font-medium text-ink-soft transition-colors group-hover:border-coral/40 group-hover:text-coral"
+                  class="btn btn-xs border border-line text-ink-soft transition-colors group-hover:border-coral/40 group-hover:bg-coral/5 group-hover:text-coral"
                 >
+                  <AppIcon name="rotate-ccw" :size="11" />
                   撤销
                 </span>
                 <AppIcon
@@ -255,8 +260,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <!-- 详情抽屉:磨砂玻璃 -->
     <Teleport to="body">
-      <div v-if="selected" class="fixed inset-0 z-50">
-        <div class="absolute inset-0 animate-fade bg-ink/25 backdrop-blur-sm" @click="close" />
+      <div v-if="selected" class="overlay">
+        <div class="absolute inset-0 animate-fade" @click="close" />
 
         <aside
           class="glass absolute right-0 top-0 flex h-full w-full max-w-[540px] animate-slide flex-col border-l border-line/70"
@@ -279,13 +284,12 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
           <div class="flex-1 space-y-5 overflow-auto px-5 py-5">
             <!-- 读历史失败:说原因 + 重试,不假装只有这一条 -->
-            <div
+            <ApiRequestError
               v-if="detailError"
-              class="rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
-            >
-              这条变更的完整历史没读出来:{{ detailError }}
-              <button class="ml-2 underline" @click="retryDetail">重试</button>
-            </div>
+              :error="detailError"
+              title="这条变更的完整历史没读出来"
+              :retry="() => retryDetail()"
+            />
 
             <div v-if="detailLoading" class="space-y-2">
               <div v-for="i in 6" :key="i" class="h-9 animate-pulse rounded-lg bg-well/70" />
@@ -340,7 +344,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
             <!-- 撤销失败:原地出现原因,按钮还能再点一次 -->
             <p
               v-if="drawerError"
-              class="mb-3 rounded-xl border border-coral/30 bg-coral/5 px-3 py-2 text-[12px] text-coral"
+              class="callout callout-bad mb-3"
             >
               {{ drawerError }}
             </p>
