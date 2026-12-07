@@ -203,6 +203,7 @@ def test_github_goal_requires_real_pr_and_platform_verification():
         Path(__file__).resolve().parents[2] / "plugins/builtin/adapters/github-app/plugin.yaml"
     )
     goal = parse_goal(manifest)
+    assert goal.title == "从真实 GitHub Issue 到已核验 PR"
     assert [step.id for step in goal.steps] == [
         "source", "repository", "model", "authorization", "trial"
     ]
@@ -232,6 +233,29 @@ def test_permission_block_precedes_a_successful_fact_check():
     planner = GoalPlanner(parse_goal(manifest), facts)
     plan = planner.plan("acme")
     assert plan["steps"][0]["status"] == "blocked"
+
+
+def test_goal_list_returns_each_enabled_goal_once(monkeypatch):
+    from engine.api.routes import goals as routes
+
+    planner = GoalPlanner(parse_goal(_manifest()), _Facts())
+
+    async def context(*_args):
+        return object(), 1, 1
+
+    def goal_planners(*_args):
+        yield "source", planner
+        yield "source-copy", planner
+
+    monkeypatch.setattr(routes, "workspace_access", lambda _request: "acme")
+    monkeypatch.setattr(routes, "require", lambda *args: None)
+    monkeypatch.setattr(routes, "tenant_context", context)
+    monkeypatch.setattr(routes, "planners", goal_planners)
+
+    listed = asyncio.run(routes.list_goals(object()))
+    assert [(item.goal, item.title) for item in listed] == [
+        ("source-connect", "Connect source")
+    ]
 
 
 def test_invalid_setup_graph_and_bootstrap_goal_action():

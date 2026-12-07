@@ -8,7 +8,7 @@ import uuid
 from fastapi import APIRouter, HTTPException, Request
 
 from engine.api.auth import require, workspace_access
-from engine.api.schemas import AdminRequestDTO, AdminRequestListDTO, SetupPlanDTO
+from engine.api.schemas import AdminRequestDTO, AdminRequestListDTO, SetupGoalDTO, SetupPlanDTO
 from engine.db import async_session_factory
 from engine.goals.planner import SetupError
 from engine.goals.requests import (
@@ -44,6 +44,32 @@ async def _step(goal: str, step_id: str, request: Request):
     if step is None:
         raise HTTPException(status_code=404, detail="Setup step 不存在")
     return planner, tenant, step
+
+
+@router.get("/api/goals")
+async def list_goals(request: Request) -> list[SetupGoalDTO]:
+    """当前工作区里由启用插件声明的 Goal。
+
+    页面没有显式指定 Goal 时按这里的第一条读计划;清单顺序来自注册表,
+    与 `_goal` 的解析顺序一致。
+    """
+    require(request, "settings.read")
+    slug = workspace_access(request)
+    if not slug:
+        raise HTTPException(status_code=400, detail="请选择工作区")
+    try:
+        _tenant, repos, issues = await tenant_context(request, slug)
+        found: dict[str, SetupGoalDTO] = {}
+        for _name, planner in planners(request, slug, repos, issues):
+            found.setdefault(
+                planner.goal.id,
+                SetupGoalDTO(goal=planner.goal.id, title=planner.goal.title),
+            )
+        return list(found.values())
+    except SetupError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/api/goals/requests")

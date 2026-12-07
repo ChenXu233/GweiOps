@@ -5,7 +5,7 @@ import { explainText } from '@gwei/core/api/explain'
 import { useWorkspaces } from '@gwei/core/composables/useWorkspaces'
 
 const {
-  goal, plan, requests, loading, error, actionError, busy,
+  goal, goalOptions, plan, requests, loading, error, actionError, busy,
   refresh, recheck, requestAdmin, completeRequest,
 } = useGoals()
 const { can } = useAuth()
@@ -64,7 +64,16 @@ function statusClass(status: string) {
     >
       <template #actions>
         <form class="flex gap-2" @submit.prevent="refresh">
-          <input v-model="goal" class="field w-56 font-mono text-[12px]" aria-label="Goal 名称" />
+          <input
+            v-model="goal"
+            list="setup-goal-options"
+            class="field w-56 font-mono text-[12px]"
+            aria-label="Goal 名称"
+            placeholder="选择或输入 Goal"
+          />
+          <datalist id="setup-goal-options">
+            <option v-for="item in goalOptions" :key="item.goal" :value="item.goal">{{ item.title }}</option>
+          </datalist>
           <button class="btn-outline btn-sm" type="submit" :disabled="loading">读取 Goal</button>
         </form>
       </template>

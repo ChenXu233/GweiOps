@@ -110,6 +110,7 @@ export const PluginsApi = {
 }
 
 export const GoalsApi = {
+  list: () => api.get('/api/goals'),
   plan: (goal: string) => api.get('/api/goals/{goal}/plan', { path: { goal } }),
   recheck: (goal: string, step: string) =>
     api.post('/api/goals/{goal}/steps/{step_id}/recheck', {

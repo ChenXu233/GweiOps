@@ -521,6 +521,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | GET | `/api/automations/{id}` | 能力范围、目标、额度与本窗口已用次数、`remaining` 与完整事件流 |
 | POST | `/api/automations/{id}/approve` | 批准并生效:需 `automation.manage`;能力必须在这个部署里声明过,且批准者的权限要覆盖每个能力需要的权限;暂停后再批准走同一条 |
 | POST | `/api/automations/{id}/pause`、`/revoke` | 暂停(可再批准)/ 撤销(终局,要恢复就重新提一份) |
+| GET | `/api/goals` | 当前工作区启用插件声明的 Goal(名称与标题);向导未指定 Goal 时取第一条 |
 | GET | `/api/goals/{goal}/plan` | 从启用插件 setup 声明生成步骤、表单、检查与唯一推荐动作;过期只标 `stale` |
 | POST | `/api/goals/{goal}/steps/{step}/recheck` | 重新执行事实检查并返回新 SetupPlan |
 | GET | `/api/goals/requests` | 当前工作区管理员协作请求 |

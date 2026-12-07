@@ -58,13 +58,14 @@ def parse_goal(manifest: Manifest) -> SetupGoal:
         if not isinstance(item, dict):
             raise SetupError(f"{manifest.name}: setup.steps 项必须是映射")
         step_id = str(item.get("id") or "").strip()
-        title = str(item.get("title") or "").strip()
+        # 不能复用 goal 的 title 变量:循环走完会把目标标题覆盖成最后一步的标题。
+        step_title = str(item.get("title") or "").strip()
         form = item.get("form") or {}
         check = item.get("check") or {}
         requires = item.get("requires") or []
         admin_permission = str(item.get("admin_permission") or "").strip()
         action = item.get("action") or {}
-        if not step_id or step_id in seen or not title:
+        if not step_id or step_id in seen or not step_title:
             raise SetupError(f"{manifest.name}: step id 必须唯一且 title 必填")
         if not isinstance(form, dict) or not isinstance(check, dict):
             raise SetupError(f"{manifest.name}: step {step_id} 的 form/check 必须是映射")
@@ -79,7 +80,7 @@ def parse_goal(manifest: Manifest) -> SetupGoal:
         steps.append(
             SetupStep(
                 id=step_id,
-                title=title,
+                title=step_title,
                 form=dict(form),
                 check=dict(check),
                 requires=tuple(requires),

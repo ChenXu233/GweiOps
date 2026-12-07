@@ -908,6 +908,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Goals
+         * @description 当前工作区里由启用插件声明的 Goal。
+         *
+         *     页面没有显式指定 Goal 时按这里的第一条读计划;清单顺序来自注册表,
+         *     与 `_goal` 的解析顺序一致。
+         */
+        get: operations["list_goals_api_goals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/goals/requests": {
         parameters: {
             query?: never;
@@ -4644,6 +4667,16 @@ export interface components {
             /** Password */
             password: string;
         };
+        /**
+         * SetupGoalDTO
+         * @description 启用插件声明的一条 Goal;向导用它决定默认读哪一条。
+         */
+        SetupGoalDTO: {
+            /** Goal */
+            goal: string;
+            /** Title */
+            title: string;
+        };
         /** SetupPlanDTO */
         SetupPlanDTO: {
             /** Checked At */
@@ -6620,6 +6653,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CanaryListDTO"];
+                };
+            };
+        };
+    };
+    list_goals_api_goals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupGoalDTO"][];
                 };
             };
         };

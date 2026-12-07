@@ -4124,6 +4124,25 @@
         "title": "SetupDTO",
         "type": "object"
       },
+      "SetupGoalDTO": {
+        "description": "启用插件声明的一条 Goal;向导用它决定默认读哪一条。",
+        "properties": {
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "title"
+        ],
+        "title": "SetupGoalDTO",
+        "type": "object"
+      },
       "SetupPlanDTO": {
         "properties": {
           "checked_at": {
@@ -6957,6 +6976,29 @@
           }
         },
         "summary": "Dashboard Canary"
+      }
+    },
+    "/api/goals": {
+      "get": {
+        "description": "当前工作区里由启用插件声明的 Goal。\n\n页面没有显式指定 Goal 时按这里的第一条读计划;清单顺序来自注册表,\n与 `_goal` 的解析顺序一致。",
+        "operationId": "list_goals_api_goals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SetupGoalDTO"
+                  },
+                  "title": "Response List Goals Api Goals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Goals"
       }
     },
     "/api/goals/requests": {

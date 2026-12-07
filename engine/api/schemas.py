@@ -560,6 +560,13 @@ class SetupStepDTO(BaseModel):
     action: dict[str, Any] = {}
 
 
+class SetupGoalDTO(BaseModel):
+    """启用插件声明的一条 Goal;向导用它决定默认读哪一条。"""
+
+    goal: str
+    title: str
+
+
 class SetupPlanDTO(BaseModel):
     goal: str
     title: str
