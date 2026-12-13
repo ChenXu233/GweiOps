@@ -557,6 +557,9 @@ class PluginRegistry:
         # 清单与实例属性不许同时说两种话:同一个来源名、同一组触发词、同一种产出。
         # 这一步要拿到实例才判得了,所以放在注册而不是加载清单那一步。
         check_source_agreement(manifest.name, manifest, instance)
+        # 同名来源只能有一个声明方。发现流程已经判过一遍,这里再判一次是因为
+        # 直接 register() 进来的实例(进程外代理、手工挂的替身)不经过发现。
+        _check_source_unique(manifest, list(self._manifests.values()))
         # 清单声明的配置先进配置表:直接 register() 进来的实例(进程外代理、
         # 手工挂的替身)不经过发现流程,跳过登记后推下去的值永远是空的。
         _register_scopes(manifest)
