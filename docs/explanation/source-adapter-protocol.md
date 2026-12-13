@@ -1,12 +1,14 @@
 # 来源适配器协议
 
-> 状态:提案(2026-12-13) | 读者:架构 / 后端 / 插件作者
+> 状态:部分落地(2026-12-13) | 读者:架构 / 后端 / 插件作者
 > 上游:[平台架构](platform-architecture.md) §4.6、[目标](goals.md) 第 3 条
 > 口径:本文只写「一个外部进程怎么当来源」这份合同。现状以代码为准:[webhook 入口](../../engine/api/routes/webhook.py)、[来源契约](../../engine/ingest/source.py)、[插件系统参考](../reference/plugin-system.md#webhook-适配器)。
 
 ## 1 一句话
 
-**接一个新系统 = 一个适配器插件**,这句话现在只对本仓库 builtin 成立。本文把它对进程外插件也变成真的:来源的声明进清单,调用走已有的 wire,不新增 rpc。
+**接一个新系统 = 一个适配器插件**,这句话原本只对本仓库 builtin 成立。本文把它对进程外插件也变成真的:来源的声明进清单,调用走已有的 wire,不新增 rpc。
+
+第 3 节已经是现行实现([工作分解](../plan/wbs.md) 2.4);第 4 节的调用面还没上 wire,进程外插件今天能声明来源、能被列出来,但投递进来时核心还要在它身上调方法——那部分不通。
 
 ## 2 缺口:协议长在实例属性上
 
@@ -14,9 +16,10 @@
 
 | 问什么 | 在哪问 | 进程外能答吗 |
 | --- | --- | --- |
-| `source` 是谁 | `registry.webhook_adapter()` | 否:代理只有 `binding` / `tenant` |
-| `mentions` 是什么 | `ingest/source.py: mentions_of()` | 否 |
-| `produces` 是 event 还是 signal | `api/routes/webhook.py` | 否 |
+| `source` 是谁 | 清单 `source.name` | 能(2.4) |
+| `mentions` 是什么 | 清单 `source.mentions` | 能(2.4) |
+| `produces` 是 event 还是 signal | 清单 `source.produces` | 能(2.4) |
+| `config_hint` 是什么 | 清单 `source.config_hint` | 能(2.4) |
 | `webhook_configured()` | 入口与 `source_catalog()` | 否 |
 | `verify_webhook(headers, body)` | 入口 | 否 |
 | `parse_webhook()` / `parse_signals()` | 入口 | 否 |
@@ -55,9 +58,9 @@ source:
 规则,全部是加载期判据:
 
 1. `source.name` 必须匹配 `^[a-z0-9][a-z0-9._-]{0,63}$`——与 [signal.normalize](../../engine/ingest/signal.py) 同一份词法,不接受两份不一致的正则。
-2. 有 `source` 块就必须声明 `webhook.receive`;声明了 `webhook.receive` 却没有 `source` 块,加载期**拒绝**。现在是「装上了但接不上」——那种状态比没装更费解,因为页面上它明明是启用的。
+2. 有 `source` 块就必须声明 `webhook.receive`;声明了 `webhook.receive` 却没有 `source` 块,加载期**拒绝**。否则就是「装上了但接不上」——那种状态比没装更费解,因为页面上它明明是启用的。
 3. `produces: signal` 必须声明 `webhook.receive` 的任务能交出信号列表;`produces: event` 必须能交出归一化事件。这一条由任务返回值校验(§4),不在加载期猜。
-4. 同一个 `source.name` 出现在两个清单里,加载期拒绝。现在这条只在运行期 `webhook_adapter()` 抛「拒绝猜一个」,那已经太晚了:发现阶段就该让人看到冲突。
+4. 同一个 `source.name` 出现在两个清单里,加载期拒绝。运行期 `webhook_adapter()` 也会抛「拒绝猜一个」,但那已经太晚:发现阶段就该让人看到冲突。
 5. 清单里的 `mentions` 与实例属性 `mentions` **不许同时说两种话**:清单是唯一声明源,实例属性只在清单没写时兜底;两边都写了且不一致,加载期拒绝并指出是哪个字段。两处声明就是两处会漂移。
 
 ## 4 调用:复用现有 wire,不加 rpc
@@ -74,7 +77,9 @@ source:
 | 接着改哪个 PR | `source.read_pull` | `{"repo", "number"}` | `{"pull": {...} \| null}` |
 | 已有的议题 | `source.list_issues` | `{"repo", "cursor": ""}` | `{"issues": [...], "cursor": ""}` |
 
-前四行是接投递必需的,后三行可选。可选的意思与今天一样:`getattr` 找不到就是「这个来源没有这一格」,核心照实说,不拿默认值兜。`source.*` 这几个名字只是约定(能力名的映射交给清单的 `tasks` 块),核心按字符串调,不解释名字里的点。
+这一节还没实现:今天是核心直接在适配器实例上调同名方法。所以进程外插件装上之后能被列出来、能被识别成来源,投递进来时却调不通——`webhook_configured` / `verify_webhook` / `parse_signals` 全打在实例上。
+
+前四行是接投递必需的,后三行可选。可选的意思与今天一样:找不到就是「这个来源没有这一格」,核心照实说,不拿默认值兜。`source.*` 这几个名字只是约定(能力名的映射交给清单的 `tasks` 块),核心按字符串调,不解释名字里的点。
 
 三处形状上的决定:
 
@@ -110,6 +115,6 @@ source:
 
 三条判据,都能机检:
 
-1. 一个 `endpoint` 插件按 §3 声明 `source`,装上后出现在 `GET /api/repos/sources` 里,`POST /webhook/<name>` 能把投递接到它。**接这个来源本身不改核心一行**——协议搬上 wire 的那一次改动不算,那是 2.5。
-2. 声明了 `webhook.receive` 却没有 `source` 块、两个清单抢同一个来源名、清单与实例属性说法不一致:三种都在加载期被拒,各有自己的错误消息。
-3. builtin 的四个适配器(github / cnb / gitlab / alertmanager,语义一字不改)也改成清单声明,`tests/test_integration/test_source_adapters.py` 全绿——进程内与进程外因此走同一条判据,不是两套。
+1. 一个 `endpoint` 插件按 §3 声明 `source`,装上后出现在 `GET /api/repos/sources` 里,`POST /webhook/<name>` 能把投递接到它。**接这个来源本身不改核心一行**——协议搬上 wire 的那一次改动不算,那是 2.5。(前半条已成立:声明读得到、目录里看得见;后半条还没有。)
+2. 声明了 `webhook.receive` 却没有 `source` 块、两个清单抢同一个来源名、清单与实例属性说法不一致:三种都在加载期被拒,各有自己的错误消息。(已成立,判据在 `tests/test_integration/test_source_declaration.py`。)
+3. builtin 的四个适配器(github / cnb / gitlab / alertmanager,语义一字不改)也改成清单声明,`tests/test_integration/test_source_adapters.py` 全绿——进程内与进程外因此走同一条判据,不是两套。(声明那半已改完;方法那半随 2.5。)

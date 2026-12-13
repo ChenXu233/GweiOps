@@ -10,6 +10,8 @@
 
 必填字段:name、version、type、description,以及 `class_name`(进程内插件)或 `endpoint`(进程外插件)中的一个,两个都给会被拒。
 
+清单里**出现不认识的顶层键就拒**。写错的声明被静默丢掉时,插件装得上、页面上显示启用、投递却永远进不来——那种状态比没装更费解。
+
 清单是唯一声明源。插件代码里没有 `info()`:名称、能力、订阅只在清单里声明一次。
 
 ```yaml
@@ -66,6 +68,7 @@ ui:
 | `ui.pages` | iframe 页面;entry 缺省 index.html,禁止绝对路径、`..` 与反斜杠 |
 | `setup` | Goal/SetupPlan:`goal / title / steps[]`,每步声明 `id / title / form / check`,可带 `requires / admin_permission / action`;支持 `always / scope_configured / repo_connected / issues_synced` 检查 |
 | `workflows` | WorkflowDefinition 映射:id → `version / triggers / steps[] / priority`,可带 `tenant / binding`;step 声明 `id / capability / args`,由核心固定版本执行与恢复 |
+| `source` | 声明本插件是一个来源:`name / label / produces / mentions / config_hint`,见[来源声明](#来源声明) |
 | `effects` | 效果声明:execute / undo / window / verify,核心加载期校验 |
 | `default_enabled` | 部署未显式选择时是否加载;false 表示备选项 |
 | `deployments` | 只在这几种部署档位里加载(`saas` / `self-hosted`);空 = 哪一档都装。档位不匹配的清单不注册、不导入,状态里带 `platform_available=false` 与原因 |
@@ -88,9 +91,9 @@ ui:
 - **能力调用**:`registry.run_capability(capability, params, tenant=..., binding=...)` 走 `resolve()`,在 (租户, 目标) 匹配范围内选优先级最高的提供者,按 `tasks` 映射任务名;无匹配抛 `LookupError`。AI 计划插件声明 `ai.plan`,返回 `{steps[], model, usage}`;steps 只含 `id / capability / args / risk / resource_id / bundle_ceiling`,由核心验证并创建 AI Run,模型文本本身不是授权。内置提供者 [ai-planner](../../plugins/builtin/agents/planner/plugin.yaml) 的能力菜单来自出口清单(`declared_effects` + 装着的 `.read` 能力),声明之外的能力与参数被剔除并在 `usage.dropped_capabilities` 留痕;目标为空、答非所问、部署里没有能力时明确报错,不拿模板冒充模型计划。风险策略插件声明 `risk.assess`,返回 `{level, decision, reason}`;核心记录实际插件版本,并按只能收紧的顺序合并核心、资源、插件、启发式、Bundle 与回退来源。
 - **按目标解析**:`registry.resolve()` 只做精确匹配,不跨目标回退;实例以 `tenant` / `binding` 属性声明自己服务谁,控制面能力用空值解析。解析不到时 `LookupError` 点名第一道挡住它的门——部署没提供(连同 `PLUGINS_ENABLED` / 运行期停用 / 档位不符的原因)→ 这个租户关掉了它 → 没有服务这个 (租户, 目标) 的实例;没人声明这个能力时仍报空,不编提供者。逐条清单用 `registry.capability_bindings(capability)`。
 - **终端类能力要单独一条权限**:`server.terminal` / `server.exec` / `terminal.exec` 映射到 `servers.terminal`,不与 `changes.execute` 合并 —— 能点一次可撤销的变更不等于能在机器上开个 shell。判据同样只在 `engine/auth/keys.py` 的 `permission_for_tool` 一处。只读接入服务器(清单、进程、日志、端口)读的是 `changes.read`。
-- **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、可选 `source_label`、实时 `webhook_configured()` 与 `config_hint`,仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
+- **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、`label`、实时 `webhook_configured()` 与 `config_hint`(三者都来自清单的 `source` 块),仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
 - **没有直连兜底**:`get_sensor()` 按 `issue.llm_analysis`、`get_fixer()` 按 `patch.generate` 解析,插件名不参与选择;租户与 binding 仍走注册表精确匹配。控制台循环按 `console.chat` 选择,缺失时错误也只点能力名。
-- **Webhook 来源**:`registry.webhook_adapter(source)` 按实例的 `source` 属性选适配器;该实例必须声明 `webhook.receive`。来源重复直接报错。
+- **Webhook 来源**:`registry.webhook_adapter(source)` 按清单的 `source.name` 选适配器,读不到再落到实例属性;该实例必须声明 `webhook.receive`。来源重复直接报错。
 
 `workflows` 让不同名字的包提供同一个 Issue 工作流 id;版本与 priority 决定替换,不需要核心写插件名。运行实例保存定义快照,所以替换只影响新投递,旧实例按旧版本恢复。步骤仍通过核心能力解析与 `run_tool`,Effect 走原变更账本和幂等键。
 
@@ -372,17 +375,39 @@ config.register_model_scope("adapter-github-app", GitHubAppSettings, prefix="GIT
 
 Webhook 的字段名、事件名与验签方式都属于来源,不属于核心。一个来源 = 一个适配器插件:
 
-- 实例属性 `source` 是来源名(`github` / `gitlab` / `cnb`),`binding` 是它的下游目标;
-- **这套协议目前只对进程内插件成立**:来源名、触发词、验签方法都长在 Python 实例上,进程外插件的代理只抄了 `binding` 与 `tenant`。让外部插件也能当来源的合同见[来源适配器协议](../explanation/source-adapter-protocol.md)(提案),落地项是[工作分解](../plan/wbs.md) 2.4–2.6;
-- 清单声明 `webhook.receive`,注册表按来源找它(`registry.webhook_adapter(source)`);同一来源有两个提供者直接报错,不猜;
+- 清单里的一块 `source` 声明它是谁、产出什么、触发词是什么,见[来源声明](#来源声明);`binding` 是它的下游目标;
+- 注册表按来源找它(`registry.webhook_adapter(source)`),判据是清单声明;同一来源有两个提供者直接报错,不猜;
 - 适配器实现三个方法:`webhook_configured()`(密钥配没配)、`verify_webhook(headers, body)`(验签)、`parse_webhook(headers, body)`(投递 → 归一化事件);
-- 实例属性 `mentions` 是**来源上人叫平台的触发词**:评论里没出现其中任何一个就不入队。`@gwei` 是 GitHub 适配器声明的,CNB 上是 `@CodeBuddy`;空元组 = 来源不接评论触发。核心不认识任何具体触发词;
 - 归一化事件只有一种说法,定义在 [engine/ingest/events.py](../../engine/ingest/events.py):`kind`(issue / comment / merge / ping)、`source`、`repo`、`number`、`merge_sha` 等。核心不认识任何一家的原始字段;
 - 入口只有一个:`POST /webhook/{source}`。新增来源不加路由分支:装上适配器,投递就有地方去;没装则回 503,不回落到"默认适配器"——把 GitLab 的投递交给 GitHub,比拒绝更糟。
-- 适配器声明 `produces`:`event`(默认,产 issue / comment / merge 这类事件)或 `signal`(产信号,直接进事故管线)。产信号的适配器实现 `parse_signals(headers, body) -> list[signal]`,入口按 `ref + occurrence` 逐条去重后入队;一条重复不拖累其余。内置的 [alertmanager 适配器](../../plugins/builtin/adapters/alertmanager/plugin.yaml)就是 signal 型,接 Caddy、云雀、Grafana 也照 alertmanager 适配器的形状写,核心一行不改。
-- `config_hint` 是适配器告诉人"该去填哪个环境变量"的一个字符串;没配密钥时入口按它回 503,核心不维护来源清单。
+- `produces: signal` 的适配器实现 `parse_signals(headers, body) -> list[signal]`,入口按 `ref + occurrence` 逐条去重后入队;一条重复不拖累其余。内置的 [alertmanager 适配器](../../plugins/builtin/adapters/alertmanager/plugin.yaml)就是 signal 型,接 Caddy、云雀、Grafana 也照 alertmanager 适配器的形状写,核心一行不改。
+- `config_hint` 是清单告诉人"该去填哪个环境变量"的一个字符串;没配密钥时入口按它回 503,核心不维护来源清单。
 
-当前内置:`github-app`(issues / issue_comment / pull_request,`comment.create` + `pr.open`)、`cnb`(议题 / 评论 / 合并请求,`comment.create` + `pr.open`)、`gitlab`(仅合并请求)。GitHub 来源只有一个适配器:声明 `webhook.receive` 却拿不出 `source` 的插件会被 `source_adapter()` 跳过——装上了但接不上,比没有更费解。GitLab 还没补回评与开 MR 的能力,所以不声明、也不接评论触发 —— 声明了却调不通的效果比不声明更糟。
+当前内置:`github-app`(issues / issue_comment / pull_request,`comment.create` + `pr.open`)、`cnb`(议题 / 评论 / 合并请求,`comment.create` + `pr.open`)、`gitlab`(仅合并请求)、`alertmanager`(告警 → 信号)。GitLab 还没补回评与开 MR 的能力,所以不声明、也不接评论触发 —— 声明了却调不通的效果比不声明更糟。
+
+### 来源声明
+
+声明在清单,执行在插件,核心在加载期解释。理由和效果声明一样:控制台在对面进程没起来时也要讲得清它是什么。
+
+```yaml
+source:
+  name: caddy                  # /webhook/<name> 按它分发
+  label: Caddy                 # 页面上给人看的名字,缺省用 name
+  produces: signal             # event | signal,缺省 event
+  mentions: []                 # 评论触发词;空 = 这个来源不接评论触发
+  config_hint: CADDY_WEBHOOK_TOKEN
+```
+
+判据全在加载期,各有自己的消息:
+
+- `name` 与 [signal.normalize](../../engine/ingest/signal.py) 共用一份正则——两处不一致时,同一个名字会先在清单里通过、再到入队那一步被拒;
+- 声明了 `webhook.receive` 却没有 `source` 块,以及反过来,都拒。前者的现状是"装上了却接不上":页面上它明明是启用的;
+- 同一个来源名出现在两个清单里,发现阶段就拒——不必等第一条投递才炸;
+- `source` 块里有不认识的键就拒,不静默丢掉。
+
+进程外插件写不了实例属性,所以这几件事只能由清单回答——**一个 `endpoint` 插件因此也能声明自己是一个来源**,出现在来源目录里。实例属性(`source` / `mentions` / `produces`)只在清单没写时兜底;两边都写且不一致时加载期拒绝并指出是哪个字段。两处声明就是两处会漂移。
+
+声明通了,方法还没通:`webhook_configured()` / `verify_webhook()` / `parse_signals()` 仍打在 Python 实例上,进程外插件装上之后能被列出来、投递进来却调不通。调用面上 wire 的合同见[来源适配器协议](../explanation/source-adapter-protocol.md),落地项是[工作分解](../plan/wbs.md) 2.5。
 
 ## 效果声明
 
@@ -415,7 +440,7 @@ effects:
 | `workspace_source(repo) -> harness.workspace.Source` | 交给 harness 之前把代码铺进工作区 | 抛错,本次运行如实报告"没开工" |
 | `read_pull(repo, number)` | 话题上已有 PR 时接着改它(要分支与地址) | 抛错,当成"没有 PR" |
 | `list_issues(repo, cursor="") -> IssuePage` | 仓库接进来时读一次它已有的议题 | 抛 `LookupError`,入口如实说"这个来源列不出来" |
-| `mentions` | 评论里算不算叫了平台 | 空 = 不接评论触发 |
+| `mentions`(清单声明) | 评论里算不算叫了平台 | 空 = 不接评论触发 |
 
 `list_issues` 是**可选**能力,不声明就是列不出来 —— 入口不会退回到"那就当它没有议题":两种 0 条在答复里分得开(`listed` 那一栏)。一页返回 `IssuePage(issues, cursor)`,游标不透明,核心只把它原样交还给同一个适配器;`cursor` 为空表示没有下一页。超时与 5xx 不能报成空页:那会让"读到一半"看起来像"读完了"。GitHub 与 CNB 内置适配器都实现了这一格。
 
