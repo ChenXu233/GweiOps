@@ -4,6 +4,15 @@ type: adapter
 class_name: GitHubAppAdapter
 description: GitHub App 适配器，通过 GitHub App 进行认证和交互
 
+# 来源声明:入口按 name 分发 /webhook/<name>。声明落在清单,核心在加载期校验;
+# 实例属性只在清单没写时兜底,两边说法不一致会被拒。
+source:
+  name: github
+  label: GitHub
+  produces: event
+  mentions: ["@gwei"]
+  config_hint: GITHUB_APP_WEBHOOK_SECRET
+
 capabilities:
   - issue.read
   - issue.write
@@ -48,14 +57,6 @@ effects:
     window: { read: pull_open }
     verify:
       - { query: pull_open, expect: "true" }
-
-config:
-  required:
-    - GITHUB_APP_APP_ID
-    - GITHUB_APP_PRIVATE_KEY
-  optional:
-    - GITHUB_APP_WEBHOOK_SECRET
-    - GITHUB_APP_INSTALLATION_ID
 
 
 setup:

@@ -4,16 +4,17 @@ type: adapter
 class_name: GitLabAdapter
 description: GitLab 适配器:接收合并请求 Webhook,把"合并"翻译成平台事件
 
+# 来源声明。mentions 空着才是实话:这个适配器还没接评论事件,不声明就不接。
+source:
+  name: gitlab
+  label: GitLab
+  produces: event
+  mentions: []
+  config_hint: GITLAB_WEBHOOK_SECRET
+
 capabilities:
   - webhook.receive
   - webhook.verify
-
-config:
-  required:
-    - GITLAB_WEBHOOK_SECRET
-  optional:
-    - GITLAB_BASE_URL
-    - GITLAB_TOKEN
 
 # 预留位:当前只接 GitHub。要用 GitLab 时把这里改成 true,或用 PLUGINS_ENABLED 打开。
 default_enabled: false

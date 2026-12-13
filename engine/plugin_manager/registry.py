@@ -36,7 +36,13 @@ from engine.shared.metrics import metrics
 from .base import PluginBase
 from .bundle import ReleaseRegistry
 from .context import context_for, execute
-from .manifest import BindingDecl, Manifest, check_data_scopes
+from .manifest import (
+    BindingDecl,
+    Manifest,
+    SourceDecl,
+    check_data_scopes,
+    check_source_agreement,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +88,24 @@ def _check_data_declaration(manifest_path: Path, manifest: Manifest, module_name
         builtin=manifest.is_builtin(module_name),
         external=bool(module_name) and not manifest.is_builtin(module_name),
     )
+
+
+def _check_source_unique(manifest: Manifest, known: list[Manifest]) -> None:
+    """同一个来源名只能有一个声明方,发现阶段就判。
+
+    运行期 `webhook_adapter()` 也会拒"拒绝猜一个",但那时投递已经到了门口;
+    加载期拒掉,人是在装的时候就知道冲突,不必等第一条投递进来才炸。
+    """
+    if manifest.source is None:
+        return
+    for other in known:
+        if other.name == manifest.name or other.source is None:
+            continue
+        if other.source.name == manifest.source.name:
+            raise ValueError(
+                f"{manifest.name}: 来源名 {manifest.source.name!r} 已被 {other.name} 声明;"
+                "一个来源只能有一个适配器"
+            )
 
 
 def _reject_external_inprocess(path: Path, manifest: Manifest, trusted: bool) -> None:
@@ -345,6 +369,11 @@ class PluginRegistry:
             return
         _reject_external_inprocess(manifest_path, manifest, trusted)
         _check_data_declaration(manifest_path, manifest, module_name)
+        _check_source_unique(
+            manifest,
+            [found.manifest for found in self._available.values()]
+            + [record.manifest for record in self.releases.records.values()],
+        )
         if manifest.api_version == 3:
             _register_scopes(manifest)
             self.releases.add_available(manifest, manifest_path.parent, module_name)
@@ -525,6 +554,9 @@ class PluginRegistry:
             check_data_scopes(
                 manifest.name, manifest, builtin=builtin, external=bool(source) and not builtin
             )
+        # 清单与实例属性不许同时说两种话:同一个来源名、同一组触发词、同一种产出。
+        # 这一步要拿到实例才判得了,所以放在注册而不是加载清单那一步。
+        check_source_agreement(manifest.name, manifest, instance)
         # 清单声明的配置先进配置表:直接 register() 进来的实例(进程外代理、
         # 手工挂的替身)不经过发现流程,跳过登记后推下去的值永远是空的。
         _register_scopes(manifest)
@@ -783,15 +815,44 @@ class PluginRegistry:
         legacy = [self._manifests[name] for name in sorted(self._manifests)]
         return legacy + [record.manifest for _, record in sorted(self.releases.records.items())]
 
+    def source_decl(self, instance: PluginBase) -> "SourceDecl | None":
+        """这个实例声明的来源。清单是唯一声明源,实例属性只在清单没写时兜底。
+
+        兜底那一半服务还没搬进清单的插件:它们声明了 `webhook.receive` 却没写
+        `source` 块,加载期不会放行(见 `signature_errors`),这里也就读不到东西。
+        """
+        manifest = self._manifest_for_instance(instance)
+        if manifest is not None and manifest.source is not None:
+            return manifest.source
+        name = str(getattr(instance, "source", "") or "")
+        if not name:
+            return None
+        return SourceDecl(
+            name=name,
+            label=str(getattr(instance, "source_label", "") or ""),
+            produces=str(getattr(instance, "produces", "event") or "event"),
+            mentions=tuple(
+                str(item).lower()
+                for item in (getattr(instance, "mentions", ()) or ())
+                if str(item).strip()
+            ),
+            config_hint=str(getattr(instance, "config_hint", "") or ""),
+        )
+
+    def source_name(self, instance: PluginBase) -> str:
+        """这个实例是哪个来源。读清单,读不到再落到实例属性上。"""
+        decl = self.source_decl(instance)
+        return decl.name if decl is not None else ""
+
     def webhook_adapter(self, source: str) -> PluginBase | None:
         """哪个实例负责这个来源的 Webhook。
 
-        来源名由适配器自己声明(`source = "github" | "gitlab" | "cnb"`),核心
-        不认识任何一家的语法;同一个来源只该有一个提供者。
+        来源名由清单的 `source` 块声明,核心不认识任何一家的语法;同一个来源
+        只该有一个提供者。没写来源声明的插件,这里读不到东西,也就接不上。
         """
         found: list[PluginBase] = []
         for key, instance in self._instances.items():
-            if getattr(instance, "source", "") != source:
+            if self.source_name(instance) != source:
                 continue
             manifest = self._manifests.get(self._instance_names.get(key, ""))
             if manifest is not None and "webhook.receive" not in manifest.capabilities:
@@ -805,12 +866,12 @@ class PluginRegistry:
         """每一个来源各一个适配器 —— "现在能接哪些来源"由装着的插件答。
 
         与 `webhook_adapter(source)` 同一套判据:声明了 `webhook.receive` 的实例,
-        按它自己声明的来源名排。同名来源有多个提供者时**不列出**那一个:那种情况
+        按它声明的来源名排。同名来源有多个提供者时**不列出**那一个:那种情况
         下面取不到确定的适配器,当成能接就会在投递时才炸。
         """
         by_source: dict[str, list[PluginBase]] = {}
         for key, instance in self._instances.items():
-            source = str(getattr(instance, "source", "") or "")
+            source = self.source_name(instance)
             if not source:
                 continue
             manifest = self._manifests.get(self._instance_names.get(key, ""))

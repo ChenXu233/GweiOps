@@ -18,7 +18,12 @@ from fastapi import APIRouter, HTTPException, Request
 from engine.db import connecting
 from engine.ingest.events import header_value
 from engine.plugin_manager import registry
-from engine.ingest.source import mentions_prompt, source_adapter
+from engine.ingest.source import (
+    config_hint_of,
+    mentions_prompt,
+    produces_of,
+    source_adapter,
+)
 from engine.shared.cache import WEBHOOK_DEDUP_TTL_S, dedup_once
 from engine.shared.config import config
 from engine.workflows.pipeline import (
@@ -89,7 +94,7 @@ async def _handle_source_event(source: str, request: Request) -> dict:
 
     # 没配密钥就是不设防:这个端点会起工作流(容器、模型、PR),不能默认敞开。
     if not adapter.webhook_configured():
-        hint = getattr(adapter, "config_hint", "") or f"{source.upper()}_WEBHOOK_SECRET"
+        hint = config_hint_of(adapter, source)
         raise HTTPException(
             status_code=503,
             detail=f"未配置 {hint},拒绝接收 {source} webhook 投递:这个端点会起工作流,不能默认敞开",
@@ -102,7 +107,7 @@ async def _handle_source_event(source: str, request: Request) -> dict:
 
     # 适配器可以产出信号,而不是"issue/comment/merge"那种事件:告警类来源走这条路,
     # 和 GitHub 类来源共用同一个入口、同一套验签与去重。
-    if getattr(adapter, "produces", "event") == "signal":
+    if produces_of(adapter) == "signal":
         return await _enqueue_signals(source, adapter, headers, body)
 
     event = adapter.parse_webhook(headers, body)

@@ -4,6 +4,14 @@ type: adapter
 class_name: CNBAdapter
 description: CNB(cnb.cool)适配器:议题/评论/合并事件,回评与开 PR,仓库快照
 
+# 来源声明:CNB 上人叫平台用的是 @CodeBuddy 与 @gwei,不是 GitHub 那一个名字。
+source:
+  name: cnb
+  label: CNB
+  produces: event
+  mentions: ["@gwei", "@codebuddy"]
+  config_hint: CNB_WEBHOOK_TOKEN
+
 capabilities:
   - webhook.receive
   - webhook.verify
@@ -41,17 +49,6 @@ effects:
     window: { read: pull_open }
     verify:
       - { query: pull_open, expect: "true" }
-
-config:
-  required:
-    - CNB_WEBHOOK_TOKEN
-  optional:
-    - CNB_BASE_URL
-    - CNB_WEB_BASE_URL
-    - CNB_TOKEN
-    - CNB_WEBHOOK_HEADER
-    - CNB_NPC_ROLE
-    - CNB_NPC_MODEL
 
 # 预留位:要用 CNB 时把这里改成 true,或用 PLUGINS_ENABLED 打开。
 default_enabled: false

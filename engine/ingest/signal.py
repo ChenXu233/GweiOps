@@ -16,7 +16,9 @@ SEVERITIES = ("critical", "medium", "low")
 
 # 来源名是个标识,不是产品目录:小写字母、数字与 . _ -,最长 64。
 # 不列白名单——列了就等于每接一个告警系统都要改一次核心。
-_SOURCE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+# 这一份词法也被清单加载期用来校验 `source.name`(见 plugin_manager/manifest.py):
+# 两处不一致时,同一个名字会在入队那一步才被拒。
+SOURCE_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
 class SignalError(ValueError):
@@ -39,7 +41,7 @@ def normalize(
     `occurrence` 是"这一次发作"的身份:同一个 fingerprint 再次 firing 是另一件事。
     没有它的来源留空,入口按 ref 去重。
     """
-    if not _SOURCE_NAME.match(source or ""):
+    if not SOURCE_NAME.match(source or ""):
         raise SignalError(
             f"来源名不合规: {source!r}(小写字母、数字与 . _ -,最长 64)"
         )
