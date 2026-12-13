@@ -373,6 +373,7 @@ config.register_model_scope("adapter-github-app", GitHubAppSettings, prefix="GIT
 Webhook 的字段名、事件名与验签方式都属于来源,不属于核心。一个来源 = 一个适配器插件:
 
 - 实例属性 `source` 是来源名(`github` / `gitlab` / `cnb`),`binding` 是它的下游目标;
+- **这套协议目前只对进程内插件成立**:来源名、触发词、验签方法都长在 Python 实例上,进程外插件的代理只抄了 `binding` 与 `tenant`。让外部插件也能当来源的合同见[来源适配器协议](../explanation/source-adapter-protocol.md)(提案),落地项是[工作分解](../plan/wbs.md) 2.4–2.6;
 - 清单声明 `webhook.receive`,注册表按来源找它(`registry.webhook_adapter(source)`);同一来源有两个提供者直接报错,不猜;
 - 适配器实现三个方法:`webhook_configured()`(密钥配没配)、`verify_webhook(headers, body)`(验签)、`parse_webhook(headers, body)`(投递 → 归一化事件);
 - 实例属性 `mentions` 是**来源上人叫平台的触发词**:评论里没出现其中任何一个就不入队。`@gwei` 是 GitHub 适配器声明的,CNB 上是 `@CodeBuddy`;空元组 = 来源不接评论触发。核心不认识任何具体触发词;
