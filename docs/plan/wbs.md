@@ -26,6 +26,8 @@
 
 三件"假设只有一个来源"的事已经收口:取代码、回评、评论触发词都按投递自身的 `source_adapter` 解析,核心没有默认来源。
 
+但来源协议本身仍长在 Python 实例属性上(`source` / `mentions` / `produces` / `verify_webhook` …),进程外插件因此当不了来源:"接一个新系统 = 一个适配器插件"目前只对 builtin 成立。合同见[来源适配器协议](../explanation/source-adapter-protocol.md),2.4–2.6 是它的落地。
+
 调度器是另一回事:它只服务"只会被问、不会主动说"的来源(某些扫描结果只有 API、没有 webhook),以及 §3 的到点收口。
 
 | ID | 工作包 | 依赖 | 验收判据 | 规模 | 状态 |
@@ -33,6 +35,9 @@
 | 2.1 | 周期调度循环:清单里的周期装进 DBOS 调度器(换算、对账、清理) | — | 有拉取型来源后,在真库上确认:到点产出事故记录;进程重启后同一周期不重跑 | L | 已完成(9fe04177dd7bb8111a0c3359653f497f2328ae5d) |
 | 2.2 | 在真 CNB 仓库上跑通托管源:议题 → triage → 回评落账;评论带触发词 → 走 `fix_suggestion_workflow`;工作区里是 CNB 仓库代码 | — | 三条链路在真投递上成立,账本里各有一行;核心代码零改动 | M | 已完成(927e59fe268281a7674756043e775f6562866f9d) |
 | 2.3 | 用真实 Alertmanager 投递验收现有告警适配器 | — | 一条 firing 告警走完 `/webhook/alertmanager` → 信号 → 事故 → intent → 账本;重复投递不重复入队;核心代码零改动;没配令牌时 503 | M | 已完成(7527594f3304774f3e5733a5e623ace3414c0c48) |
+| 2.4 | 来源声明进清单:一块 `source` 带上 name / label / produces / mentions / config_hint,加载期校验来源名、"声明了 webhook.receive 却没有 source"与同名来源冲突 | — | 三种坏声明各在加载期被拒并点名;清单与实例属性说法不一致也被拒;清单里写错的顶层键不再静默丢掉 | S | 未开始 |
+| 2.5 | 来源调用上 wire:验签、产事件、产信号、`source.workspace` / `read_pull` / `list_issues` 全部经既有 `ExecuteTask` 的任务名走通,不加 rpc | 2.4 | 一个 `endpoint` 适配器装上后出现在 `GET /api/repos/sources`;`POST /webhook/<name>` 能把投递接到它并联到事故或三条工作流;原始字节过 wire 后验签仍成立;远端没实现 `list_issues` 时 `listed=false` 且给出原因 | M | 未开始 |
+| 2.6 | builtin 四个适配器改成清单声明,进程内与进程外走同一条判据 | 2.4、2.5 | github / cnb / gitlab / alertmanager 的语义一字不改;`test_source_adapters.py` 全绿;同一份清单在进程内与进程外各跑一次,核心读到的来源声明逐字相同 | M | 未开始 |
 
 ## 3 学习
 
