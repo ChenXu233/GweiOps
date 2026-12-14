@@ -610,6 +610,20 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - `frontend/packages/core/types/*` 是 schema 里 DTO 的别名,字段与后端同源;类型名对不上时 `vue-tsc` 直接报错。
 - 改响应模型后两个命令都要重跑;`tests/test_integration/test_openapi_contract.py` 会在 `contracts/openapi.json` 过期时报错(不需要 Postgres)。
 
+## 备份与恢复
+
+`engine/backup/instance.py` 是自描述的行数据:表名、列名、值都在文件里,恢复按列名写回,不依赖当前版本的 ORM。入口是命令行,不需要应用跑起来:
+
+```bash
+python scripts/instance_backup.py export  --out backup.json
+python scripts/instance_backup.py restore --from backup.json
+```
+
+- 库地址取 `--database-url` 或 `DATABASE_URL`;`postgresql://` 写法会改写成 asyncpg 驱动。
+- 配置里的密钥进备份前换成摘要(`<redacted:…>`),恢复之后要人重新填;导出时会把被抹掉的项数打在 stderr 上。
+- 恢复幂等:主键冲突的行跳过并计数,重导一次不会长出第二份数据。目标库要先跑过迁移,恢复不替人建表。
+- 连不上库、文件不存在、格式不认,都是非零退出码加一句人话,不抛栈。
+
 ## 部署
 
 一次部署由**目标机发起**：每个环境有自己的 timer、项目目录、compose project 与状态目录，
