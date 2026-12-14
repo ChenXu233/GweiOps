@@ -76,9 +76,6 @@ class TestCompositeUnique:
 
         url = os.environ["GWEI_TEST_DATABASE_URL"]
         engine = sa.create_engine(url)
-        with engine.connect() as conn:
-            conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
-            conn.commit()
         Base.metadata.create_all(engine)
 
         run = uuid_mod.uuid4().hex[:8]

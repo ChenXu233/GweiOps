@@ -159,6 +159,14 @@ class LlmScope(BaseModel):
         description="OpenAI 兼容自定义端点(如自建 vLLM / one-api);留空用官方默认",
         json_schema_extra={"expose": "always"},
     )
+    llm_embedding_model: str = Field(
+        "",
+        description=(
+            "向量模型,例如 text-embedding-3-small;留空 = 没有语义判重这一档,"
+            "调用方退回文本相似度并如实说明"
+        ),
+        json_schema_extra={"expose": "always"},
+    )
 
 
 class QuotaScope(BaseModel):

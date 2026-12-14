@@ -9,7 +9,6 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30.0",
-    "pgvector>=0.3.6",
     "redis>=5.2.0",
     "dbos>=2.31.0",
     "litellm>=1.89.0",

@@ -3,6 +3,7 @@ from typing import Dict, Any, List
 
 from engine.plugin_manager.base import PluginBase
 from engine.llm.client import LLMService
+from engine.llm.embedding import EmbeddingService
 from .labeler import LabelGenerator
 from .completeness import CompletenessChecker
 from .duplicate import DuplicateDetector
@@ -15,7 +16,11 @@ class SensorAgent(PluginBase):
         self.llm = llm_service or LLMService()
         self.labeler = LabelGenerator()
         self.completeness = CompletenessChecker()
-        self.duplicate = DuplicateDetector()
+        # 向量服务按配置造:没配模型时它 `configured` 为假,判重会自动退回文本档。
+        self.embedding = EmbeddingService()
+        self.duplicate = DuplicateDetector(
+            embedding_service=self.embedding if self.embedding.configured else None
+        )
 
     async def on_startup(self):
         """启动时初始化"""
@@ -61,6 +66,8 @@ class SensorAgent(PluginBase):
                 "is_duplicate": result.is_duplicate,
                 "similar_issue_id": result.similar_issue_id,
                 "score": result.score,
+                # 这一档是语义还是词面,下游要能分辨:两个 0.85 的可信度不一样。
+                "method": result.method,
             }
         if task == "analyze":
             return await self._analyze_issue_content(

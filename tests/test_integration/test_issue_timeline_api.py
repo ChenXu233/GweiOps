@@ -35,9 +35,6 @@ def client(tmp_path, monkeypatch):
 
     # 自足建表:测试顺序不是契约。
     sync = sa.create_engine(os.environ["GWEI_TEST_DATABASE_URL"])
-    with sync.connect() as conn:
-        conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
-        conn.commit()
     Base.metadata.create_all(sync)
     sync.dispose()
 

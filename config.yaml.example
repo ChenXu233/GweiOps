@@ -16,6 +16,8 @@ redis_url: redis://localhost:6379/0
 # 页面没填过时才轮到这里 —— 填过的值存库,优先级高于本文件
 # llm_model: gpt-4o
 # llm_base_url: https://your-vllm.example.com/v1
+# 向量模型:配了判重才走语义档;留空退回词面相似度并在结果里标注
+# llm_embedding_model: text-embedding-3-small
 
 # harness: 一条命令把一次事故交给外部 agent;留空用进程内 operator
 # harness_command: dsh --profile headless "{task}"
