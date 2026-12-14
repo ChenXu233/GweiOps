@@ -163,9 +163,6 @@ class TestSyncKeepsOneRow:
         from engine.db.models import Issue, Tenant
 
         sync_engine = sa.create_engine(os.environ["GWEI_TEST_DATABASE_URL"])
-        with sync_engine.connect() as conn:
-            conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
-            conn.commit()
         Base.metadata.create_all(sync_engine)
 
         slug = f"ws-{uuid.uuid4().hex[:8]}"

@@ -31,9 +31,6 @@ def clean():
     except Exception:  # noqa: BLE001 - 没有连接要关
         pass
     sync_engine = sa.create_engine(os.environ["GWEI_TEST_DATABASE_URL"])
-    with sync_engine.connect() as conn:
-        conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
-        conn.commit()
     Base.metadata.drop_all(sync_engine)
     Base.metadata.create_all(sync_engine)
     sync_engine.dispose()

@@ -408,6 +408,12 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - 页面:`GET /api/quota` 读用量,设置页读写限量,`/api/settings` 的 `issueQuota` 也取真实值。
 - `enqueue_workflow` 在 DBOS 写入前按当前租户判定:首次议题 triage 计 `issues`,其余工作流计 `agent_runs`;超限统一返回 429,响应带资源、已用、上限和窗口。
 
+## 指标
+
+`engine/shared/metrics.py` 只存当前值,不留历史:计数器存总和、仪表盘存覆盖值、观测存 (次数, 总和)。进程里攒样本点的那个 list 会随运行时长一直涨,而它本来只想记账。
+
+两个出口同源:`GET /api/metrics` 给人看(观测序列给平均值),`GET /api/metrics/prometheus` 给抓取端(观测导出 `_count` / `_sum`,不写分位数——样本点不在进程里)。
+
 ## Redis
 
 - 只承载可丢失状态;Redis 故障时降级放行,不阻塞主链路。
@@ -418,6 +424,8 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 ## LLM 与计量
 
 - `engine/llm/client.py` 经 LiteLLM 调用;重试 3 次,指数退避。
+- 向量走同一个 `llm` scope:`llm_embedding_model` 配了才调 LiteLLM 的 `aembedding`,没配时 `EmbeddingService` 抛 `EmbeddingUnavailable`——它不返回伪向量。模型给的维度与 `DIMENSION`(1536)不一致时在边界上拒收,不写进库等撞类型。
+- 判重有两档,结果里带 `method`:`vector` 是语义算的,`text` 是词面 Jaccard。向量取不到时安静退回 `text` 并如实标注,不冒充语义结论。`issues` 表不存向量:判重时现算一批,不为每条议题常备一列。
 - 指标:`gwei_llm_calls_total{model}`、`gwei_llm_tokens_total{model}`、`gwei_llm_call_duration_seconds{model}`。
 - AgentSession 的 state 记录 `llm_tokens`,作为计费聚合源。
 - 真实 LLM 响应的 `total_tokens` 同时按调用租户写入 `quota_usage`,资源为 `llm.tokens.<model>`(超长模型名用稳定哈希);禁用模型的模拟结果不计费。计量写入失败计入 `gwei_llm_metering_errors_total`,不冒充已持久化。
@@ -490,7 +498,8 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 | DELETE | `/api/invitations/{invite_id}` | 撤销一条还没接的邀请 |
 | GET | `/api/invitations/{token}` | 这条邀请现在什么情况。**不要求登录**(链接本身就是凭据) |
 | POST | `/api/invitations/{token}` | 接邀请:新邮箱可匿名设密码;已有账号必须登录同一 person,接完发会话 |
-| GET | `/api/metrics` | 指标快照 |
+| GET | `/api/metrics` | 指标快照(当前值,可按 `prefix` 过滤) |
+| GET | `/api/metrics/prometheus` | 同一份数字的 Prometheus 文本口径(`text/plain; version=0.0.4`) |
 | GET | `/api/quota` | 租户各资源在窗口内的用量与上限 |
 | GET | `/api/quota/parse` | 把 `2000/30d` 拆开看看 |
 | GET | `/api/settings/scopes` | 系统域与插件声明的配置项:要填什么、填了没有、缺什么、出厂默认;`owner` 分系统与插件两组。值只按字段自己的 `expose` 回显 |
@@ -600,6 +609,20 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - 前端调用点统一走 `frontend/packages/core/api/typed.ts`:路径、路径参数、响应体都由 `paths` 推出。
 - `frontend/packages/core/types/*` 是 schema 里 DTO 的别名,字段与后端同源;类型名对不上时 `vue-tsc` 直接报错。
 - 改响应模型后两个命令都要重跑;`tests/test_integration/test_openapi_contract.py` 会在 `contracts/openapi.json` 过期时报错(不需要 Postgres)。
+
+## 备份与恢复
+
+`engine/backup/instance.py` 是自描述的行数据:表名、列名、值都在文件里,恢复按列名写回,不依赖当前版本的 ORM。入口是命令行,不需要应用跑起来:
+
+```bash
+python scripts/instance_backup.py export  --out backup.json
+python scripts/instance_backup.py restore --from backup.json
+```
+
+- 库地址取 `--database-url` 或 `DATABASE_URL`;`postgresql://` 写法会改写成 asyncpg 驱动。
+- 配置里的密钥进备份前换成摘要(`<redacted:…>`),恢复之后要人重新填;导出时会把被抹掉的项数打在 stderr 上。
+- 恢复幂等:主键冲突的行跳过并计数,重导一次不会长出第二份数据。目标库要先跑过迁移,恢复不替人建表。
+- 连不上库、文件不存在、格式不认,都是非零退出码加一句人话,不抛栈。
 
 ## 部署
 

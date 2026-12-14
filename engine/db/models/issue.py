@@ -21,15 +21,6 @@ if TYPE_CHECKING:
     from engine.db.models.agent_session import AgentSession
     from engine.db.models.project import Project
 
-# pgvector's Vector type may not be available in all environments (e.g. SQLite for testing).
-# Fall back to a plain Text column so that tests can run without pgvector installed.
-try:
-    from pgvector.sqlalchemy import Vector
-    _vector_type = Vector(1536)
-except ImportError:
-    from sqlalchemy import Text as _Text
-    _vector_type = _Text
-
 
 class Issue(Base):
     __tablename__ = "issues"
@@ -47,7 +38,6 @@ class Issue(Base):
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
     labels: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
-    embedding: Mapped[list[float] | None] = mapped_column(_vector_type, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="OPEN", server_default="OPEN")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now()

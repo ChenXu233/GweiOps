@@ -7892,7 +7892,7 @@
     },
     "/api/metrics": {
       "get": {
-        "description": "指标快照(最新值序列),供插件页面经桥只读拉取。",
+        "description": "指标快照(当前值),供插件页面经桥只读拉取。",
         "operationId": "list_metrics_api_metrics_get",
         "parameters": [
           {
@@ -7933,6 +7933,25 @@
           }
         },
         "summary": "List Metrics"
+      }
+    },
+    "/api/metrics/prometheus": {
+      "get": {
+        "description": "Prometheus 文本口径。`gwei_instance_info` 带上核心版本,便于分辨部署。",
+        "operationId": "prometheus_metrics_api_metrics_prometheus_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Prometheus Metrics"
       }
     },
     "/api/permissions": {

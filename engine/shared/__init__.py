@@ -1,7 +1,7 @@
 # engine/shared/__init__.py
 from .config import Settings, ScopeDefinition, ConfigManager, config
 from .logger import StructuredLogger, logger
-from .metrics import MetricsCollector, metrics, GweiMetrics
+from .metrics import MetricsCollector, Metric, metrics
 
 __all__ = [
     "Settings",
@@ -11,6 +11,6 @@ __all__ = [
     "StructuredLogger",
     "logger",
     "MetricsCollector",
+    "Metric",
     "metrics",
-    "GweiMetrics",
 ]

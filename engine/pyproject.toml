@@ -9,12 +9,8 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30.0",
-    "pgvector>=0.3.6",
     "redis>=5.2.0",
     "dbos>=2.31.0",
-    "langgraph>=0.2.0",
-    "langchain>=0.3.0",
-    "langchain-openai>=0.2.0",
     "litellm>=1.89.0",
     # 控制台助手的 agent loop(工具执行、多步、事件流)。
     # `bub.builtin.model` 的 import 会拉进 `bub.builtin` 包级 __init__,那里要
