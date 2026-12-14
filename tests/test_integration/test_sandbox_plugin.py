@@ -433,6 +433,32 @@ def test_a_remote_sandbox_without_an_action_names_the_missing_one(tmp_path):
     assert "说不出它跑在哪" in payload["reason"]
 
 
+def test_a_whole_round_goes_through_a_remote_sandbox(tmp_path, remote_sandbox):
+    """整场走完:核心不读 `provider.name`(远端代理身上根本没有那个属性)。"""
+    from engine.harness import run_harness
+
+    registry, plugin = remote_sandbox
+    provider = registry.sandbox_provider("remote")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "app.py").write_text("x = 1\n", encoding="utf-8")
+
+    result = asyncio.run(
+        run_harness(
+            command="{workspace}/run.sh",
+            workspace=workspace,
+            task="看代码",
+            sandbox=provider,
+            timeout_s=30,
+        )
+    )
+
+    assert result.report["source"] == "harness"
+    assert result.entry.provider == "remote"
+    assert result.entry.url == "https://sandbox.example/h-1"
+    assert "prepare" in plugin.calls and "fetch" in plugin.calls
+
+
 def test_the_core_engine_has_no_idea_what_cnb_or_ssh_are():
     """结构上的判据:搬出去之后,`engine/` 里不该再有这两个执行面的实现。
 

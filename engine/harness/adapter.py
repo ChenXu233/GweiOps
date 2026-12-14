@@ -289,6 +289,7 @@ async def run_harness(
     from .sandbox import Entry
 
     provider: Sandbox = sandbox or sandbox_mod.LocalSandbox()
+    provider_name = sandbox_mod.name_of(provider) or "local"
     root = Path(workspace)
     root.mkdir(parents=True, exist_ok=True)
 
@@ -296,7 +297,7 @@ async def run_harness(
     (root / "task.md").write_text(task, encoding="utf-8")
     report_path = root / REPORT_NAME
     # 告诉 agent 报告落在哪:local 是这台机器上的绝对路径,别的沙箱是相对目录。
-    env_report = str(report_path) if provider.name == "local" else REPORT_NAME
+    env_report = str(report_path) if provider_name == "local" else REPORT_NAME
 
     # 沙箱里的路径由提供者定,这里给的是"这一场"的名字,不是宿主机路径:
     # 同一个 task.md 在 local 是绝对路径,在 CNB 是容器里的另一处,agent 不必知道。
@@ -323,7 +324,7 @@ async def run_harness(
             exit_code=None,
             stderr=f"{type(exc).__name__}: {exc}",
             workspace=str(root),
-            entry=Entry(provider=provider.name),
+            entry=Entry(provider=provider_name),
         )
 
     try:
@@ -350,7 +351,7 @@ async def run_harness(
         try:
             entry = await sandbox_mod.entries_of(provider, handle)
         except Exception:  # noqa: BLE001
-            entry = Entry(provider=provider.name)
+            entry = Entry(provider=provider_name)
 
     if checkout_repo is not None:
         await _bring_changes(Path(checkout_repo), root, fetched.get(blobs_mod.CHANGES_ARCHIVE))
@@ -390,17 +391,18 @@ async def run_harness(
 async def _verify_changes(
     provider, handle, *, command: str, workspace: Path, env: dict[str, str], timeout_s: int
 ) -> dict[str, Any]:
+    from . import sandbox as sandbox_mod
+
     command = command.strip()
     if not command:
         return {"status": "missing", "message": "未配置真实检查命令;PR 已创建,代码未验证"}
-    if provider.name != "local":
+    provider_name = sandbox_mod.name_of(provider) or "local"
+    if provider_name != "local":
         return {
             "status": "unavailable",
-            "message": f"沙箱 {provider.name} 暂不支持平台独立复检;PR 已创建,代码未验证",
+            "message": f"沙箱 {provider_name} 暂不支持平台独立复检;PR 已创建,代码未验证",
         }
     try:
-        from . import sandbox as sandbox_mod
-
         result = await sandbox_mod.invoke_of(
             provider,
             handle,
@@ -419,7 +421,7 @@ async def _verify_changes(
         "timed_out": bool(result.timed_out),
         "stdout_tail": (result.output or "")[-4000:],
         "stderr_tail": (result.error or "")[-4000:],
-        "provider": provider.name,
+        "provider": sandbox_mod.name_of(provider) or "local",
     }
 
 

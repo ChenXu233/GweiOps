@@ -292,6 +292,24 @@ MISSING_PHRASE: dict[str, str] = {
 }
 
 
+def name_of(provider: Any) -> str:
+    """这个提供者叫什么。清单声明优先,实例属性兜底。
+
+    进程外代理身上**没有** `name` 属性(它只抄了清单的 binding/tenant),
+    直接读 `provider.name` 会在远端那一条上炸。与 `source.py` 的
+    `produces_of` 同一个口径:声明读注册表,读不到再看实例属性,不编。
+    """
+    try:
+        from engine.plugin_manager import registry
+
+        decl = registry.sandbox_decl(provider)
+        if decl is not None:
+            return decl.name
+    except Exception:  # noqa: BLE001 - 注册表没起来:按实例属性兜底,不编造
+        pass
+    return str(getattr(provider, "name", "") or "")
+
+
 def wire_sandbox(provider: Any) -> Any | None:
     """这个实例的 wire 面;进程内提供者没有,返回 None。
 
@@ -500,6 +518,7 @@ __all__ = [
     "fetch_of",
     "handshake_of",
     "invoke_of",
+    "name_of",
     "prepare_of",
     "sandbox_catalog",
     "wire_sandbox",
