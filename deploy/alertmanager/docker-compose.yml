@@ -36,7 +36,9 @@ services:
       # `/api/metrics/prometheus` 在鉴权旗下:抓取端要带一把只读令牌。
       GWEI_METRICS_TOKEN: ${GWEI_METRICS_TOKEN:-console-operate-token-2026}
     # `http_headers` 不展开环境变量,令牌先落成文件再由 prometheus.yml 的
-    # `files:` 读走。换掉 entrypoint 只为这一步,后面的参数与镜像自带的默认值一致。
+    # `files:` 读走。换掉 entrypoint 只为这一步,命令行参数照镜像默认值抄在脚本里;
+    # `command: []` 丢掉镜像自带的 CMD,否则它会变成 sh 的位置参数(被忽略,但看着像还在生效)。
+    command: []
     entrypoint:
       - /bin/sh
       - -c
