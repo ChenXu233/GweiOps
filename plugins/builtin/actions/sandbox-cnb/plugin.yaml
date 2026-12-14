@@ -8,7 +8,7 @@ class_name: SandboxCnbPlugin
 sandbox:
   name: cnb
   label: CNB
-  config_hint: SANDBOX_CNB_REPO
+  config_hint: GWEI_SANDBOX_CNB_REPO
 
 capabilities:
   - sandbox.provide
@@ -19,15 +19,15 @@ default_enabled: false
 
 scopes:
   sandbox-cnb:
-    prefix: SANDBOX_CNB_
+    prefix: GWEI_SANDBOX_
     optional:
-      - token
-      - repo
-      - branch
-      - image
-      - event
-      - base_url
-      - poll_s
+      - cnb_token
+      - cnb_repo
+      - cnb_branch
+      - cnb_image
+      - cnb_event
+      - cnb_base_url
+      - cnb_poll_s
       - object_storage_endpoint
       - object_storage_bucket
       - object_storage_access_key

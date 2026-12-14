@@ -1,9 +1,13 @@
 # plugins/builtin/actions/sandbox-cnb/config.py
 """CNB 沙箱的配置:仓库、镜像、令牌与对象存储。
 
-与 CNB 适配器分开的两块配置:适配器管"投递怎么进来",沙箱管"这一场在哪跑"。
-令牌那一栏留空时回落到 `adapter-cnb` 的 token / `CNB_TOKEN` 环境变量——同一个
-CNB 上的同一把令牌,不该因为两个包各写一遍而两处漂移。
+字段名与文档、部署 compose 里的那组环境变量逐字对齐(`GWEI_SANDBOX_CNB_REPO`
+等)。这份配置从前躺在核心 `Settings` 里,而 `Settings` 没有 `GWEI_` 前缀——
+文档写着 `GWEI_SANDBOX_CNB_REPO`,代码读的却是 `SANDBOX_CNB_REPO`,那一组
+变量从来没生效过。现在按文档来。
+
+令牌那一栏留空时回落到 `adapter-cnb` 的 token / `CNB_TOKEN`:同一个 CNB 上的
+同一把令牌,不该因为两个包各写一遍而两处漂移。
 """
 
 from __future__ import annotations
@@ -16,37 +20,39 @@ from engine.shared.config import config
 
 
 class SandboxCnbSettings(BaseModel):
-    token: str = Field(
+    cnb_token: str = Field(
         "",
         description="CNB 令牌(权限 repo-cnb-trigger:rw);留空回落到 CNB 适配器那份 CNB_TOKEN",
         json_schema_extra={"expose": "never"},
     )
-    repo: str = Field(
+    cnb_repo: str = Field(
         "",
         description="承载这一场的仓库,形如 org/repo;留空 = 这个部署没有 CNB 沙箱",
         json_schema_extra={"expose": "always"},
     )
-    branch: str = Field(
+    cnb_branch: str = Field(
         "",
         description="承载分支;留空 = 那个仓库的默认分支",
         json_schema_extra={"expose": "always"},
     )
-    image: str = Field(
+    cnb_image: str = Field(
         "cnbcool/default-npc:latest",
         description="构建用镜像",
         json_schema_extra={"expose": "always"},
     )
-    event: str = Field(
+    cnb_event: str = Field(
         "api_trigger_harness",
         description="流水线里那一段的事件名",
         json_schema_extra={"expose": "always"},
     )
-    base_url: str = Field(
+    cnb_base_url: str = Field(
         "https://api.cnb.cool",
         description="CNB OpenAPI 地址",
         json_schema_extra={"expose": "always"},
     )
-    poll_s: float = Field(5.0, description="轮询构建状态的间隔(秒)", json_schema_extra={"expose": "always"})
+    cnb_poll_s: float = Field(
+        5.0, description="轮询构建状态的间隔(秒)", json_schema_extra={"expose": "always"}
+    )
     object_storage_endpoint: str = Field("", json_schema_extra={"expose": "always"})
     object_storage_bucket: str = Field("", json_schema_extra={"expose": "always"})
     object_storage_access_key: str = Field("", json_schema_extra={"expose": "never"})
@@ -60,7 +66,8 @@ class SandboxCnbSettings(BaseModel):
 
 class SandboxCnbConfig:
     SCOPE_NAME = "sandbox-cnb"
-    SCOPE_PREFIX = "SANDBOX_CNB_"
+    # 与对象存储、缓存、保留期共用这个前缀:那几项本来就在 `GWEI_SANDBOX_` 下。
+    SCOPE_PREFIX = "GWEI_SANDBOX_"
 
     def __init__(self) -> None:
         config.register_model_scope(

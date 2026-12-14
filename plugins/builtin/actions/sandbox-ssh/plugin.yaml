@@ -7,7 +7,7 @@ class_name: SandboxSshPlugin
 sandbox:
   name: ssh
   label: SSH
-  config_hint: SANDBOX_SSH_TARGET
+  config_hint: GWEI_SANDBOX_SSH_TARGET
 
 capabilities:
   - sandbox.provide
@@ -18,7 +18,7 @@ default_enabled: false
 
 scopes:
   sandbox-ssh:
-    prefix: SANDBOX_SSH_
+    prefix: GWEI_SANDBOX_SSH_
     optional:
       - target
       - key_file

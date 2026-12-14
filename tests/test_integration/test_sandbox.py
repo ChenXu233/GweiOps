@@ -18,18 +18,11 @@ import pytest
 
 from engine.harness import blobs, sandbox as sandbox_mod
 from engine.harness.adapter import REPORT_NAME
-from engine.harness.cnb_sandbox import (
-    CnbHandles,
-    CnbSandbox,
-    build_config,
-    script,
-)
 from engine.harness.sandbox import (
     Entry,
     LocalSandbox,
     Sandbox,
     SandboxError,
-    SshSandbox,
 )
 
 
@@ -41,6 +34,13 @@ def unsigned_git(monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "false")
     monkeypatch.setenv("GIT_CONFIG_KEY_1", "core.hooksPath")
     monkeypatch.setenv("GIT_CONFIG_VALUE_1", os.devnull)
+
+
+def _cnb_module():
+    """`sandbox-cnb` 目录名带连字符,`from … import` 写不出来,只能 import_module。"""
+    import importlib
+
+    return importlib.import_module("plugins.builtin.actions.sandbox-cnb.cnb")
 
 
 def _py(script_text: str) -> str:
@@ -71,8 +71,10 @@ def test_an_unknown_provider_is_refused_by_name(monkeypatch):
 
 
 def test_ssh_without_a_target_is_refused_right_away():
+    from engine.harness.ssh import SshSession
+
     with pytest.raises(SandboxError):
-        SshSandbox(target="  ")
+        SshSession(target="  ")
 
 
 # ---------------------------------------------------------------------------
@@ -187,7 +189,8 @@ def test_the_changes_come_back_and_the_platform_counts_them(tmp_path):
 
 
 def test_the_script_stages_the_package_and_flattens_the_checkout():
-    text = script(
+    module = _cnb_module()
+    text = module.script(
         command="dsh -",
         home="/tmp/gwei-harness",
         files={"task.md": "STAGE0"},
@@ -205,7 +208,7 @@ def test_the_script_stages_the_package_and_flattens_the_checkout():
 
 def test_the_pipeline_config_carries_the_stage_by_reference():
     """`env` 里的值要写成 $NAME:CNB 会把真的值渲染进去,长内容才带得动。"""
-    text = build_config(
+    text = _cnb_module().build_config(
         env_name="STAGE0", run_script="echo hi", image="alpine:3.20", event="api_trigger_harness"
     )
     assert "STAGE0: $STAGE0" in text
@@ -214,20 +217,21 @@ def test_the_pipeline_config_carries_the_stage_by_reference():
 
 
 def test_cnb_without_a_repo_is_refused_before_any_request():
-    provider = CnbSandbox(token="t", repo="")
+    provider = _cnb_module().CnbSandbox(token="t", repo="")
     with pytest.raises(SandboxError) as caught:
         asyncio.run(provider.prepare(workspace=Path("/tmp"), files={}))
-    assert "GWEI_SANDBOX_CNB_REPO" in str(caught.value)
+    assert "SANDBOX_CNB_REPO" in str(caught.value)
 
 
 def test_cnb_without_a_token_is_refused_at_construction():
     with pytest.raises(SandboxError):
-        CnbSandbox(token="  ")
+        _cnb_module().CnbSandbox(token="  ")
 
 
 def test_an_oversized_stage_is_refused_instead_of_being_squeezed_in(tmp_path, monkeypatch):
-    monkeypatch.setattr("engine.harness.cnb_sandbox.MAX_INLINE_BYTES", 10)
-    provider = CnbSandbox(token="t", repo="ChenXu233/gweiops")
+    module = _cnb_module()
+    monkeypatch.setattr(module, "MAX_INLINE_BYTES", 10)
+    provider = module.CnbSandbox(token="t", repo="ChenXu233/gweiops")
     (tmp_path / "big.txt").write_text("x" * 100, encoding="utf-8")
     with pytest.raises(SandboxError) as caught:
         asyncio.run(provider.prepare(workspace=tmp_path, files={}))
@@ -235,14 +239,15 @@ def test_an_oversized_stage_is_refused_instead_of_being_squeezed_in(tmp_path, mo
 
 
 def test_a_build_that_never_finishes_times_out_and_says_so(tmp_path, monkeypatch):
-    provider = CnbSandbox(token="t", repo="o/r", poll_s=0.01)
+    module = _cnb_module()
+    provider = module.CnbSandbox(token="t", repo="o/r", poll_s=0.01)
 
     async def never(_method, _path, **_kwargs):
         return {"status": "pending"}
 
     monkeypatch.setattr(provider, "_request", never)
     result = asyncio.run(
-        provider.invoke(CnbHandles(sn="sn-1"), command="x", env={}, timeout_s=0.05)
+        provider.invoke(module.CnbHandles(sn="sn-1"), command="x", env={}, timeout_s=0.05)
     )
     assert result.timed_out is True
     assert result.exit_code is None
@@ -250,8 +255,9 @@ def test_a_build_that_never_finishes_times_out_and_says_so(tmp_path, monkeypatch
 
 def test_nothing_to_fetch_means_no_report_not_a_fake_one(tmp_path):
     """没有产物回来就是没有。不把它说成"跑完了",那等于替沙箱编一份结论。"""
-    provider = CnbSandbox(token="t", repo="o/r")
-    assert asyncio.run(provider.fetch(CnbHandles(sn="sn-1"), [REPORT_NAME])) == {}
+    module = _cnb_module()
+    provider = module.CnbSandbox(token="t", repo="o/r")
+    assert asyncio.run(provider.fetch(module.CnbHandles(sn="sn-1"), [REPORT_NAME])) == {}
 
 
 def test_the_handoff_seam_takes_the_bytes_somewhere_else(tmp_path, monkeypatch):
@@ -264,7 +270,7 @@ def test_the_handoff_seam_takes_the_bytes_somewhere_else(tmp_path, monkeypatch):
             Handoff.called = dict(stage)
             return "https://store.example/handoff"
 
-    provider = CnbSandbox(token="t", repo="o/r", handoff=Handoff())
+    provider = _cnb_module().CnbSandbox(token="t", repo="o/r", handoff=Handoff())
     (tmp_path / "a.txt").write_text("a", encoding="utf-8")
 
     async def fake_request(method, path, **kwargs):
@@ -304,6 +310,12 @@ def adapter_scope():
         config._scopes[name] = saved
 
 
+def _cnb_plugin():
+    import importlib
+
+    return importlib.import_module("plugins.builtin.actions.sandbox-cnb.plugin")
+
+
 def _sandbox_token(monkeypatch, *, env_token: str | None = None, **stored) -> str:
     """造一个只带这份配置的部署,读它的 CNB 令牌。
 
@@ -312,16 +324,20 @@ def _sandbox_token(monkeypatch, *, env_token: str | None = None, **stored) -> st
     """
     from engine.shared.config import config
 
-    monkeypatch.setattr(config.settings, "sandbox_cnb_token", "")
+    plugin_mod = _cnb_plugin()
     monkeypatch.delenv("CNB_TOKEN", raising=False)
     if env_token is not None:
         monkeypatch.setenv("CNB_TOKEN", env_token)
     monkeypatch.setitem(config._stored, "", stored)
-    return CnbSandbox.from_settings().token
+    plugin = plugin_mod.SandboxCnbPlugin()
+    plugin.configure(
+        "sandbox-cnb", {"cnb_token": "", "cnb_repo": "o/r"}, []
+    )
+    return plugin.provider().token
 
 
 def test_sandbox_token_falls_back_to_the_adapter_scope_not_to_a_plugin_import(monkeypatch, adapter_scope):
-    """没配 `SANDBOX_CNB_TOKEN` 时回落读 `adapter-cnb` 的 scope。
+    """没配 `GWEI_SANDBOX_CNB_TOKEN` 时回落读 `adapter-cnb` 的 scope。
 
     这里原来 `from plugins.builtin.adapters.cnb.config import CNBConfig` ——
     内核依赖插件,而且那个插件装不上时这条回落会静默变成"没有令牌"。
@@ -366,11 +382,10 @@ def test_nothing_anywhere_means_no_token_rather_than_a_broken_import(monkeypatch
 
     saved = config._scopes.pop("adapter-cnb", None)
     try:
-        monkeypatch.setattr(config.settings, "sandbox_cnb_token", "")
         monkeypatch.delenv("CNB_TOKEN", raising=False)
         monkeypatch.setitem(config._stored, "", {})
         with pytest.raises(SandboxError, match="缺令牌"):
-            CnbSandbox.from_settings()
+            _sandbox_token(monkeypatch)
     finally:
         if saved is not None:
             config._scopes["adapter-cnb"] = saved

@@ -36,7 +36,7 @@ def _storage(settings: SandboxCnbSettings) -> CnbObjectStorage | None:
     if missing:
         raise SandboxError(
             "对象存储配置不完整,缺 "
-            + ", ".join(f"SANDBOX_CNB_OBJECT_STORAGE_{name.upper()}" for name in missing)
+            + ", ".join(f"GWEI_SANDBOX_OBJECT_STORAGE_{name.upper()}" for name in missing)
         )
     return CnbObjectStorage(
         **values,
@@ -103,19 +103,19 @@ class SandboxCnbPlugin(PluginBase):
         if self._provider is not None:
             return self._provider
         settings = self._settings()
-        token = (settings.token or "").strip() or SandboxCnbConfig.token_from_adapter()
+        token = (settings.cnb_token or "").strip() or SandboxCnbConfig.token_from_adapter()
         if not token:
             raise SandboxError(
-                "cnb 沙箱缺令牌:填 SANDBOX_CNB_TOKEN 或 CNB_TOKEN(需要 repo-cnb-trigger:rw)"
+                "cnb 沙箱缺令牌:填 GWEI_SANDBOX_CNB_TOKEN 或 CNB_TOKEN(需要 repo-cnb-trigger:rw)"
             )
         self._provider = CnbSandbox(
             token=token,
-            repo=settings.repo,
-            branch=settings.branch,
-            image=settings.image,
-            event=settings.event,
-            base_url=settings.base_url,
-            poll_s=settings.poll_s,
+            repo=settings.cnb_repo,
+            branch=settings.cnb_branch,
+            image=settings.cnb_image,
+            event=settings.cnb_event,
+            base_url=settings.cnb_base_url,
+            poll_s=settings.cnb_poll_s,
             object_storage=_storage(settings),
             cache_enabled=settings.cache_enabled,
             cache_ttl_s=settings.cache_ttl_s,

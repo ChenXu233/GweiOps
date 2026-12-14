@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from typing import Any
 
-from engine.harness.sandbox import SshSandbox
+from engine.harness.ssh import SshSession
 from engine.plugin_manager.base import PluginBase
 
 ENV_PREFIX = "INVENTORY_SSH_"
@@ -96,13 +96,13 @@ class InventoryDiscovery(PluginBase):
 
     async def _one(self, raw_target: str, key_file: str, timeout: int, scope: str) -> dict[str, Any]:
         target, ssh_options = split_target(raw_target)
-        sandbox = SshSandbox(
+        session = SshSession(
             target=target, key_file=key_file, ssh_options=ssh_options, remote_root="/tmp/gwei-inventory"
         )
 
         async def run(command: str, required: bool = True) -> tuple[int, str, str]:
-            code, out, err = await sandbox._run(  # noqa: SLF001 - 复用沙箱既有 SSH 参数与超时
-                [sandbox.ssh_command, *sandbox._opts(), sandbox.target, command],  # noqa: SLF001
+            code, out, err = await session.run(
+                [session.ssh_command, *session.opts(), session.target, command],
                 timeout_s=timeout,
             )
             if required and code != 0:

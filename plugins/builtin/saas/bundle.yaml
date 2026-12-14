@@ -8,22 +8,22 @@ requires:
 children:
 - id: saas-onboarding
   release: saas-onboarding@0.1.0
-  digest: sha256:470a17563fe43c6ee1efed7753580b6a68c11410c98e4ae1a85baabafae15a9c
+  digest: sha256:f557385dfa4d0357650b39eca76bc22c74431537742902863143dab2461e1e42
   required: true
 - id: saas-plans
   release: saas-plans@0.1.0
-  digest: sha256:7392ff01cd219c8d6eb39c0629152a9ba1d15ce7fbde039a7f77a607c0570bb0
+  digest: sha256:3b263866b4d4691e722b38fdf6f15ab3f5e3cde94cd0376ee4f0db82fb80ea84
   required: true
 - id: saas-billing
   release: saas-billing@0.1.0
-  digest: sha256:b120e5bdf84a7b0b7b0172d27d148ce423c6d36450adb5c0c50c9da40cdcd720
+  digest: sha256:23eff7113e8f48db91c50829158e22a13979a225500f039b00a480fdc1abda3e
   required: true
 - id: saas-catalog
   release: saas-catalog@0.1.0
-  digest: sha256:54ec50fbd30f7353ac8d5315689d4b095e27ceb6def8d4256cb1a9dbeb9c7057
+  digest: sha256:f9276ec13321aa2413d4316445656e552d9fc2996e1b52e5c7aa739f116407f1
   required: false
 - id: saas-ops
   release: saas-ops@0.1.0
-  digest: sha256:41a5a1df246374fd4bbbe31890f9c1b6e25329ba9a73675361f828148385841f
+  digest: sha256:d3397c8d35b37c24d48f1f2d424adc73f59330290ae510a31c7373ed3012e8b9
   required: false
 default_enabled: false

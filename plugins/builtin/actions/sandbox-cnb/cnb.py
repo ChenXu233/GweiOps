@@ -203,32 +203,6 @@ def build_config(
     )
 
 
-def _adapter_token() -> str:
-    """没有单独的沙箱令牌时,回落到同一台 CNB 的那把 `CNB_TOKEN`。
-
-    这里曾经 `from plugins.builtin.adapters.cnb.config import CNBConfig` 去取它。
-    方向是反的,后果不是美观问题:**核心要靠一个可以被停掉的插件才能起来**,而那个
-    插件装不上时这条回落会静默变成"没有令牌",人得从头查为什么 CNB 沙箱不认账。
-
-    改成问配置表:插件加载过,它的 scope 就在表里,取值路径(库里存的值 → Settings
-    → 环境变量 → .env)一处不改;插件没加载过,这里就说没有,不假装有。
-    """
-    from engine.shared.config import config
-
-    scope = "adapter-cnb"
-    try:
-        values = config.get_scope_config(scope, config.settings.default_tenant_slug)
-        token = str(values.get("token") or "").strip()
-        if token:
-            return token
-    except KeyError:  # 声明没登记:插件被停用或没装
-        pass
-    # 最后一步直接读那个环境变量。它与 scope 的 prefix + 字段名是同一个键,所以
-    # 两条路读的是同一件事;区别只在于这一条**不要求插件先装上**。CNB 沙箱一旦
-    # 因为"适配器被停用"而没有令牌,人要去翻的是一份填得好好的 .env。
-    return str(os.environ.get("CNB_TOKEN") or "").strip()
-
-
 class CnbSandbox:
     """CNB 的托管执行面。一场 = 一次 `api_trigger` 构建。"""
 
@@ -254,7 +228,7 @@ class CnbSandbox:
         artifact_retention_s: int = 604800,
     ) -> None:
         if not token.strip():
-            raise SandboxError("cnb 沙箱缺令牌:填 CNB_TOKEN(需要 repo-cnb-trigger:rw)")
+            raise SandboxError("cnb 沙箱缺令牌:填 GWEI_SANDBOX_CNB_TOKEN 或 CNB_TOKEN(需要 repo-cnb-trigger:rw)")
         self.token = token.strip()
         self.repo = repo.strip()
         self.branch = branch.strip()
@@ -271,53 +245,10 @@ class CnbSandbox:
         self.cache_enabled = cache_enabled
         self.cache_ttl_s = cache_ttl_s
         if cache_ttl_s < 0:
-            raise SandboxError("sandbox_cache_ttl_s 不能为负数")
+            raise SandboxError("GWEI_SANDBOX_CACHE_TTL_S 不能为负数")
         if artifact_retention_s < 0:
-            raise SandboxError("sandbox_artifact_retention_s 不能为负数")
+            raise SandboxError("GWEI_SANDBOX_ARTIFACT_RETENTION_S 不能为负数")
         self.artifact_retention_s = artifact_retention_s
-
-    # -- 构造 ---------------------------------------------------------
-
-    @classmethod
-    def from_settings(cls) -> "CnbSandbox":
-        from engine.shared.config import config
-
-        settings = config.settings
-        token = (settings.sandbox_cnb_token or "").strip()
-        if not token:
-            token = _adapter_token()
-        storage_values = {
-            "endpoint": settings.sandbox_object_storage_endpoint,
-            "bucket": settings.sandbox_object_storage_bucket,
-            "access_key": settings.sandbox_object_storage_access_key,
-            "secret_key": settings.sandbox_object_storage_secret_key,
-        }
-        storage = None
-        if any(str(value).strip() for value in storage_values.values()):
-            missing = [name for name, value in storage_values.items() if not str(value).strip()]
-            if missing:
-                raise SandboxError(
-                    "对象存储配置不完整,缺 "
-                    + ", ".join(f"GWEI_SANDBOX_OBJECT_STORAGE_{name.upper()}" for name in missing)
-                )
-            storage = CnbObjectStorage(
-                **storage_values,
-                region=settings.sandbox_object_storage_region,
-                expires_s=settings.sandbox_object_storage_url_expiry_s,
-            )
-        return cls(
-            token=token,
-            repo=settings.sandbox_cnb_repo,
-            branch=settings.sandbox_cnb_branch,
-            image=settings.sandbox_cnb_image,
-            event=settings.sandbox_cnb_event,
-            base_url=settings.sandbox_cnb_base_url,
-            poll_s=settings.sandbox_cnb_poll_s,
-            object_storage=storage,
-            cache_enabled=settings.sandbox_cache_enabled,
-            cache_ttl_s=settings.sandbox_cache_ttl_s,
-            artifact_retention_s=settings.sandbox_artifact_retention_s,
-        )
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}

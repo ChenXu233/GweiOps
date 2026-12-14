@@ -27,7 +27,7 @@ class SandboxSshSettings(BaseModel):
 
 class SandboxSshConfig:
     SCOPE_NAME = "sandbox-ssh"
-    SCOPE_PREFIX = "SANDBOX_SSH_"
+    SCOPE_PREFIX = "GWEI_SANDBOX_SSH_"
 
     def __init__(self) -> None:
         config.register_model_scope(

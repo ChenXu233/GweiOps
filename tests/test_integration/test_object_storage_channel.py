@@ -10,12 +10,11 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from engine.harness import blobs
-from engine.harness.cnb_sandbox import (
-    CHANGES_ARCHIVE,
-    CnbObjectStorage,
-    CnbSandbox,
-    script,
-)
+def _cnb_module():
+    """`sandbox-cnb` 的目录名带连字符,`from … import` 写不出来,只能 import_module。"""
+    import importlib
+
+    return importlib.import_module("plugins.builtin.actions.sandbox-cnb.cnb")
 
 
 class _MemoryStorage:
@@ -37,7 +36,7 @@ class _MemoryStorage:
 
 
 def test_s3_urls_are_single_key_signed_and_expiring():
-    storage = CnbObjectStorage(
+    storage = _cnb_module().CnbObjectStorage(
         endpoint="https://objects.example/base",
         bucket="gwei",
         access_key="ak",
@@ -56,9 +55,10 @@ def test_s3_urls_are_single_key_signed_and_expiring():
 
 
 def test_oversized_stage_uses_object_urls_and_fetches_the_change_archive(tmp_path, monkeypatch):
+    module = _cnb_module()
     storage = _MemoryStorage()
-    provider = CnbSandbox(token="t", repo="o/r", object_storage=storage)
-    monkeypatch.setattr("engine.harness.cnb_sandbox.MAX_INLINE_BYTES", 1)
+    provider = module.CnbSandbox(token="t", repo="o/r", object_storage=storage)
+    monkeypatch.setattr(module, "MAX_INLINE_BYTES", 1)
     (tmp_path / "big.txt").write_text("x" * 10000, encoding="utf-8")
     captured = {}
 
@@ -80,23 +80,28 @@ def test_oversized_stage_uses_object_urls_and_fetches_the_change_archive(tmp_pat
     assert "curl -fsS -X PUT" in captured["config"]
 
     archive = blobs.pack(tmp_path)
-    storage.objects[f"{handle.artifact_id}/.gwei/{CHANGES_ARCHIVE}"] = archive
-    fetched = asyncio.run(provider.fetch(handle, [CHANGES_ARCHIVE]))
-    assert fetched[CHANGES_ARCHIVE] == archive
+    storage.objects[f"{handle.artifact_id}/.gwei/{module.CHANGES_ARCHIVE}"] = archive
+    fetched = asyncio.run(provider.fetch(handle, [module.CHANGES_ARCHIVE]))
+    assert fetched[module.CHANGES_ARCHIVE] == archive
 
 
 def test_partial_storage_configuration_names_every_missing_setting(monkeypatch):
-    from engine.shared.config import config
+    """对象存储只填一半:报错要点名每一个缺的变量,而不是一句"配置不完整"。"""
+    import importlib
 
-    settings = config.settings
-    monkeypatch.setattr(settings, "sandbox_cnb_token", "t")
-    monkeypatch.setattr(settings, "sandbox_cnb_repo", "o/r")
-    monkeypatch.setattr(settings, "sandbox_object_storage_endpoint", "https://objects.example")
-    monkeypatch.setattr(settings, "sandbox_object_storage_bucket", "")
-    monkeypatch.setattr(settings, "sandbox_object_storage_access_key", "")
-    monkeypatch.setattr(settings, "sandbox_object_storage_secret_key", "")
+    plugin_mod = importlib.import_module("plugins.builtin.actions.sandbox-cnb.plugin")
+    plugin = plugin_mod.SandboxCnbPlugin()
+    plugin.configure(
+        "sandbox-cnb",
+        {
+            "cnb_token": "t",
+            "cnb_repo": "o/r",
+            "object_storage_endpoint": "https://objects.example",
+        },
+        [],
+    )
     with pytest.raises(Exception) as caught:
-        CnbSandbox.from_settings()
+        plugin.provider()
     message = str(caught.value)
     assert "GWEI_SANDBOX_OBJECT_STORAGE_BUCKET" in message
     assert "GWEI_SANDBOX_OBJECT_STORAGE_ACCESS_KEY" in message
@@ -104,7 +109,7 @@ def test_partial_storage_configuration_names_every_missing_setting(monkeypatch):
 
 
 def test_script_runs_the_command_before_uploading():
-    text = script(
+    text = _cnb_module().script(
         command="echo done",
         home="/tmp/gwei",
         files={},
