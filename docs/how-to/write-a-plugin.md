@@ -178,13 +178,25 @@ class MyPlugin:
 两种产出共用同一套验签、去重和 503 口径。适配器还要实现三个小方法:
 
 ```python
-source = "caddy"                  # 入口按 source 名分发
-produces = "signal"               # event | signal
-config_hint = "CADDY_WEBHOOK_TOKEN"   # 没配密钥时入口告诉你该填哪个变量
-
 def webhook_configured(self) -> bool: ...        # 密钥配了吗
 def verify_webhook(self, headers, body) -> bool: # 验签;不过就是 401
 ```
+
+"它是哪个来源、产出什么、触发词是什么"不再写在类上,而是写在 `plugin.yaml` 的 `source` 块里——控制台在插件进程没起来时也要讲得清它是什么,加载期也才校验得了:
+
+```yaml
+capabilities: [webhook.receive, webhook.verify]
+source:
+  name: caddy                     # /webhook/<name> 按它分发
+  label: Caddy                    # 页面上给人看的名字,缺省用 name
+  produces: signal                # event | signal
+  mentions: []                    # 评论触发词;空 = 这个来源不接评论触发
+  config_hint: CADDY_WEBHOOK_TOKEN  # 没配密钥时入口告诉你该填哪个变量
+```
+
+判据与字段语义见[插件系统参考](../reference/plugin-system.md#来源声明)。
+
+**进程外插件**写 `endpoint: host:port` 代替 `class_name`,上面这几个方法照旧实现:核心经一条既有的 `ExecuteTask` 调过去,`body` 到插件手里仍是原始字节(验签是对原始字节算的 HMAC)。七件事的 wire 形状见[来源适配器协议](../explanation/source-adapter-protocol.md) §4。
 
 ### 5.1 产事件:一次投递 = 一个归一化事件
 
@@ -385,7 +397,7 @@ python -m pytest tests/ -q
 | 症状 | 原因 |
 | --- | --- |
 | 插件没加载,日志里只有一行 `plugin_discovery_errors_total` | 清单缺必填字段、`class_name` 对不上、`effects` 缺 `undo`、周期不整除 |
-| Webhook 回 503 | 没装适配器,或适配器 `webhook_configured()` 为假(密钥没填) |
+| Webhook 回 503 | 没装适配器、适配器 `webhook_configured()` 为假(密钥没填),或进程外插件没起来答不上配置状态 |
 | Webhook 回 401 | `verify_webhook()` 没过:签名/令牌算法与来源不一致 |
 | Webhook 回 400 | `parse_signals` 抛了:投递不是 JSON、或信号缺 `subject` / `title` |
 | 投递回 200 但没有工作流 | 产事件时返回了 `None`、`kind` 不在这四类里,或信号被去重(同一 `ref + occurrence`) |

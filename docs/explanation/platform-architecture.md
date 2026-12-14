@@ -131,7 +131,7 @@ scopes: [...]          # 配置旋钮(沿用现有 Scope 规范)
 - **两种产出**:`event`(代码托管的 issue / comment / merge)与 `signal`(告警与巡检)。共用验签、去重与 503 口径,差别只在入队后走事故管线还是走三条工作流。
 - **当前范围**:只接 GitHub 的 issue 与 PR。GitLab、CNB 与告警适配器是预留位(`default_enabled: false`),形状已定,打开开关即可用;适配器的写法见[写一个插件](../how-to/write-a-plugin.md#5-接一个来源webhook-适配器)。
 - **拉取型来源用 DBOS 的调度器,不自建循环**:同一周期只跑一次由系统库里的工作流 id 保证,重启不补跑。
-- **来源协议要能出核心进程**:「接一个新系统 = 一个适配器插件」原本只对 builtin 成立,因为来源名、触发词与验签方法都长在 Python 实例上。声明部分已经搬上清单(进程外插件宣布得清自己是哪个来源),方法部分还在实例上。合同与剩余落地见[来源适配器协议](source-adapter-protocol.md)。
+- **来源协议能出核心进程**:「接一个新系统 = 一个适配器插件」原本只对 builtin 成立,因为来源名、触发词与验签方法都长在 Python 实例上。现在声明进清单、方法走一条既有的 `ExecuteTask`,一个 `endpoint` 插件宣布自己是某个来源就能接投递。合同见[来源适配器协议](source-adapter-protocol.md)。
 
 机制细节在[插件系统参考](../reference/plugin-system.md),本文只记边界与取舍。
 
