@@ -9,7 +9,8 @@
   不可观测"的样子:被它运维的系统都在 Prometheus 里,它自己不在。
 """
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query
+from fastapi.responses import PlainTextResponse
 
 from engine.api.schemas import MetricDTO
 from engine.plugin_manager.bundle import CORE_VERSION
@@ -25,8 +26,12 @@ async def list_metrics(prefix: str = Query("")) -> list[MetricDTO]:
     return [MetricDTO(name=m.name, labels=m.labels, value=m.value) for m in rows]
 
 
-@router.get("/api/metrics/prometheus")
-async def prometheus_metrics() -> Response:
+@router.get(
+    "/api/metrics/prometheus",
+    response_class=PlainTextResponse,
+    responses={200: {"content": {"text/plain": {}}}},
+)
+async def prometheus_metrics() -> PlainTextResponse:
     """Prometheus 文本口径。`gwei_instance_info` 带上核心版本,便于分辨部署。"""
     body = metrics.render_prometheus({"version": CORE_VERSION})
-    return Response(content=body, media_type="text/plain; version=0.0.4; charset=utf-8")
+    return PlainTextResponse(body, media_type="text/plain; version=0.0.4; charset=utf-8")

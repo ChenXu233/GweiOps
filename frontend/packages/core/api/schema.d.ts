@@ -1339,9 +1339,29 @@ export interface paths {
         };
         /**
          * List Metrics
-         * @description 指标快照(最新值序列),供插件页面经桥只读拉取。
+         * @description 指标快照(当前值),供插件页面经桥只读拉取。
          */
         get: operations["list_metrics_api_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/metrics/prometheus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prometheus Metrics
+         * @description Prometheus 文本口径。`gwei_instance_info` 带上核心版本,便于分辨部署。
+         */
+        get: operations["prometheus_metrics_api_metrics_prometheus_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7385,6 +7405,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prometheus_metrics_api_metrics_prometheus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
         };
