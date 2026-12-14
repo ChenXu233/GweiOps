@@ -35,6 +35,19 @@ services:
     environment:
       # `/api/metrics/prometheus` 在鉴权旗下:抓取端要带一把只读令牌。
       GWEI_METRICS_TOKEN: ${GWEI_METRICS_TOKEN:-console-operate-token-2026}
+    # `http_headers` 不展开环境变量,令牌先落成文件再由 prometheus.yml 的
+    # `files:` 读走。换掉 entrypoint 只为这一步,后面的参数与镜像自带的默认值一致。
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        printf '%s' "$$GWEI_METRICS_TOKEN" > /tmp/gwei_metrics_token
+        exec /bin/prometheus \
+          --config.file=/etc/prometheus/prometheus.yml \
+          --storage.tsdb.path=/prometheus \
+          --web.console.libraries=/usr/share/prometheus/console_libraries \
+          --web.console.templates=/usr/share/prometheus/consoles
     volumes:
       - ./deploy/alertmanager/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./deploy/alertmanager/rules.yml:/etc/prometheus/rules.yml:ro
