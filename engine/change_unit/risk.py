@@ -68,6 +68,26 @@ def _heuristic(context: RiskContext) -> tuple[str, str]:
     return "unknown", "没有足够事实分类"
 
 
+def _resolve_policy(registry: Any, tenant: str, binding: str) -> tuple[Any, str]:
+    """策略提供者在哪:先按资源目标找,再退到"整个部署一份"。
+
+    风险策略与效果提供者不是同一类东西。效果必须精确打到那个目标 —— 让 `local`
+    的 compose 插件替 `prod` 干活,是会动错机器的。策略不是:一条"生产部署要人点"
+    的规则属于这个部署,不属于某个仓库。
+
+    但按目标写的策略仍然优先:同一个部署里给 `prod` 单独挂一个更严的实例,那一份
+    说了算。所以先问精确的,问不到才退到共享的那一份;两次都没有才是真没有。
+
+    退到共享只发生在**插件能力**这一格。效果与别的按目标解析的能力一行没动。
+    """
+    if binding:
+        try:
+            return registry.resolve("risk.assess", tenant=tenant, binding=binding), binding
+        except LookupError:
+            pass
+    return registry.resolve("risk.assess", tenant=tenant, binding=""), ""
+
+
 async def assess_risk(context: RiskContext, registry: Any) -> RiskAssessment:
     sources: list[dict[str, Any]] = []
     unknown_core = [
@@ -119,7 +139,7 @@ async def assess_risk(context: RiskContext, registry: Any) -> RiskAssessment:
     plugin_error = ""
     provider_resolved = False
     try:
-        provider = registry.resolve("risk.assess", tenant=context.tenant, binding=context.binding)
+        provider, policy_binding = _resolve_policy(registry, context.tenant, context.binding)
         manifest = registry._manifest_for_instance(provider)
         if required_plugin and manifest.name != required_plugin:
             raise LookupError(f"需要 {required_plugin},实际为 {manifest.name}")
@@ -134,7 +154,7 @@ async def assess_risk(context: RiskContext, registry: Any) -> RiskAssessment:
                 "decision": decision,
             },
             tenant=context.tenant,
-            binding=context.binding,
+            binding=policy_binding,
         )
         if not isinstance(result, dict):
             raise ValueError("risk.assess 必须返回对象")

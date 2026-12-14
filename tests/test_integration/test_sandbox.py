@@ -278,3 +278,128 @@ def test_the_handoff_seam_takes_the_bytes_somewhere_else(tmp_path, monkeypatch):
     assert "a.txt" not in Handoff.called  # 代码在包里,不逐条拆开
     assert fake_request.body["env"]["STAGE0"] == "https://store.example/handoff"
     assert json.dumps(fake_request.body, ensure_ascii=False).count("STAGE0") >= 1
+
+
+# ---------------------------------------------------------------------------
+# 令牌回落:核心不许靠一个能被停掉的插件才能起来
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def adapter_scope():
+    """把 `adapter-cnb` 登记进配置表 —— 相当于 CNB 适配器已经被加载过。
+
+    真部署里这一步发生在插件实例化时(它自己的 `config.py` 里 register),所以
+    "没有这个 scope"就等于"适配器没装或被停用"。
+    """
+    from engine.shared.config import config
+
+    name = "adapter-cnb"
+    saved = config._scopes.get(name)
+    config.register_scope(name=name, prefix="CNB_", optional=["token"], owner="cnb-adapter")
+    yield
+    if saved is None:
+        config._scopes.pop(name, None)
+    else:
+        config._scopes[name] = saved
+
+
+def _sandbox_token(monkeypatch, *, env_token: str | None = None, **stored) -> str:
+    """造一个只带这份配置的部署,读它的 CNB 令牌。
+
+    环境里可能真有一把 `CNB_TOKEN`(CNB 平台自己会注入),先摘掉:否则测的是
+    "这台机器恰好有令牌",不是回落逻辑。
+    """
+    from engine.shared.config import config
+
+    monkeypatch.setattr(config.settings, "sandbox_cnb_token", "")
+    monkeypatch.delenv("CNB_TOKEN", raising=False)
+    if env_token is not None:
+        monkeypatch.setenv("CNB_TOKEN", env_token)
+    monkeypatch.setitem(config._stored, "", stored)
+    return CnbSandbox.from_settings().token
+
+
+def test_sandbox_token_falls_back_to_the_adapter_scope_not_to_a_plugin_import(monkeypatch, adapter_scope):
+    """没配 `SANDBOX_CNB_TOKEN` 时回落读 `adapter-cnb` 的 scope。
+
+    这里原来 `from plugins.builtin.adapters.cnb.config import CNBConfig` ——
+    内核依赖插件,而且那个插件装不上时这条回落会静默变成"没有令牌"。
+    判据是值仍然取得回来,但路径上不再有那个 import。
+    """
+    assert _sandbox_token(monkeypatch, **{"adapter-cnb": {"token": "tok-from-scope"}}) == "tok-from-scope"
+
+
+def test_the_adapter_scope_wins_over_a_bare_environment_variable(monkeypatch, adapter_scope):
+    """页面上填的值比机器上的环境变量优先 —— 与别的 scope 同一个口径。"""
+    from engine.shared.config import config
+
+    assert (
+        _sandbox_token(
+            monkeypatch,
+            env_token="tok-from-env",
+            **{"adapter-cnb": {"token": "tok-from-scope"}},
+        )
+        == "tok-from-scope"
+    )
+    assert config.get_scope("adapter-cnb") is not None
+
+
+def test_the_env_variable_still_works_when_the_adapter_is_not_loaded(monkeypatch):
+    """适配器被停用/没装时,同一把令牌仍然取得到。
+
+    这不是留后路:停掉适配器不该让 CNB 沙箱跟着不认账。两条路读的是同一个键。
+    """
+    from engine.shared.config import config
+
+    saved = config._scopes.pop("adapter-cnb", None)
+    try:
+        assert _sandbox_token(monkeypatch, env_token="tok-from-env") == "tok-from-env"
+    finally:
+        if saved is not None:
+            config._scopes["adapter-cnb"] = saved
+
+
+def test_nothing_anywhere_means_no_token_rather_than_a_broken_import(monkeypatch):
+    """两处都没有:如实说没有令牌,而不是靠一次 import 崩在这条路上。"""
+    from engine.shared.config import config
+
+    saved = config._scopes.pop("adapter-cnb", None)
+    try:
+        monkeypatch.setattr(config.settings, "sandbox_cnb_token", "")
+        monkeypatch.delenv("CNB_TOKEN", raising=False)
+        monkeypatch.setitem(config._stored, "", {})
+        with pytest.raises(SandboxError, match="缺令牌"):
+            CnbSandbox.from_settings()
+    finally:
+        if saved is not None:
+            config._scopes["adapter-cnb"] = saved
+
+
+def test_the_sandbox_does_not_import_any_plugin():
+    """结构上的那条:核心任何一行都不该 `from plugins...`。
+
+    这一条比上面两条硬 —— 它是"以后别再长回来"的判据,不是"现在对不对"的判据。
+    """
+    import ast
+    from pathlib import Path
+
+    def imports_a_plugin(path: Path) -> bool:
+        """只看真的 import,不看注释与字符串里提到的名字。"""
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("plugins"):
+                return True
+            if isinstance(node, ast.Import) and any(
+                alias.name.startswith("plugins") for alias in node.names
+            ):
+                return True
+        return False
+
+    engine = Path(__file__).resolve().parents[2] / "engine"
+    offenders = [
+        str(path.relative_to(engine))
+        for path in engine.rglob("*.py")
+        if ".venv" not in path.parts and imports_a_plugin(path)
+    ]
+    assert offenders == [], f"核心反向依赖插件:{offenders}"

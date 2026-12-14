@@ -69,6 +69,9 @@ CNB 的云原生开发环境(`POST /{repo}/-/workspace/start`)确实是最"隔�
 ## 5. 部署
 
 - 每租户一个沙箱配置;托管版的模型调用走网关的 per-tenant key;
+- 沙箱令牌的两级来源:`GWEI_SANDBOX_CNB_TOKEN` 优先;空则读 `adapter-cnb` scope 里的
+  `token`(页面上填的值、`CNB_TOKEN` 环境变量都是同一条取值路径)。核心**不 import
+  任何插件**去取它 —— 停掉 CNB 适配器不该让 CNB 沙箱跟着没令牌;
 - 对象存储配置为 `GWEI_SANDBOX_OBJECT_STORAGE_ENDPOINT / BUCKET / ACCESS_KEY / SECRET_KEY`,可选 `REGION` 与 `URL_EXPIRY_S`;只填一部分时启动报出缺失变量。
 - 远程代码缓存由 `GWEI_SANDBOX_CACHE_ENABLED` 显式开启,默认关闭;`GWEI_SANDBOX_CACHE_TTL_S` 默认 3600 秒。键是当前代码包的 SHA-256,不是仓库名:内容变化即换键,元数据过期或不可读即重新上传,旧副本不会静默进入后续 PR。
 - 构建链接与报告保留期由 `GWEI_SANDBOX_ARTIFACT_RETENTION_S` 控制,默认 604800 秒(7 天),0 表示不按平台时间过期。期内 `sandbox.url` 可点开;过期后 `sandbox.expired=true` 并给出 `expires_at`,不再返回链接或取回旧产物。

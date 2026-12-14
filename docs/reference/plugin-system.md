@@ -88,8 +88,8 @@ ui:
 - **注册是原子的**:同名清单冲突、实例键重复、`effects` 里的能力没列进 `capabilities`,全部在任何写入之前判掉,注册失败不留痕迹。
 - **三索引**:事件 → 插件列表;能力 → 提供者(按 priority 排序);Hook 扩展点 → 订阅者(按 priority 排序,索引里存的是订阅声明本身,同一插件对同一扩展点的多条订阅各保留各的 mode)。
 - **生命周期**:`launch()` 逐个调用 `on_startup`,失败隔离;`shutdown()` 逆序;`health_check_all()` 汇总。
-- **能力调用**:`registry.run_capability(capability, params, tenant=..., binding=...)` 走 `resolve()`,在 (租户, 目标) 匹配范围内选优先级最高的提供者,按 `tasks` 映射任务名;无匹配抛 `LookupError`。AI 计划插件声明 `ai.plan`,返回 `{steps[], model, usage}`;steps 只含 `id / capability / args / risk / resource_id / bundle_ceiling`,由核心验证并创建 AI Run,模型文本本身不是授权。内置提供者 [ai-planner](../../plugins/builtin/agents/planner/plugin.yaml) 的能力菜单来自出口清单(`declared_effects` + 装着的 `.read` 能力),声明之外的能力与参数被剔除并在 `usage.dropped_capabilities` 留痕;目标为空、答非所问、部署里没有能力时明确报错,不拿模板冒充模型计划。风险策略插件声明 `risk.assess`,返回 `{level, decision, reason}`;核心记录实际插件版本,并按只能收紧的顺序合并核心、资源、插件、启发式、Bundle 与回退来源。
-- **按目标解析**:`registry.resolve()` 只做精确匹配,不跨目标回退;实例以 `tenant` / `binding` 属性声明自己服务谁,控制面能力用空值解析。解析不到时 `LookupError` 点名第一道挡住它的门——部署没提供(连同 `PLUGINS_ENABLED` / 运行期停用 / 档位不符的原因)→ 这个租户关掉了它 → 没有服务这个 (租户, 目标) 的实例;没人声明这个能力时仍报空,不编提供者。逐条清单用 `registry.capability_bindings(capability)`。
+- **能力调用**:`registry.run_capability(capability, params, tenant=..., binding=...)` 走 `resolve()`,在 (租户, 目标) 匹配范围内选优先级最高的提供者,按 `tasks` 映射任务名;无匹配抛 `LookupError`。AI 计划插件声明 `ai.plan`,返回 `{steps[], model, usage}`;steps 只含 `id / capability / args / risk / resource_id / bundle_ceiling`,由核心验证并创建 AI Run,模型文本本身不是授权。内置提供者 [ai-planner](../../plugins/builtin/agents/planner/plugin.yaml) 的能力菜单来自出口清单(`declared_effects` + 装着的 `.read` 能力),声明之外的能力与参数被剔除并在 `usage.dropped_capabilities` 留痕;目标为空、答非所问、部署里没有能力时明确报错,不拿模板冒充模型计划。风险策略插件声明 `risk.assess`,返回 `{level, decision, reason}`;核心记录实际插件版本,并按只能收紧的顺序合并核心、资源、插件、启发式、Bundle 与回退来源。内置提供者是 [risk-policy](../../plugins/builtin/agents/risk-policy/plugin.yaml)(规则表 + 冻结窗,见[官方能力包](#官方能力包)),没配时它只说"没有匹配的规则",不改任何结论。
+- **按目标解析**:`registry.resolve()` 只做精确匹配,不跨目标回退(唯一的例外是风险策略,见本条末);实例以 `tenant` / `binding` 属性声明自己服务谁,控制面能力用空值解析。解析不到时 `LookupError` 点名第一道挡住它的门——部署没提供(连同 `PLUGINS_ENABLED` / 运行期停用 / 档位不符的原因)→ 这个租户关掉了它 → 没有服务这个 (租户, 目标) 的实例;没人声明这个能力时仍报空,不编提供者。逐条清单用 `registry.capability_bindings(capability)`。风险策略是唯一的例外:`assess_risk` 先按资源目标找,找不到再退到 `binding` 为空的共享实例 —— 一条"生产部署要人点"的规则属于这个部署,不属于某个仓库;按目标挂一份更严的仍然优先。退路只在 `risk.assess` 这一格,效果与别的能力一行没动。
 - **终端类能力要单独一条权限**:`server.terminal` / `server.exec` / `terminal.exec` 映射到 `servers.terminal`,不与 `changes.execute` 合并 —— 能点一次可撤销的变更不等于能在机器上开个 shell。判据同样只在 `engine/auth/keys.py` 的 `permission_for_tool` 一处。只读接入服务器(清单、进程、日志、端口)读的是 `changes.read`。
 - **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、`label`、实时 `configured` 与 `config_hint`(前三个来自清单的 `source` 块,"配没配"要问适配器一次),仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
 - **没有直连兜底**:`get_sensor()` 按 `issue.llm_analysis`、`get_fixer()` 按 `patch.generate` 解析,插件名不参与选择;租户与 binding 仍走注册表精确匹配。控制台循环按 `console.chat` 选择,缺失时错误也只点能力名。
@@ -145,6 +145,56 @@ v2 清单继续走原有名称注册表;v3 进入 `ReleaseCatalog`,身份为 `na
 - `GET /api/plugins/widgets` 只取两层都成立的插件卡片。
 - 改不动的一处取舍:**关掉插件不结束已开的会话**这件事在助手那条链上单独收口,
   见[控制台助手](runtime.md#控制台助手)。
+
+## 官方能力包
+
+内置插件里有两包不提供"接一个系统"或"改一个下游",而是补上核心里已经留好、却一直
+空着的那一格。核心早就知道要问某个能力,只是没人回答。
+
+| 包 | 能力 | 填的是什么洞 |
+| --- | --- | --- |
+| [notify-webhook](../../plugins/builtin/actions/notify-webhook/plugin.yaml) | `notify.send` | 撤销或转人工之后要有人知道 |
+| [risk-policy](../../plugins/builtin/agents/risk-policy/plugin.yaml) | `risk.assess` | 每一步该不该自动做的规则层 |
+
+### 通知
+
+`engine/incidents/notify.py` 里通知的形状、时机、"没有通道时怎么如实说没人收到"
+都写完了;这个包只做投递:一个 URL,一次带超时的 POST。
+
+- 没配 `NOTIFY_WEBHOOK_URL` = 这个部署没有通道,核心照旧给出 `sent=false` 与原文;
+- **只有 2xx 算发了**。4xx/5xx/超时一律抛,核心记成没发出去。把拒收说成成功比没有
+  通道更糟——人会以为有人在处理;
+- 不带 `effects`:发一条消息改不了可撤销的外部状态,它不该进变更闸门;
+- 不解析响应,也不按厂商拆字段。Slack / 飞书 / 钉钉的进群机器人都能收一条 JSON POST,
+  字段名翻译留给收端。
+
+### 风险策略
+
+`engine/change_unit/risk.py` 的合并链(核心 → 资源 → 插件 → 启发式 → Bundle → 回退,
+只能收紧)早就写完了,但没有任何插件给任何能力写过一条规则。这个包提供两样:
+
+```yaml
+# RISK_POLICY_RULES
+- match: "deploy.*"      # 能力名通配符
+  level: high
+  decision: human
+  reason: 生产部署要人点
+- match: "iam.*"
+  decision: block
+```
+
+- **只能收紧**。插件说不出"这一步其实没关系":把 high 报成 read 不会让核心降级。
+  要放宽得在资源策略(`attributes.risk_policy`)或 Bundle 上限那一层做,那里有它自己
+  的证据链;
+- **写了 `level: high` 却不写 `decision`** 仍然要人:不该因为"忘了写"就放行;
+- **冻结窗** `RISK_POLICY_FREEZE_UNTIL` 是一个到期时间,窗口内一律 block。出事时先踩
+  刹车再问为什么——没有这个,自动化只能一个个 `pause`;
+- 没带时区的时间按 UTC 读:两台机器时区不同时,同一个窗口不该有两种解释;
+- 一条规则读不出来(字段名写错、等级词不认、只写了 match)**当场抛**,不静默丢掉一条。
+  写在配置里却没生效的规则最难发现。
+
+`risk.assess` 是**整个部署一份**的策略,不是某个仓库一份:它是插件能力,按目标挂一份
+更严的实例仍然优先,但没挂时核心会退到共享的那一份(见下一条)。
 
 ## 生命周期读模型
 

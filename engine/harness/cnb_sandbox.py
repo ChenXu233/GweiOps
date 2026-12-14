@@ -28,6 +28,7 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 import re
 import shlex
 import time
@@ -202,6 +203,32 @@ def build_config(
     )
 
 
+def _adapter_token() -> str:
+    """没有单独的沙箱令牌时,回落到同一台 CNB 的那把 `CNB_TOKEN`。
+
+    这里曾经 `from plugins.builtin.adapters.cnb.config import CNBConfig` 去取它。
+    方向是反的,后果不是美观问题:**核心要靠一个可以被停掉的插件才能起来**,而那个
+    插件装不上时这条回落会静默变成"没有令牌",人得从头查为什么 CNB 沙箱不认账。
+
+    改成问配置表:插件加载过,它的 scope 就在表里,取值路径(库里存的值 → Settings
+    → 环境变量 → .env)一处不改;插件没加载过,这里就说没有,不假装有。
+    """
+    from engine.shared.config import config
+
+    scope = "adapter-cnb"
+    try:
+        values = config.get_scope_config(scope, config.settings.default_tenant_slug)
+        token = str(values.get("token") or "").strip()
+        if token:
+            return token
+    except KeyError:  # 声明没登记:插件被停用或没装
+        pass
+    # 最后一步直接读那个环境变量。它与 scope 的 prefix + 字段名是同一个键,所以
+    # 两条路读的是同一件事;区别只在于这一条**不要求插件先装上**。CNB 沙箱一旦
+    # 因为"适配器被停用"而没有令牌,人要去翻的是一份填得好好的 .env。
+    return str(os.environ.get("CNB_TOKEN") or "").strip()
+
+
 class CnbSandbox:
     """CNB 的托管执行面。一场 = 一次 `api_trigger` 构建。"""
 
@@ -258,13 +285,7 @@ class CnbSandbox:
         settings = config.settings
         token = (settings.sandbox_cnb_token or "").strip()
         if not token:
-            # 没有单独的沙箱令牌时,回落到 CNB 适配器里那份:它们打的是同一台 CNB。
-            try:
-                from plugins.builtin.adapters.cnb.config import CNBConfig
-
-                token = CNBConfig().token
-            except Exception:  # noqa: BLE001 - 适配器没装也不该让平台起不来
-                token = ""
+            token = _adapter_token()
         storage_values = {
             "endpoint": settings.sandbox_object_storage_endpoint,
             "bucket": settings.sandbox_object_storage_bucket,

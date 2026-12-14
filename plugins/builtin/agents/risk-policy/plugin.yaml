@@ -1,0 +1,29 @@
+name: risk-policy
+version: 0.1.0
+type: agent
+description: 风险策略的点检点 —— 一张能力名规则表,加一个变更冻结窗,都只能收紧
+class_name: RiskPolicyAgent
+
+# 核心在 `engine/change_unit/risk.py` 里问它;返回 {level, decision, reason},
+# 核心按"只能抬高"的顺序合并,并记下实际生效的插件版本。
+capabilities:
+  - risk.assess
+
+tasks:
+  risk.assess: assess
+
+# 不针对某个下游目标:同一个部署的规则表管所有仓库。要按目标分,再挂一个实例
+# 并在那份清单里写 binding —— 精确匹配优先,这条自然退到共享位。
+binding: ""
+data:
+  scopes: []
+
+# 装上但没配置时它只回"没有匹配的规则",不改任何结论;配了才起作用。
+default_enabled: true
+
+scopes:
+  risk-policy:
+    prefix: RISK_POLICY_
+    optional:
+      - freeze_until
+      - rules

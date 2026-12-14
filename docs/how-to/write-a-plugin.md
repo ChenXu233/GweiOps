@@ -13,7 +13,8 @@
 | 把外部系统的投递接进来 | `adapters/` | `webhook.receive` + `source` | [github-app](../../plugins/builtin/adapters/github-app/plugin.yaml)、[alertmanager](../../plugins/builtin/adapters/alertmanager/plugin.yaml) |
 | 提供一个能力(判断、生成、执行) | `agents/` `actions/` | `capabilities` + `tasks` | [sensor](../../plugins/builtin/agents/sensor/plugin.yaml)、[intent-llm](../../plugins/builtin/agents/intent-llm/plugin.yaml) |
 | 一次可撤销的下游改动 | `actions/` | `effects` | [docker-compose](../../plugins/builtin/actions/docker-compose/plugin.yaml) |
-| 到点自己跑一次 | 任意 | `triggers: type: schedule` | 暂无内置样板 |
+| 到点自己跑一次 | 任意 | `triggers: type: schedule` | [selfcheck](../../plugins/builtin/agents/selfcheck/plugin.yaml) |
+| 补上一个核心已经在问、却没人回答的能力 | 任意 | `capabilities` + `tasks` | [notify-webhook](../../plugins/builtin/actions/notify-webhook/plugin.yaml)、[risk-policy](../../plugins/builtin/agents/risk-policy/plugin.yaml) |
 | 在页面上加一块 | 任意 | `ui.widgets` / `ui.pages` | 见[第 9 节](#9-在页面上加一块) |
 
 一个插件可以同时做几件事:GitHub 适配器既接投递,也声明 `comment.create` / `pr.open` 两个效果。
