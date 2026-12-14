@@ -94,10 +94,10 @@ EOF
 边界由 `SANDBOX` 决定,`HARNESS_COMMAND` 不用改:
 
 ```bash
-# 本机(默认):命令自己决定隔离(docker run / ssh box)
+# 本机(默认,核心自带):命令自己决定隔离(docker run / ssh box)
 SANDBOX=local
 
-# CNB 托管执行面:一次 api_trigger 构建,代码整包交进去,改动只带回来
+# CNB 托管执行面(官方包 sandbox-cnb):一次 api_trigger 构建,代码整包交进去,改动只带回来
 SANDBOX=cnb
 GWEI_SANDBOX_CNB_REPO=ChenXu233/gweiops     # 承载这一场的仓库
 GWEI_SANDBOX_CNB_IMAGE=cnbcool/default-npc:latest
@@ -105,7 +105,7 @@ GWEI_SANDBOX_CNB_EVENT=api_trigger_harness
 # 令牌留空则用 CNB 适配器那份 CNB_TOKEN(权限 repo-cnb-trigger:rw)
 GWEI_SANDBOX_CNB_TOKEN=
 
-# 一个常开的会话:云原生开发环境给的地址与私钥
+# 一个常开的会话(官方包 sandbox-ssh):云原生开发环境给的地址与私钥
 SANDBOX=ssh
 GWEI_SANDBOX_SSH_TARGET=cnb-xxxx-001.xxxx-gv6@cnb.space
 GWEI_SANDBOX_SSH_KEY_FILE=/run/secrets/cnb_dev_key
