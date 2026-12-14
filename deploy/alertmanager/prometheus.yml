@@ -15,12 +15,14 @@ scrape_configs:
     static_configs:
       - targets: [localhost:9090]
   # 平台自己也被采:被它运维的系统都在 Prometheus 里,它自己不在就没法回答
-  # "平台自己还活着吗"。令牌由环境变量给(Prometheus 会展开 $VAR)——
-  # 引擎开了鉴权时 `/api/metrics/prometheus` 也要一把只读令牌。
+  # "平台自己还活着吗"。引擎开了鉴权时 `/api/metrics/prometheus` 要一把只读令牌。
+  # 令牌从文件读:`http_headers` 的 values 不展开环境变量(Prometheus 只对
+  # external_labels 展开),写 "${GWEI_METRICS_TOKEN}" 发出去的是那串字符,
+  # 抓到的永远是 401。这个文件由 compose 里 prometheus 的 entrypoint 写出。
   - job_name: gwei
     metrics_path: /api/metrics/prometheus
     http_headers:
       X-Gwei-Token:
-        values: ["${GWEI_METRICS_TOKEN}"]
+        files: ["/tmp/gwei_metrics_token"]
     static_configs:
       - targets: [engine:8000]
