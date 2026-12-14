@@ -314,7 +314,7 @@ async def run_harness(
     }
 
     try:
-        handle = await provider.prepare(workspace=root, files=files)
+        handle = await sandbox_mod.prepare_of(provider, workspace=root, files=files)
     except Exception as exc:  # noqa: BLE001 - 起不来也是一种要人看的结论
         return HarnessResult(
             report=_fallback_report(
@@ -327,17 +327,17 @@ async def run_harness(
         )
 
     try:
-        await provider.handshake(handle)
+        await sandbox_mod.handshake_of(provider, handle)
     except Exception:  # noqa: BLE001 - 认一下失败不该让这一场直接死,run 会自己说
         logger.warning("sandbox handshake failed", exc_info=True)
 
-    result = await provider.invoke(
-        handle, command=command.replace("{workspace}", str(root)), env=env, timeout_s=timeout_s
+    result = await sandbox_mod.invoke_of(
+        provider, handle, command=command.replace("{workspace}", str(root)), env=env, timeout_s=timeout_s
     )
 
     fetched: dict[str, bytes] = {}
     try:
-        fetched = await provider.fetch(handle, [REPORT_NAME, blobs_mod.CHANGES_ARCHIVE])
+        fetched = await sandbox_mod.fetch_of(provider, handle, [REPORT_NAME, blobs_mod.CHANGES_ARCHIVE])
     except Exception as exc:  # noqa: BLE001 - 取不回来就是没有,别让它盖掉 run 的结论
         logger.warning("sandbox fetch failed: %s", exc)
 
@@ -348,7 +348,7 @@ async def run_harness(
     entry = result.entry
     if entry is None:
         try:
-            entry = await provider.entries(handle)
+            entry = await sandbox_mod.entries_of(provider, handle)
         except Exception:  # noqa: BLE001
             entry = Entry(provider=provider.name)
 
@@ -399,7 +399,10 @@ async def _verify_changes(
             "message": f"沙箱 {provider.name} 暂不支持平台独立复检;PR 已创建,代码未验证",
         }
     try:
-        result = await provider.invoke(
+        from . import sandbox as sandbox_mod
+
+        result = await sandbox_mod.invoke_of(
+            provider,
             handle,
             command=command.replace("{workspace}", str(workspace)),
             env=env,

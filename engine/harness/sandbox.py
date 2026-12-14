@@ -14,28 +14,27 @@
 **边界是提供者决定的,不是平台决定的。** 平台不知道 `docker run` 和 CNB 流水线
 的区别,也不该知道:换一个地方跑,就是换一个提供者,`run_harness` 与出口一行不改。
 
-三个实现已经写在这里:
+核心只留 `local`(一条命令,进程与工作区都在平台这台机器上,最弱但是零依赖)。
+别的提供者是**插件**:一个 `sandbox.provide` 的包在清单里声明自己叫什么
+(`sandbox.name`),`SANDBOX=<name>` 按名字解析到它。CNB 托管执行面是官方包
+[`sandbox-cnb`](../../plugins/builtin/actions/sandbox-cnb/plugin.yaml),常开的
+ssh 会话是 [`sandbox-ssh`](../../plugins/builtin/actions/sandbox-ssh/plugin.yaml)。
 
-- `local`  —— 一条命令,进程与工作区都在平台这台机器上。最弱,但是零依赖。
-- `cnb`    —— CNB 的托管执行面(`cnb_sandbox.py`)。代码整包交进去,命令在它的
-              容器里跑,日志与产物从 API 取回。文件系统是它的;cnb.cool 上的默认边界。
-- `ssh`    —— 一个常开的会话(例如 CNB 云原生开发环境):平台持的是一把钥匙,
-              不是一份字节流。地址在手,就不用每一场都重新孵一次。
-
-接口带 `prepare / handshake / invoke / fetch / entries` 五个动作,是因为这五件事
-在一场里必须分开:一次跑得长的命令不能占着一次握手的寿命,一次拿产物也不该
-要求会话还活着。会话的生命周期归提供者管,平台只管"这一刻它还在不在"。
+接口带五个动作 `prepare / handshake / invoke / fetch / entries`。两个进程之间
+只走一条 `ExecuteTask` 的 wire(`metadata["sandbox"]` 说明是哪一件),与来源
+适配器同一条路子:`proto/plugin.proto` 一个字节没改。核心这一侧的调用面是
+`prepare_of` / `handshake_of` / `invoke_of` / `fetch_of` / `entries_of`。
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
+import inspect
 import json
 import logging
 import os
-import shlex
 import signal
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -261,229 +260,247 @@ class LocalSandbox:
 
 
 # ---------------------------------------------------------------------------
-# ssh —— 一个常开的会话(CNB 云原生开发环境就是这种)
+# 进程外:同一份方法的 wire 形状
 # ---------------------------------------------------------------------------
+#
+# 五个动作都经既有的 `ExecuteTask` 走,不新增 rpc。`metadata["sandbox"]` 说明这是
+# 五件事里的哪一件,与来源七方法(`metadata["source"]`)同一个口径。
+#
+#   方法       参数                                                  返回
+#   prepare    {"workspace_name": str, "files": {name: b64}}          {"handle": {...}}
+#   handshake  {"handle": {...}}                                      {"ok": bool}
+#   invoke     {"handle", "command", "env", "timeout_s"}              {"report", "exit_code", ...}
+#   fetch      {"handle", "paths": [...]}                             {"files": {path: b64}}
+#   entries    {"handle": {...}}                                      {"provider", "id", "url", ...}
+#
+# 三处形状上的决定:
+#
+# - **文件与产物过 wire 是 base64 的原始字节**。代码、任务书、改动包都是字节,
+#   JSON 化一次再解析回来已经不是同一串(与来源协议同一条理由)。
+# - **handle 是不透明的东西**。核心原样存、原样带回来,不解释它;远端可以把它当
+#   自增 id、话柄或令牌用。它随 wire 是 JSON。
+# - **`provider` 由声明给,不由远端自报**。列表里说它是谁,与清单声明的那一个一致。
+SANDBOX_METHODS = ("prepare", "handshake", "invoke", "fetch", "entries")
+
+# 缺一格时那句话要能被人读懂。与 `LookupError` 一起给出。
+MISSING_PHRASE: dict[str, str] = {
+    "prepare": "接不了这一场",
+    "handshake": "认不出它还在不在",
+    "invoke": "跑不了命令",
+    "fetch": "取不回产物",
+    "entries": "说不出它跑在哪",
+}
 
 
-class SshSandbox:
-    """一个常开的会话:地址与钥匙在手,就不用每一场都重新孵一次。
+def wire_sandbox(provider: Any) -> Any | None:
+    """这个实例的 wire 面;进程内提供者没有,返回 None。
 
-    代码由平台压成一份包 `scp` 上去,任务书与凭据单独落 —— 与 `cnb` 走的是同一
-    份字节,只是搬运方式不同。
-
-    **这把钥匙不是生产凭据**:它开的是沙箱。沙箱里能做的事仍然只有一件——
-    调出口。改世界不靠它。
+    方法名与进程内的 `prepare` / `invoke` **刻意不同**——进程外的那几个是协程,
+    同名会让 `if provider.handshake(handle)` 拿到一个恒真的协程,那一关就被
+    静默跳过了。与来源协议同一条理由。
     """
+    return getattr(provider, "sandbox_call", None)
 
-    name = "ssh"
 
-    def __init__(
-        self,
-        *,
-        target: str,
-        key_file: str = "",
-        remote_root: str = "/tmp/gwei",
-        ssh_options: str = "",
-        scp_command: str = "scp",
-        ssh_command: str = "ssh",
-    ) -> None:
-        if not target.strip():
-            raise SandboxError("ssh 沙箱缺目标:写成 user@host 或者 ~/.ssh/config 里的别名")
-        self.target = target.strip()
-        self.key_file = key_file
-        self.remote_root = remote_root.rstrip("/") or "/tmp/gwei"
-        self.ssh_options = ssh_options
-        self.scp_command = scp_command
-        self.ssh_command = ssh_command
+async def _maybe_await(value: Any) -> Any:
+    if inspect.isawaitable(value):
+        return await value
+    return value
 
-    def _opts(self) -> list[str]:
-        opts = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new"]
-        if self.key_file:
-            opts += ["-i", self.key_file]
-        if self.ssh_options:
-            opts += shlex.split(self.ssh_options)
-        return opts
 
-    def _home(self, handle: str) -> str:
-        return f"{self.remote_root}/{handle}"
+def _encoded(data: bytes) -> str:
+    return base64.b64encode(data or b"").decode("ascii")
 
-    async def _run(self, args: list[str], timeout_s: int = 120) -> tuple[int, str, str]:
-        proc = await asyncio.create_subprocess_exec(
-            *args,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+
+def _decoded(text: str) -> bytes:
+    return base64.b64decode(str(text or "").encode("ascii"))
+
+
+async def _wire(provider: Any, method: str, params: dict) -> dict:
+    outcome = await provider.sandbox_call(method, params)
+    if not isinstance(outcome, dict):
+        raise SandboxError(f"{type(provider).__name__} 的 {method} 回的不是对象")
+    if outcome.get("unsupported"):
+        raise SandboxError(str(outcome.get("reason") or f"{method}:远端没实现这一格"))
+    return outcome
+
+
+async def _local(provider: Any, name: str, *args: Any, **kwargs: Any) -> Any:
+    fn = getattr(provider, name, None)
+    if fn is None:
+        phrase = MISSING_PHRASE.get(name, f"没有实现 {name}")
+        raise SandboxError(f"{type(provider).__name__} {phrase}:这个沙箱缺这一格")
+    return await _maybe_await(fn(*args, **kwargs))
+
+
+def _entry_from(raw: Any, provider_name: str) -> Entry:
+    if not isinstance(raw, dict):
+        return Entry(provider=provider_name)
+    return Entry(
+        provider=str(raw.get("provider") or provider_name),
+        id=str(raw.get("id") or ""),
+        url=str(raw.get("url") or ""),
+        home=str(raw.get("home") or ""),
+        expired=bool(raw.get("expired")),
+        expires_at=str(raw.get("expires_at") or ""),
+        extra=dict(raw.get("extra") or {}),
+    )
+
+
+def _result_from(raw: dict) -> SandboxResult:
+    return SandboxResult(
+        report=dict(raw.get("report") or {}),
+        exit_code=raw.get("exit_code"),
+        output=str(raw.get("output") or ""),
+        error=str(raw.get("error") or ""),
+        timed_out=bool(raw.get("timed_out")),
+        entry=_entry_from(raw.get("entry"), str(raw.get("provider") or "")),
+    )
+
+
+async def prepare_of(provider: Any, *, workspace: Path, files: dict[str, bytes]) -> Any:
+    """把这一场的目录树送进去。进程外走过去那条 wire,文件是 base64 的原始字节。"""
+    if wire_sandbox(provider) is not None:
+        outcome = await _wire(
+            provider,
+            "prepare",
+            {
+                "workspace_name": Path(workspace).name,
+                "files": {name: _encoded(data) for name, data in files.items()},
+            },
         )
-        try:
-            out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout_s)
-        except asyncio.TimeoutError:
-            proc.kill()
-            await proc.communicate()
-            return -1, "", f"{args[0]} 超时({timeout_s}s)"
-        return (
-            int(proc.returncode or 0),
-            (out or b"").decode("utf-8", "replace"),
-            (err or b"").decode("utf-8", "replace"),
-        )
+        return outcome.get("handle")
+    return await _local(provider, "prepare", workspace=workspace, files=files)
 
-    async def prepare(self, *, workspace: Path, files: dict[str, bytes]) -> str:
-        handle = Path(workspace).name
-        home = self._home(handle)
-        code, _out, err = await self._run(
-            [self.ssh_command, *self._opts(), self.target, f"mkdir -p {shlex.quote(home)}"]
-        )
-        if code != 0:
-            raise SandboxError(f"连不上沙箱 {self.target}:{err.strip()[-300:]}")
 
-        archive = blobs.pack(workspace)
-        with tempfile.NamedTemporaryFile(suffix=".tar.gz", delete=False) as tmp:
-            tmp.write(archive)
-            local = tmp.name
-        try:
-            code, _out, err = await self._run(
-                [self.scp_command, *self._opts(), local, f"{self.target}:{home}/workspace.tar.gz"],
-                timeout_s=600,
+async def handshake_of(provider: Any, handle: Any) -> bool:
+    if wire_sandbox(provider) is not None:
+        return bool((await _wire(provider, "handshake", {"handle": handle})).get("ok"))
+    return bool(await _local(provider, "handshake", handle))
+
+
+async def invoke_of(
+    provider: Any, handle: Any, *, command: str, env: dict[str, str], timeout_s: int
+) -> SandboxResult:
+    if wire_sandbox(provider) is not None:
+        outcome = await _wire(
+            provider,
+            "invoke",
+            {
+                "handle": handle,
+                "command": command,
+                "env": {str(k): str(v) for k, v in env.items()},
+                "timeout_s": int(timeout_s),
+            },
+        )
+        return _result_from(outcome)
+    result = await _local(
+        provider, "invoke", handle, command=command, env=env, timeout_s=timeout_s
+    )
+    return result if isinstance(result, SandboxResult) else _result_from(dict(result or {}))
+
+
+async def fetch_of(provider: Any, handle: Any, paths: list[str]) -> dict[str, bytes]:
+    if wire_sandbox(provider) is not None:
+        outcome = await _wire(provider, "fetch", {"handle": handle, "paths": list(paths)})
+        files = outcome.get("files")
+        if not isinstance(files, dict):
+            return {}
+        return {
+            str(name): _decoded(data)
+            for name, data in files.items()
+            if isinstance(name, str)
+        }
+    return dict(await _local(provider, "fetch", handle, paths) or {})
+
+
+async def entries_of(provider: Any, handle: Any) -> Entry:
+    if wire_sandbox(provider) is not None:
+        raw = await _wire(provider, "entries", {"handle": handle})
+        return _entry_from(raw.get("entry", raw), str(getattr(provider, "name", "") or ""))
+    entry = await _local(provider, "entries", handle)
+    return entry if isinstance(entry, Entry) else _entry_from(entry, str(getattr(provider, "name", "") or ""))
+
+
+# ---------------------------------------------------------------------------
+# 提供者:按名字找装着的插件
+# ---------------------------------------------------------------------------
+
+LOCAL = "local"
+
+
+def sandbox_catalog() -> list[dict[str, str]]:
+    """已安装的沙箱:名字、显示名与配置提示。`local` 永远在名单里。
+
+    读的是注册表里声明了 `sandbox.provide` 的实例。注册表没起来时只有 `local`,
+    不是报错:一个还没加载插件的进程本来就只有本地这一种。
+    """
+    out = [{"name": LOCAL, "label": "本机", "config_hint": ""}]
+    try:
+        from engine.plugin_manager import registry
+
+        for provider in registry.sandbox_providers():
+            decl = registry.sandbox_decl(provider)
+            if decl is None:
+                continue
+            out.append(
+                {
+                    "name": decl.name,
+                    "label": decl.display_label,
+                    "config_hint": decl.config_hint,
+                }
             )
-            if code != 0:
-                raise SandboxError(f"代码送不进沙箱:{err.strip()[-300:]}")
-        finally:
-            Path(local).unlink(missing_ok=True)
-
-        code, _out, err = await self._run(
-            [
-                self.ssh_command, *self._opts(), self.target,
-                f"cd {shlex.quote(home)} && tar xzf workspace.tar.gz && rm -f workspace.tar.gz",
-            ],
-            timeout_s=600,
-        )
-        if code != 0:
-            raise SandboxError(f"代码在沙箱里解不开:{err.strip()[-300:]}")
-
-        if files:
-            # 任务书与凭据单独写:它们不属于代码,不该跟着代码包走第二遍。
-            # 一份文件一次 scp 落成临时文件,BatchMode 下不会有任何交互。
-            for name, data in files.items():
-                target = f"{home}/{name}"
-                code, _out, err = await self._run(
-                    [self.ssh_command, *self._opts(), self.target,
-                     f"mkdir -p $(dirname {shlex.quote(target)})"]
-                )
-                if code != 0:
-                    raise SandboxError(f"沙箱里建不出目录:{err.strip()[-300:]}")
-                with tempfile.NamedTemporaryFile(delete=False) as tmp:
-                    tmp.write(data)
-                    local = tmp.name
-                try:
-                    code, _out, err = await self._run(
-                        [self.scp_command, *self._opts(), local, f"{self.target}:{target}"],
-                        timeout_s=120,
-                    )
-                finally:
-                    Path(local).unlink(missing_ok=True)
-                if code != 0:
-                    raise SandboxError(f"{name} 写不进沙箱:{err.strip()[-300:]}")
-        return handle
-
-    async def handshake(self, handle: str) -> bool:
-        code, _out, _err = await self._run(
-            [self.ssh_command, *self._opts(), self.target, "true"], timeout_s=30
-        )
-        return code == 0
-
-    async def invoke(
-        self, handle: str, *, command: str, env: dict[str, str], timeout_s: int
-    ) -> SandboxResult:
-        """在会话里跑一条命令。环境变量随这条命令走,不落进会话的 shell 里。"""
-
-        home = self._home(handle)
-        exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(env.items()))
-        remote = (
-            f"cd {shlex.quote(home)} && env {exports} {command}"
-            if exports
-            else f"cd {shlex.quote(home)} && {command}"
-        )
-        code, out, err = await self._run(
-            [self.ssh_command, *self._opts(), self.target, remote], timeout_s=timeout_s
-        )
-        return SandboxResult(
-            report={},
-            exit_code=code,
-            output=out,
-            error=err,
-            timed_out=code == -1 and "超时" in err,
-            entry=Entry(provider=self.name, id=handle, url=f"ssh://{self.target}", home=home),
-        )
-
-    async def fetch(self, handle: str, paths: list[str]) -> dict[str, bytes]:
-        """按路径把文件取回来。取不到就不放这个键 —— 空着就是空着,不编。"""
-
-        home = self._home(handle)
-        out: dict[str, bytes] = {}
-        for path in paths:
-            with tempfile.NamedTemporaryFile(delete=False) as tmp:
-                local = tmp.name
-            try:
-                code, _out, _err = await self._run(
-                    [self.scp_command, *self._opts(), f"{self.target}:{home}/{path}", local],
-                    timeout_s=120,
-                )
-                if code == 0:
-                    out[path] = Path(local).read_bytes()
-            finally:
-                Path(local).unlink(missing_ok=True)
-        return out
-
-    async def entries(self, handle: str) -> Entry:
-        return Entry(
-            provider=self.name, id=handle, url=f"ssh://{self.target}", home=self._home(handle)
-        )
-
-
-# ---------------------------------------------------------------------------
-# 提供者表
-# ---------------------------------------------------------------------------
-
-# cnb 不在这里:它要参数,由 build_from_settings 按配置搭。这张表装的是"给个名字就能建"的。
+    except Exception:  # noqa: BLE001 - 注册表不可用不影响 local
+        pass
+    return sorted(out, key=lambda item: item["name"])
 
 
 def build_from_settings() -> Sandbox:
-    """按配置搭出这个部署用的提供者。认不出来的名字,当场说清而不是等到开工。"""
+    """按配置搭出这个部署用的提供者。认不出来的名字,当场说清而不是等到开工。
 
+    `local` 是核心自己的;别的名字去注册表找声明了 `sandbox.provide` 的插件。
+    找不到时把可选的名字列出来——报错要能指路,不能只说"不行"。
+    """
     from engine.shared.config import config
 
-    settings = config.settings
-    kind = (settings.sandbox or "local").strip().lower()
-
-    if kind == "local":
+    kind = (config.settings.sandbox or LOCAL).strip().lower()
+    if kind == LOCAL:
         return LocalSandbox()
 
-    if kind == "ssh":
-        return SshSandbox(
-            target=settings.sandbox_ssh_target,
-            key_file=settings.sandbox_ssh_key_file,
-            remote_root=settings.sandbox_ssh_root,
-            ssh_options=settings.sandbox_ssh_options,
+    try:
+        from engine.plugin_manager import registry
+
+        provider = registry.sandbox_provider(kind)
+    except Exception as exc:  # noqa: BLE001 - 注册表不可用:如实说找不到,不回落
+        raise SandboxError(f"沙箱 {kind!r} 找不到:插件注册表不可用({exc})") from exc
+    if provider is None:
+        names = ", ".join(item["name"] for item in sandbox_catalog())
+        raise SandboxError(
+            f"认不出这个沙箱:{kind!r};可选 {names}。"
+            f"装上一个声明 sandbox.name: {kind} 的插件,或把 SANDBOX 改回 {LOCAL}"
         )
-
-    if kind == "cnb":
-        from .cnb_sandbox import CnbSandbox
-
-        return CnbSandbox.from_settings()
-
-    raise SandboxError(
-        f"认不出这个沙箱:{kind!r};可选 local、cnb、ssh"
-    )
+    return provider
 
 
 __all__ = [
     "Entry",
+    "LOCAL",
     "LocalSandbox",
+    "MISSING_PHRASE",
+    "REPORT_NAME",
+    "SANDBOX_METHODS",
     "Sandbox",
     "SandboxError",
     "SandboxResult",
-    "SshSandbox",
     "TASK_NAME",
-    "build_from_settings",
     "blobs",
     "build_env",
-    "REPORT_NAME",
+    "build_from_settings",
+    "entries_of",
+    "fetch_of",
+    "handshake_of",
+    "invoke_of",
+    "prepare_of",
+    "sandbox_catalog",
+    "wire_sandbox",
 ]

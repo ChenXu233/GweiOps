@@ -39,8 +39,10 @@ from .context import context_for, execute
 from .manifest import (
     BindingDecl,
     Manifest,
+    SandboxDecl,
     SourceDecl,
     check_data_scopes,
+    check_sandbox_agreement,
     check_source_agreement,
 )
 
@@ -105,6 +107,20 @@ def _check_source_unique(manifest: Manifest, known: list[Manifest]) -> None:
             raise ValueError(
                 f"{manifest.name}: 来源名 {manifest.source.name!r} 已被 {other.name} 声明;"
                 "一个来源只能有一个适配器"
+            )
+
+
+def _check_sandbox_unique(manifest: Manifest, known: list[Manifest]) -> None:
+    """同一个沙箱名只能有一个声明方,发现阶段就判。与来源名同一条理由。"""
+    if manifest.sandbox is None:
+        return
+    for other in known:
+        if other.name == manifest.name or other.sandbox is None:
+            continue
+        if other.sandbox.name == manifest.sandbox.name:
+            raise ValueError(
+                f"{manifest.name}: 沙箱名 {manifest.sandbox.name!r} 已被 {other.name} 声明;"
+                "一个沙箱只能有一个提供者"
             )
 
 
@@ -374,6 +390,11 @@ class PluginRegistry:
             [found.manifest for found in self._available.values()]
             + [record.manifest for record in self.releases.records.values()],
         )
+        _check_sandbox_unique(
+            manifest,
+            [found.manifest for found in self._available.values()]
+            + [record.manifest for record in self.releases.records.values()],
+        )
         if manifest.api_version == 3:
             _register_scopes(manifest)
             self.releases.add_available(manifest, manifest_path.parent, module_name)
@@ -557,9 +578,11 @@ class PluginRegistry:
         # 清单与实例属性不许同时说两种话:同一个来源名、同一组触发词、同一种产出。
         # 这一步要拿到实例才判得了,所以放在注册而不是加载清单那一步。
         check_source_agreement(manifest.name, manifest, instance)
+        check_sandbox_agreement(manifest.name, manifest, instance)
         # 同名来源只能有一个声明方。发现流程已经判过一遍,这里再判一次是因为
         # 直接 register() 进来的实例(进程外代理、手工挂的替身)不经过发现。
         _check_source_unique(manifest, list(self._manifests.values()))
+        _check_sandbox_unique(manifest, list(self._manifests.values()))
         # 清单声明的配置先进配置表:直接 register() 进来的实例(进程外代理、
         # 手工挂的替身)不经过发现流程,跳过登记后推下去的值永远是空的。
         _register_scopes(manifest)
@@ -846,6 +869,61 @@ class PluginRegistry:
         """这个实例是哪个来源。读清单,读不到再落到实例属性上。"""
         decl = self.source_decl(instance)
         return decl.name if decl is not None else ""
+
+    def sandbox_decl(self, instance: PluginBase) -> "SandboxDecl | None":
+        """这个实例声明的沙箱。清单是唯一声明源,实例的 `name` 属性只在清单没写时兜底。
+
+        兜底那一半服务还没搬进清单的插件:它们声明了 `sandbox.provide` 却没写
+        `sandbox` 块,加载期不会放行,这里也就读不到东西。
+        """
+        manifest = self._manifest_for_instance(instance)
+        if manifest is not None and manifest.sandbox is not None:
+            return manifest.sandbox
+        name = str(getattr(instance, "name", "") or "")
+        if not name:
+            return None
+        return SandboxDecl(
+            name=name,
+            label=str(getattr(instance, "label", "") or ""),
+            config_hint=str(getattr(instance, "config_hint", "") or ""),
+        )
+
+    def sandbox_name(self, instance: PluginBase) -> str:
+        """这个实例是哪个沙箱。读清单,读不到再落到实例属性上。"""
+        decl = self.sandbox_decl(instance)
+        return decl.name if decl is not None else ""
+
+    def sandbox_providers(self) -> list[PluginBase]:
+        """每一个沙箱各一个提供者 —— "现在能选哪些沙箱"由装着的插件答。
+
+        与 `webhook_adapters()` 同一套判据:声明了 `sandbox.provide` 的实例,
+        按它声明的沙箱名排。同名沙箱有多个提供者时**不列出**那一个:那种情况
+        下面取不到确定的提供者,当成能用就会在开工时才炸。
+        """
+        by_name: dict[str, list[PluginBase]] = {}
+        for key, instance in self._instances.items():
+            name = self.sandbox_name(instance)
+            if not name:
+                continue
+            manifest = self._manifests.get(self._instance_names.get(key, ""))
+            if manifest is not None and "sandbox.provide" not in manifest.capabilities:
+                continue
+            by_name.setdefault(name, []).append(instance)
+        return [found[0] for found in by_name.values() if len(found) == 1]
+
+    def sandbox_provider(self, name: str) -> PluginBase | None:
+        """哪个实例提供这个沙箱。同名两个提供者直接报错,不猜。"""
+        found: list[PluginBase] = []
+        for key, instance in self._instances.items():
+            if self.sandbox_name(instance) != name:
+                continue
+            manifest = self._manifests.get(self._instance_names.get(key, ""))
+            if manifest is not None and "sandbox.provide" not in manifest.capabilities:
+                continue
+            found.append(instance)
+        if len(found) > 1:
+            raise LookupError(f"沙箱 {name!r} 有多个提供者,拒绝猜一个")
+        return found[0] if found else None
 
     def webhook_adapter(self, source: str) -> PluginBase | None:
         """哪个实例负责这个来源的 Webhook。

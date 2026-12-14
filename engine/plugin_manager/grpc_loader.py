@@ -64,6 +64,17 @@ SOURCE_TASKS: dict[str, tuple[str, str]] = {
 }
 
 
+# 沙箱五动作 → 任务名(缺省字面名)。形状见 `engine/harness/sandbox.py` 的
+# 「进程外」一节。沙箱没有能力名可映射,一律用约定的字面任务名。
+SANDBOX_TASKS: dict[str, str] = {
+    "prepare": "sandbox.prepare",
+    "handshake": "sandbox.handshake",
+    "invoke": "sandbox.invoke",
+    "fetch": "sandbox.fetch",
+    "entries": "sandbox.entries",
+}
+
+
 class GrpcPluginError(RuntimeError):
     """远端插件调用失败。"""
 
@@ -285,6 +296,26 @@ class GrpcPluginProxy(PluginBase):
         capability, fallback = SOURCE_TASKS.get(method, ("", f"source.{method}"))
         return self.manifest.tasks.get(capability, fallback) if capability else fallback
 
+    # -- 沙箱方法:与进程内提供者同名同语义 ---------------------------
+
+    async def sandbox_call(self, method: str, params: dict) -> dict:
+        """沙箱五动作之一。与能力调用同为 ExecuteTask,靠 metadata["sandbox"] 区分。
+
+        参数与返回值形状在 `engine/harness/sandbox.py` 的「进程外」一节,核心那边
+        只认那几种:文件与产物都是 base64 的原始字节,handle 原样去原样回。
+        """
+        from .grpc_proto import plugin_pb2
+
+        task = SANDBOX_TASKS.get(method, f"sandbox.{method}")
+        payload = json.dumps(params, ensure_ascii=False, default=str).encode("utf-8")
+        response = await self._call(
+            "ExecuteTask",
+            plugin_pb2.TaskRequest(
+                task=task, params=payload, metadata={"sandbox": method}
+            ),
+        )
+        return _decode_result(response, f"sandbox.{method}")
+
     # -- 配置 -------------------------------------------------------
 
     async def configure(self, scope: str, values: dict, missing: list[str]) -> None:
@@ -483,6 +514,7 @@ def _register_one(
 
 __all__ = [
     "DEFAULT_TIMEOUT_S",
+    "SANDBOX_TASKS",
     "SOURCE_TASKS",
     "NOT_APPLIED",
     "GrpcPluginError",

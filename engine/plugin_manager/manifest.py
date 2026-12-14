@@ -121,6 +121,28 @@ class SourceDecl:
 
 SOURCE_PRODUCES = ("event", "signal")
 SOURCE_KEYS = frozenset({"name", "label", "produces", "mentions", "config_hint"})
+
+@dataclass(frozen=True)
+class SandboxDecl:
+    """一个执行面的声明:这个插件提供哪个沙箱。
+
+    与 `SourceDecl` 同形——声明在清单,执行在插件,核心在加载期解释。`name` 就是
+    配置里 `SANDBOX=<name>` 写的那个词;同名只能有一个提供者,不猜。
+    """
+
+    name: str
+    label: str = ""
+    config_hint: str = ""
+
+    @property
+    def display_label(self) -> str:
+        """页面上给人看的名字。没写就用沙箱名,不编一个更好看的。"""
+        return self.label or self.name
+
+# 沙箱提供者的声明,与 `source` 同形:一个插件宣布"我是哪个名字的执行面",
+# 核心按 `SANDBOX` 里的名字找它。名字词法与来源名共用一份正则(两处不一致时,
+# 同一个名字会先在清单里通过、再到解析那一步被拒)。
+SANDBOX_KEYS = frozenset({"name", "label", "config_hint"})
 # 清单能声明的顶层键。不在这里的一律拒绝——静默忽略比报错贵得多。
 MANIFEST_KEYS = frozenset(
     {
@@ -153,6 +175,7 @@ MANIFEST_KEYS = frozenset(
         "setup",
         "workflows",
         "source",
+        "sandbox",
     }
 )
 
@@ -280,6 +303,8 @@ class Manifest:
     workflows: dict[str, Any] = field(default_factory=dict)
     # 这块清单声明自己是一个来源:`/webhook/<name>` 按它分发。
     source: SourceDecl | None = None
+    # 这块清单声明自己是一个沙箱:`SANDBOX=<name>` 按它解析。
+    sandbox: SandboxDecl | None = None
 
     @property
     def release(self) -> str:
@@ -424,6 +449,7 @@ class Manifest:
         effects = _parse_effects(path, raw.get("effects") or {})
         scopes = _parse_scopes(path, raw.get("scopes") or {})
         source = _parse_source(path, raw.get("source"), list(raw.get("capabilities") or []))
+        sandbox = _parse_sandbox(path, raw.get("sandbox"), list(raw.get("capabilities") or []))
         data_scopes = _parse_data_scopes(path, raw.get("data") or {})
         schedules = _parse_schedules(
             path, list(raw.get("triggers") or []), list(raw.get("capabilities") or [])
@@ -492,6 +518,7 @@ class Manifest:
             setup=setup,
             workflows=raw.get("workflows") or {},
             source=source,
+            sandbox=sandbox,
         )
 
 
@@ -631,6 +658,77 @@ def _parse_schedules(
 
         out.append(ScheduleDecl(capability=capability, every_s=seconds))
     return tuple(out)
+
+
+def _parse_sandbox(path: Path, raw: Any, capabilities: list[str]) -> "SandboxDecl | None":
+    """解析 `sandbox` 块,并把"声明了 sandbox.provide 却没有沙箱 / 反过来"判掉。
+
+    判据与 `source` 那一条同一条理由:装上却跑不起来,比没装更费解——页面上它
+    明明是启用的。名字词法共用 `SOURCE_NAME`,两处不一致时同一个名字会先在
+    清单里通过、再到 `SANDBOX=...` 那一步被拒。
+    """
+    has_provide = "sandbox.provide" in capabilities
+    if raw is None:
+        if has_provide:
+            raise ManifestError(
+                f"{path}: 声明了 sandbox.provide 却没有 sandbox 块。"
+                "只声明能力的话,核心不知道 SANDBOX=<哪个名字> 该交给它——"
+                "装上却跑不起来,比没装更费解"
+            )
+        return None
+    if not isinstance(raw, dict):
+        raise ManifestError(f"{path}: sandbox 必须是映射")
+    unknown = sorted(str(key) for key in raw if str(key) not in SANDBOX_KEYS)
+    if unknown:
+        raise ManifestError(
+            f"{path}: sandbox 块里有不认识的键:{', '.join(unknown)};"
+            f"可选:{', '.join(sorted(SANDBOX_KEYS))}"
+        )
+    if not has_provide:
+        raise ManifestError(
+            f"{path}: 声明了 sandbox 块却没有 sandbox.provide 能力;"
+            "没有这个能力,核心解析不到它,配置里写了这个名字也跑不起来"
+        )
+
+    name = str(raw.get("name") or "").strip()
+    if not name:
+        raise ManifestError(f"{path}: sandbox 缺少 name")
+    if not SOURCE_NAME_FULL.match(name):
+        raise ManifestError(
+            f"{path}: sandbox.name 不合规:{name!r}(小写字母、数字与 . _ -,最长 64)"
+        )
+    return SandboxDecl(
+        name=name,
+        label=str(raw.get("label") or "").strip(),
+        config_hint=str(raw.get("config_hint") or "").strip(),
+    )
+
+
+def check_sandbox_conflict(manifest: Manifest, others: list[Manifest]) -> None:
+    """同一个沙箱名只能有一个声明方。与来源名同一条判据。"""
+    if manifest.sandbox is None:
+        return
+    for other in others:
+        if other.name == manifest.name or other.sandbox is None:
+            continue
+        if other.sandbox.name == manifest.sandbox.name:
+            raise ManifestError(
+                f"{manifest.name}: 沙箱名 {manifest.sandbox.name!r} 已被 {other.name} 声明;"
+                "一个沙箱只能有一个提供者"
+            )
+
+
+def check_sandbox_agreement(label: str, manifest: Manifest, instance: Any) -> None:
+    """清单与实例属性不许同时说两种话。与 `check_source_agreement` 同一条理由。"""
+    if manifest.sandbox is None:
+        return
+    decl = manifest.sandbox
+    actual = getattr(instance, "name", "") or ""
+    if actual and str(actual) != decl.name:
+        raise ManifestError(
+            f"{label}: sandbox.name 是 {decl.name!r},但插件的 name 属性说 {actual!r};"
+            "两处声明会漂移,只留一处"
+        )
 
 
 def _parse_source(path: Path, raw: Any, capabilities: list[str]) -> "SourceDecl | None":

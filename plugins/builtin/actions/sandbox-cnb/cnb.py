@@ -1,4 +1,4 @@
-# engine/harness/cnb_sandbox.py
+# plugins/builtin/actions/sandbox-cnb/cnb.py
 """CNB 托管执行面 —— 代码送进去,命令在它的容器里跑,产物取回来。
 
 不用一种"隔着网络跑命令"的通道,原因很实在:
@@ -41,9 +41,9 @@ from typing import Any
 
 import httpx
 
-from . import blobs
-from .adapter import REPORT_NAME
-from .sandbox import Entry, SandboxError, SandboxResult
+from engine.harness import blobs
+from engine.harness.adapter import REPORT_NAME
+from engine.harness.sandbox import Entry, SandboxError, SandboxResult
 
 logger = logging.getLogger(__name__)
 

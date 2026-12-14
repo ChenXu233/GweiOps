@@ -22,7 +22,6 @@ from .sandbox import (
     Sandbox,
     SandboxError,
     SandboxResult,
-    SshSandbox,
 )
 from .workspace import (
     Source,
@@ -96,7 +95,6 @@ __all__ = [
     "SandboxError",
     "SandboxResult",
     "Source",
-    "SshSandbox",
     "WorkspaceError",
     "build_env",
     "build_task",

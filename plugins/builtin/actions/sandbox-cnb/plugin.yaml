@@ -1,0 +1,39 @@
+name: sandbox-cnb
+version: 0.1.0
+type: action
+description: CNB 托管执行面 —— 一场一次 api_trigger 构建,代码整包交进去,改动只带回来
+class_name: SandboxCnbPlugin
+
+# 沙箱声明:与来源声明同形。`SANDBOX=cnb` 按这个名字解析到这里。
+sandbox:
+  name: cnb
+  label: CNB
+  config_hint: SANDBOX_CNB_REPO
+
+capabilities:
+  - sandbox.provide
+
+# 默认不装上:要用 CNB 托管执行面的部署把 SANDBOX 设成 cnb 并用 PLUGINS_ENABLED
+# 点名它,或把这里改成 true。没配 `SANDBOX_CNB_REPO` 时 health_check 是 false。
+default_enabled: false
+
+scopes:
+  sandbox-cnb:
+    prefix: SANDBOX_CNB_
+    optional:
+      - token
+      - repo
+      - branch
+      - image
+      - event
+      - base_url
+      - poll_s
+      - object_storage_endpoint
+      - object_storage_bucket
+      - object_storage_access_key
+      - object_storage_secret_key
+      - object_storage_region
+      - object_storage_url_expiry_s
+      - cache_enabled
+      - cache_ttl_s
+      - artifact_retention_s
