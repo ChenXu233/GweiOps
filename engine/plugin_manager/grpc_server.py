@@ -136,6 +136,81 @@ def _dispatch_phase(plugin: Any, phase: str, task: str, params: dict) -> Any:
     return plugin.execute_task(task, params)
 
 
+_SOURCE_METHODS = {
+    # wire 名 → (插件方法名, 参数名)
+    "status": ("webhook_configured", ()),
+    "verify": ("verify_webhook", ("headers", "body")),
+    "receive": ("parse_webhook", ("headers", "body")),
+    "signals": ("parse_signals", ("headers", "body")),
+    "workspace": ("workspace_source", ("repo",)),
+    "read_pull": ("read_pull", ("repo", "number")),
+    "list_issues": ("list_issues", ("repo", "cursor")),
+}
+
+
+def _source_params(method: str, params: dict) -> dict:
+    """wire 参数 → 插件方法的实参。
+
+    这里把 `body_b64` 解回原始字节:验签是对原始字节算的 HMAC,拿一份解码后
+    再编回去的字节去比对,只会静默地永远失败。插件看到的就是它自己那份签名。
+    """
+    import base64
+
+    out = dict(params)
+    if "body_b64" in out:
+        try:
+            out["body"] = base64.b64decode(str(out.pop("body_b64") or ""))
+        except (ValueError, TypeError) as e:
+            raise ValueError(f"body_b64 不是合法的 base64:{e}") from e
+    return out
+
+
+def _source_result(method: str, value: Any) -> dict:
+    """插件方法的返回值 → wire 上的形状(见 `engine/ingest/source.py`)。
+
+    `null` 与空列表是两个答案:前者是"这条投递我不关心",后者是"这次没查出
+    什么"。入口靠这两者分开 `ignored` 与 `queued: 0`,wire 上不能塌成一个空对象。
+    """
+    if method == "status":
+        return {"configured": bool(value)}
+    if method == "verify":
+        return {"ok": bool(value)}
+    if method == "receive":
+        return {"event": _plain(value) if value is not None else None}
+    if method == "signals":
+        return {"signals": [_plain(item) for item in (value or [])]}
+    if method == "workspace":
+        return _plain(value) or {}
+    if method == "read_pull":
+        return {"pull": _plain(value) if value is not None else None}
+    if method == "list_issues":
+        # IssuePage 摊成 {"issues": [...], "cursor": ""}
+        return _plain(value) or {"issues": [], "cursor": ""}
+    return _plain(value) or {}
+
+
+def _dispatch_source(plugin: Any, method: str, params: dict, run) -> dict:
+    """来源七方法之一:调插件上的同名方法,形状对不上的方法如实说"没实现"。
+
+    `run` 是 servicer 里那个把协程跑完的闭包:来源方法在本仓库里既可能是同步的
+    (验签、解析)也可能是异步的(取代码、翻页),插件不该为了这条 wire 改签名。
+    """
+    spec = _SOURCE_METHODS.get(method)
+    if spec is None:
+        return {"unsupported": True, "reason": f"不认识的来源方法 {method!r}"}
+    name, arg_names = spec
+    handler = getattr(plugin, name, None)
+    if handler is None:
+        # 说"哪一格没有"的那句话只有一处(核心那份),远端不自造一句近义的
+        from engine.ingest.source import MISSING_PHRASE
+
+        phrase = MISSING_PHRASE.get(name, f"没有实现 {name}")
+        return {"unsupported": True, "reason": f"这个来源{phrase}:远端没有实现 {name}"}
+    values = _source_params(method, params)
+    args = [values.get(arg, "" if arg != "number" else 0) for arg in arg_names]
+    return _source_result(method, run(handler(*args)))
+
+
 def build_servicer(plugin: Any):
     """把一个实现了 execute_task/handle_event/handle_hook 的对象包成 gRPC servicer。
 
@@ -224,10 +299,15 @@ def build_servicer(plugin: Any):
             """
             try:
                 params = _loads(request.params)
-                phase = dict(request.metadata).get("phase", "")
+                metadata = dict(request.metadata)
+                phase = metadata.get("phase", "")
+                source = metadata.get("source", "")
                 if phase:
                     params = {**params, "phase": phase}
-                result = run(_dispatch_phase(plugin, phase, request.task, params))
+                if source:
+                    result = _dispatch_source(plugin, source, params, run)
+                else:
+                    result = run(_dispatch_phase(plugin, phase, request.task, params))
             except Exception as e:  # noqa: BLE001 - 远端自己的错,回给核心去记
                 return _task_response(e, plugin_pb2)
             if isinstance(result, tuple):

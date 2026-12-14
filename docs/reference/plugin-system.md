@@ -91,7 +91,7 @@ ui:
 - **能力调用**:`registry.run_capability(capability, params, tenant=..., binding=...)` 走 `resolve()`,在 (租户, 目标) 匹配范围内选优先级最高的提供者,按 `tasks` 映射任务名;无匹配抛 `LookupError`。AI 计划插件声明 `ai.plan`,返回 `{steps[], model, usage}`;steps 只含 `id / capability / args / risk / resource_id / bundle_ceiling`,由核心验证并创建 AI Run,模型文本本身不是授权。内置提供者 [ai-planner](../../plugins/builtin/agents/planner/plugin.yaml) 的能力菜单来自出口清单(`declared_effects` + 装着的 `.read` 能力),声明之外的能力与参数被剔除并在 `usage.dropped_capabilities` 留痕;目标为空、答非所问、部署里没有能力时明确报错,不拿模板冒充模型计划。风险策略插件声明 `risk.assess`,返回 `{level, decision, reason}`;核心记录实际插件版本,并按只能收紧的顺序合并核心、资源、插件、启发式、Bundle 与回退来源。
 - **按目标解析**:`registry.resolve()` 只做精确匹配,不跨目标回退;实例以 `tenant` / `binding` 属性声明自己服务谁,控制面能力用空值解析。解析不到时 `LookupError` 点名第一道挡住它的门——部署没提供(连同 `PLUGINS_ENABLED` / 运行期停用 / 档位不符的原因)→ 这个租户关掉了它 → 没有服务这个 (租户, 目标) 的实例;没人声明这个能力时仍报空,不编提供者。逐条清单用 `registry.capability_bindings(capability)`。
 - **终端类能力要单独一条权限**:`server.terminal` / `server.exec` / `terminal.exec` 映射到 `servers.terminal`,不与 `changes.execute` 合并 —— 能点一次可撤销的变更不等于能在机器上开个 shell。判据同样只在 `engine/auth/keys.py` 的 `permission_for_tool` 一处。只读接入服务器(清单、进程、日志、端口)读的是 `changes.read`。
-- **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、`label`、实时 `webhook_configured()` 与 `config_hint`(三者都来自清单的 `source` 块),仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
+- **按来源取适配器**:`engine/ingest/source.py` 的 `source_adapter(source)` 负责单个来源分发;`source_catalog()` 统一返回已启用来源的 `source`、`label`、实时 `configured` 与 `config_hint`(前三个来自清单的 `source` 块,"配没配"要问适配器一次),仓库接入、信号入口和开通状态共用这一份目录。取不到适配器一律抛 `LookupError`,不返回默认实现。
 - **没有直连兜底**:`get_sensor()` 按 `issue.llm_analysis`、`get_fixer()` 按 `patch.generate` 解析,插件名不参与选择;租户与 binding 仍走注册表精确匹配。控制台循环按 `console.chat` 选择,缺失时错误也只点能力名。
 - **Webhook 来源**:`registry.webhook_adapter(source)` 按清单的 `source.name` 选适配器,读不到再落到实例属性;该实例必须声明 `webhook.receive`。来源重复直接报错。
 
@@ -377,7 +377,7 @@ Webhook 的字段名、事件名与验签方式都属于来源,不属于核心�
 
 - 清单里的一块 `source` 声明它是谁、产出什么、触发词是什么,见[来源声明](#来源声明);`binding` 是它的下游目标;
 - 注册表按来源找它(`registry.webhook_adapter(source)`),判据是清单声明;同一来源有两个提供者直接报错,不猜;
-- 适配器实现三个方法:`webhook_configured()`(密钥配没配)、`verify_webhook(headers, body)`(验签)、`parse_webhook(headers, body)`(投递 → 归一化事件);
+- 适配器实现三个方法:`webhook_configured()`(密钥配没配)、`verify_webhook(headers, body)`(验签)、`parse_webhook(headers, body)`(投递 → 归一化事件);进程外插件实现同样的方法名,协议层把原文的两个参数换回原始字节再交给它,见下面的「来源声明」与[来源适配器协议](../explanation/source-adapter-protocol.md);
 - 归一化事件只有一种说法,定义在 [engine/ingest/events.py](../../engine/ingest/events.py):`kind`(issue / comment / merge / ping)、`source`、`repo`、`number`、`merge_sha` 等。核心不认识任何一家的原始字段;
 - 入口只有一个:`POST /webhook/{source}`。新增来源不加路由分支:装上适配器,投递就有地方去;没装则回 503,不回落到"默认适配器"——把 GitLab 的投递交给 GitHub,比拒绝更糟。
 - `produces: signal` 的适配器实现 `parse_signals(headers, body) -> list[signal]`,入口按 `ref + occurrence` 逐条去重后入队;一条重复不拖累其余。内置的 [alertmanager 适配器](../../plugins/builtin/adapters/alertmanager/plugin.yaml)就是 signal 型,接 Caddy、云雀、Grafana 也照 alertmanager 适配器的形状写,核心一行不改。
@@ -407,7 +407,24 @@ source:
 
 进程外插件写不了实例属性,所以这几件事只能由清单回答——**一个 `endpoint` 插件因此也能声明自己是一个来源**,出现在来源目录里。实例属性(`source` / `mentions` / `produces`)只在清单没写时兜底;两边都写且不一致时加载期拒绝并指出是哪个字段。两处声明就是两处会漂移。
 
-声明通了,方法还没通:`webhook_configured()` / `verify_webhook()` / `parse_signals()` 仍打在 Python 实例上,进程外插件装上之后能被列出来、投递进来却调不通。调用面上 wire 的合同见[来源适配器协议](../explanation/source-adapter-protocol.md),落地项是[工作分解](../plan/wbs.md) 2.5。
+声明与方法现在都通到进程外。七件事各有一条 wire,复用既有的 `ExecuteTask`,任务名来自清单的 `tasks` 块,`metadata["source"]` 说明这是哪一件:
+
+| 核心要的 | wire 上的方法名 | 缺省任务名 |
+| --- | --- | --- |
+| 配了吗 | `status` | `source.status` |
+| 验签 | `verify` | 清单 `tasks.webhook.verify`,缺省 `webhook_verify` |
+| 产事件 | `receive` | 清单 `tasks.webhook.receive`,缺省 `webhook_receive` |
+| 产信号 | `signals` | 同上 |
+| 代码从哪来 | `workspace` | `source.workspace` |
+| 接着改哪个 PR | `read_pull` | `source.read_pull` |
+| 已有的议题 | `list_issues` | `source.list_issues` |
+
+形状与三处决定的理由见[来源适配器协议](../explanation/source-adapter-protocol.md) §4。两条要紧的:
+
+- **body 过 wire 是 base64 的原始字节**。验签对原始字节算 HMAC,先 JSON 化再解析回来已经不是同一串,验签会静默地永远失败;
+- **缺方法说得出"我不知道"**。远端回 `{"unsupported": true, "reason": ...}`,核心抛 `LookupError` 说同一句话——与进程内插件"没有这个方法"一个口径。
+
+核心侧唯一的调用面在 [engine/ingest/source.py](../../engine/ingest/source.py) 的七个 `*_of()` 函数里,调用方不必知道对面在哪个进程里。
 
 ## 效果声明
 

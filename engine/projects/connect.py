@@ -69,20 +69,23 @@ def normalize(source: str, full_name: str) -> tuple[str, str]:
     return source, full_name
 
 
-def known_source_catalog() -> list[dict]:
-    """能接的来源目录;注册表不可用时如实返回空目录。"""
+async def known_source_catalog() -> list[dict]:
+    """能接的来源目录;注册表不可用时如实返回空目录。
+
+    是协程:进程外的"配没配"只有对面知道,目录得问一次才答得出。
+    """
     from engine.ingest.source import source_catalog
 
     try:
-        return source_catalog()
+        return await source_catalog()
     except Exception:  # noqa: BLE001 - 注册表没起来 = 一个来源都没有
         logger.info("插件注册表没起来,当前没有可接入的来源")
         return []
 
 
-def known_sources() -> list[str]:
+async def known_sources() -> list[str]:
     """能接的来源标识 —— 由装着的适配器说,不由核心写死一张表。"""
-    return [str(item["source"]) for item in known_source_catalog()]
+    return [str(item["source"]) for item in await known_source_catalog()]
 
 
 async def connect(

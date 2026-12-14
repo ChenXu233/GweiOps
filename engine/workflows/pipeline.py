@@ -1378,11 +1378,10 @@ def reply_binding(payload: dict) -> str:
 
 async def read_pull(payload: dict, repo: str, number: int) -> dict[str, Any] | None:
     """问来源"这个编号的合并请求是什么":接着改它,就要知道它的分支与地址。"""
+    from engine.ingest.source import read_pull_of
+
     adapter = source_adapter(source_of(payload))
-    fn = getattr(adapter, "read_pull", None)
-    if fn is None:
-        raise LookupError(f"{type(adapter).__name__} 读不了合并请求")
-    return await fn(repo, number)
+    return await read_pull_of(adapter, repo, number)
 
 
 async def _already_commented(tenant: str, incident_id: str) -> bool:

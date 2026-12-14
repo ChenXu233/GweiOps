@@ -69,7 +69,7 @@ async def list_sources(request: Request) -> list[RepoSourceDTO]:
     require(request, "settings.read")
     return [
         RepoSourceDTO(source=str(item["source"]), label=str(item["label"]))
-        for item in known_source_catalog()
+        for item in await known_source_catalog()
     ]
 
 
@@ -90,10 +90,11 @@ async def connect_repo(
     from engine.projects.connect import ConnectError, connect, known_sources, sync_issues
 
     tenant, tenant_id = await _tenant(request, writing=True)
-    if source.lower() not in known_sources():
+    sources = await known_sources()
+    if source.lower() not in sources:
         raise HTTPException(
             status_code=422,
-            detail=f"没有 {source} 的适配器:能接的来源是 {', '.join(known_sources()) or '无'}",
+            detail=f"没有 {source} 的适配器:能接的来源是 {', '.join(sources) or '无'}",
         )
     full_name = f"{owner}/{name}"
     source = source.lower()
