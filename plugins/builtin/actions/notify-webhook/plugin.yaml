@@ -1,0 +1,30 @@
+name: notify-webhook
+version: 0.1.0
+type: action
+description: 撤销或转人工之后把通知发出去 —— 一个 URL,一次带超时的 POST
+class_name: NotifyWebhookAction
+
+# 核心在 `engine/incidents/notify.py` 里问这个能力;这里只是它一直缺的那个提供者。
+# 不是 effect:发一条消息改不了可撤销的外部状态,它不该进变更闸门。
+capabilities:
+  - notify.send
+
+tasks:
+  notify.send: send
+
+# 不针对任何下游目标,也不读库:通知里带的是事故自己的事实,核心已经整理好了。
+binding: ""
+data:
+  scopes: []
+
+# 默认装上,但"装上"不等于"配好了":地址空着时 health_check 是 false,
+# 核心那条路照旧如实给出"没有通道,只写进事故报告"。
+default_enabled: true
+
+scopes:
+  notify-webhook:
+    prefix: NOTIFY_WEBHOOK_
+    optional:
+      - webhook_url
+      - webhook_token
+      - timeout_s
