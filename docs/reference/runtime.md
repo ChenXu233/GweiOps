@@ -428,6 +428,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - `engine/llm/client.py` 经 LiteLLM 调用;重试 3 次,指数退避。
 - 向量走同一个 `llm` scope:`llm_embedding_model` 配了才调 LiteLLM 的 `aembedding`,没配时 `EmbeddingService` 抛 `EmbeddingUnavailable`——它不返回伪向量。模型给的维度与 `DIMENSION`(1536)不一致时在边界上拒收,不写进库等撞类型。
 - 判重有两档,结果里带 `method`:`vector` 是语义算的,`text` 是词面 Jaccard。向量取不到时安静退回 `text` 并如实标注,不冒充语义结论。`issues` 表不存向量:判重时现算一批,不为每条议题常备一列。
+- 判重在**感知那一步**:议题进 triage 时,平台先读同仓库已有的议题(最近 50 条,不含这一条),把它交给 sensor 一起判。结果在 `analysis.duplicate`:`is_duplicate` / `similar_issue_id` / `score` / `method`;没有对照物(库里还没同仓库的议题、读不到库)时是 `{"status": "skipped"}`,不是"不重复"——那两个字在没查过的时候不成立。真查出重复时,回评里会多一节「可能是重复议题」,写清与哪一条相似、分数与用的是哪一档。
 - 指标:`gwei_llm_calls_total{model}`、`gwei_llm_tokens_total{model}`、`gwei_llm_call_duration_seconds{model}`。
 - AgentSession 的 state 记录 `llm_tokens`,作为计费聚合源。
 - 真实 LLM 响应的 `total_tokens` 同时按调用租户写入 `quota_usage`,资源为 `llm.tokens.<model>`(超长模型名用稳定哈希);禁用模型的模拟结果不计费。计量写入失败计入 `gwei_llm_metering_errors_total`,不冒充已持久化。
