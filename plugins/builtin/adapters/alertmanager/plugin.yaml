@@ -4,14 +4,18 @@ type: adapter
 class_name: AlertmanagerAdapter
 description: 把 Alertmanager 的告警翻译成信号;一条 firing 告警就是一个信号
 
-# 产出信号而不是事件:入口按 produces = "signal" 走事故管线,不走 issue/comment/merge 那三条。
+# 来源声明。告警不接评论触发,mentions 留空;produces 是 signal —— 入口按它走事
+# 故管线,不走 issue/comment/merge 那三条。
+source:
+  name: alertmanager
+  label: Alertmanager
+  produces: signal
+  mentions: []
+  config_hint: ALERTMANAGER_WEBHOOK_TOKEN
+
 capabilities:
   - webhook.receive
   - webhook.verify
-
-config:
-  optional:
-    - ALERTMANAGER_WEBHOOK_TOKEN
 
 # 预留位:告警类来源后续实现。这个适配器同时是"接一个告警系统"的样板,
 # 照它写 Caddy / 云雀 / Grafana 的适配器,核心不需要改。

@@ -46,13 +46,15 @@ def main() -> int:
                 "required": required,
             }
         )
+    # 键名照清单的词法写:`apiVersion` 与 `requires.core`。写成 snake_case 时
+    # 加载器不认识,会静默落回 v2,而文件看上去声明了 v3。
     bundle = {
         "name": "saas-bundle",
         "version": "1.0.0",
         "type": "bundle",
         "description": "SaaS 实例的经营面:注册开通、套餐、计费、托管目录、运营台",
-        "api_version": 3,
-        "requires_core": ">=0.1.0 <0.2.0",
+        "apiVersion": "v3",
+        "requires": {"core": ">=0.1.0 <0.2.0"},
         "children": children,
         # 经营面属于托管实例:自建实例装上引擎不该自动长出账单。
         "default_enabled": False,

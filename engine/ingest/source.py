@@ -5,13 +5,18 @@
 适配器要能被 `POST /webhook/{source}` 接进来、被工作流当成"这条投递来自谁"来用,
 必须给出下面这几样:
 
-| 名字 | 核心拿它做什么 |
-| --- | --- |
-| `source` | `/webhook/<source>` 按它分发;回评按同名 binding 解析效果提供者 |
-| `mentions` | 这个来源上人叫平台用的触发词(CNB 上是 `@CodeBuddy`,不是 `@gwei`) |
-| `webhook_configured()` / `verify_webhook()` / `parse_webhook()` | 验签与归一化 |
-| `workspace_source(repo)` | 把哪份代码、哪条分支放进工作区 |
-| `list_issues(repo)` | 接进来的那一刻,这个仓库上已经有哪些议题(可选能力) |
+| 名字 | 核心拿它做什么 | 在哪声明 |
+| --- | --- | --- |
+| `source` | `/webhook/<source>` 按它分发;回评按同名 binding 解析效果提供者 | 清单 `source` 块 |
+| `mentions` | 这个来源上人叫平台用的触发词(CNB 上是 `@CodeBuddy`,不是 `@gwei`) | 清单 `source` 块 |
+| `produces` | 产出归一化事件还是信号 | 清单 `source` 块 |
+| `webhook_configured()` / `verify_webhook()` / `parse_webhook()` | 验签与归一化 | 插件实现 |
+| `workspace_source(repo)` | 把哪份代码、哪条分支放进工作区 | 插件实现 |
+| `list_issues(repo)` | 接进来的那一刻,这个仓库上已经有哪些议题(可选能力) | 插件实现 |
+
+前三行是**声明**,落在清单里:控制台在对面进程没起来时也要讲得清它是什么,
+加载期也才能校验。实例属性(`source` / `mentions` / `produces`)只在清单没写时
+兜底;两处都写且不一致时加载期拒绝(见 `plugin_manager/manifest.py`)。
 
 `list_issues` 是**可选**的:不声明就是"这个来源列不出来",入口照原样说"列不了",
 不去猜、不兜底。声明了就要一次返回本页的所有议题,由 `since` 给出下一页的继续点
@@ -25,7 +30,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # 只为注解:运行期按需导入,免得来源契约依赖插件管理器
+    from engine.plugin_manager.manifest import SourceDecl
 
 # 一条评论要平台动起来,得有人用这些词叫它。空元组 = 这个来源不接评论触发。
 DEFAULT_MENTIONS: tuple[str, ...] = ()
@@ -92,14 +100,28 @@ def source_adapter(source: str) -> Any:
     return adapter
 
 
+def declaration_of(adapter: Any) -> "SourceDecl | None":
+    """这个适配器声明的来源。清单是唯一声明源,实例属性只在清单没写时兜底。
+
+    注册表不认识这个实例时(单测里手工构造的替身),退回到实例属性:兜底那一半
+    服务"还没搬进清单"的插件,不给它编一个来源名。
+    """
+    from engine.plugin_manager import registry
+
+    try:
+        return registry.source_decl(adapter)
+    except Exception:  # noqa: BLE001 - 注册表没起来:按实例属性兜底,不编造声明
+        return None
+
+
 def source_catalog() -> list[dict[str, Any]]:
     """已启用来源的实时目录:标识、显示名、配置状态与缺项提示。"""
     from engine.plugin_manager import registry
 
     out: list[dict[str, Any]] = []
     for adapter in registry.webhook_adapters():
-        source = str(getattr(adapter, "source", "") or "")
-        if not source:
+        decl = declaration_of(adapter)
+        if decl is None:
             continue
         try:
             configured = bool(adapter.webhook_configured())
@@ -107,21 +129,38 @@ def source_catalog() -> list[dict[str, Any]]:
             configured = False
         out.append(
             {
-                "source": source,
-                "label": str(getattr(adapter, "source_label", "") or source),
+                "source": decl.name,
+                "label": decl.display_label,
                 "configured": configured,
-                "config_hint": str(
-                    getattr(adapter, "config_hint", "") or f"{source.upper()}_WEBHOOK_SECRET"
-                ),
+                "config_hint": decl.config_hint or f"{decl.name.upper()}_WEBHOOK_SECRET",
             }
         )
     return sorted(out, key=lambda item: item["source"])
 
 
 def mentions_of(adapter: Any) -> tuple[str, ...]:
-    """适配器声明的触发词。没声明就是"这个来源不接评论触发",不继承别人的名字。"""
+    """来源声明的触发词。没声明就是"这个来源不接评论触发",不继承别人的名字。"""
+    decl = declaration_of(adapter)
+    if decl is not None:
+        return decl.mentions
     raw = getattr(adapter, "mentions", DEFAULT_MENTIONS) or ()
     return tuple(str(item).lower() for item in raw if str(item).strip())
+
+
+def produces_of(adapter: Any) -> str:
+    """这个来源产出的是归一化事件还是信号。声明在清单,入口按它分派。"""
+    decl = declaration_of(adapter)
+    if decl is not None:
+        return decl.produces
+    return str(getattr(adapter, "produces", "event") or "event")
+
+
+def config_hint_of(adapter: Any, source: str) -> str:
+    """没配密钥时告诉人该去填哪个环境变量。核心不维护来源清单。"""
+    decl = declaration_of(adapter)
+    if decl is not None and decl.config_hint:
+        return decl.config_hint
+    return str(getattr(adapter, "config_hint", "") or f"{source.upper()}_WEBHOOK_SECRET")
 
 
 def mentions_prompt(adapter: Any, body: str) -> bool:
@@ -149,9 +188,12 @@ __all__ = [
     "DEFAULT_MENTIONS",
     "IssuePage",
     "IssueRef",
+    "config_hint_of",
+    "declaration_of",
     "list_issues_of",
     "mentions_of",
     "mentions_prompt",
+    "produces_of",
     "source_adapter",
     "source_catalog",
     "workspace_source_of",

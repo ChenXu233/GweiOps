@@ -3,6 +3,9 @@
 
 清单是插件与平台之间的唯一契约:名称、类型、事件订阅、能力(含覆盖优先级
 与任务名映射)、Hook 订阅与发布。加载期全部校验,坏清单拒绝注册。
+
+清单里出现不认识的顶层键同样拒绝:写错的 `source:` 被静默丢掉时,插件装得上、
+页面上显示启用、投递却永远进不来——那种状态比没装更费解。
 """
 
 from dataclasses import dataclass, field
@@ -14,6 +17,10 @@ import yaml
 
 from .base import PluginType
 from .slots import known_slot, slot_hint
+
+# 来源名的词法只有一份:与信号归一化用同一个正则。写两份不一致的正则,同一个
+# 名字会先在清单里通过、再到入队那一步被拒。
+from engine.ingest.signal import SOURCE_NAME as SOURCE_NAME_FULL
 
 HOOK_MODES = ("observe", "transform", "veto")
 HOOK_FAILURE_MODES = ("fail_open", "fail_closed")
@@ -86,6 +93,68 @@ class ScheduleDecl:
 
     capability: str
     every_s: int
+
+
+@dataclass(frozen=True)
+class SourceDecl:
+    """一个来源的声明:它是谁、产出什么、触发词是什么。
+
+    与效果声明同形——声明在清单,执行在插件,核心在加载期解释。声明权在清单的
+    理由是控制台:对面进程没起来时,页面也要讲得清它是什么。
+
+    同名实例属性(`source` / `mentions` / `produces`)不再各说一套:清单写了就以
+    清单为准,实例属性只在清单没写时兜底。两处都写且不一致时加载期拒绝——两处
+    声明就是两处会漂移。
+    """
+
+    name: str
+    label: str = ""
+    produces: str = "event"  # event | signal
+    mentions: tuple[str, ...] = ()
+    config_hint: str = ""
+
+    @property
+    def display_label(self) -> str:
+        """页面上给人看的名字。没写就用来源名,不编一个更好看的。"""
+        return self.label or self.name
+
+
+SOURCE_PRODUCES = ("event", "signal")
+SOURCE_KEYS = frozenset({"name", "label", "produces", "mentions", "config_hint"})
+# 清单能声明的顶层键。不在这里的一律拒绝——静默忽略比报错贵得多。
+MANIFEST_KEYS = frozenset(
+    {
+        "apiVersion",
+        "name",
+        "version",
+        "type",
+        "description",
+        "class_name",
+        "endpoint",
+        "binding",
+        "bindings",
+        "tenant",
+        "default_enabled",
+        "deployments",
+        "triggers",
+        "capabilities",
+        "capabilities_priority",
+        "tasks",
+        "hooks",
+        "ui",
+        "effects",
+        "scopes",
+        "data",
+        "requires",
+        "permission_ceiling",
+        "permissions",
+        "children",
+        "exports",
+        "setup",
+        "workflows",
+        "source",
+    }
+)
 
 
 @dataclass
@@ -209,6 +278,8 @@ class Manifest:
     exports: dict[str, tuple[str, ...]] = field(default_factory=dict)
     setup: dict[str, Any] = field(default_factory=dict)
     workflows: dict[str, Any] = field(default_factory=dict)
+    # 这块清单声明自己是一个来源:`/webhook/<name>` 按它分发。
+    source: SourceDecl | None = None
 
     @property
     def release(self) -> str:
@@ -238,6 +309,12 @@ class Manifest:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             raise ManifestError(f"{path}: 清单必须是 YAML 映射")
+        unknown = sorted(str(key) for key in raw if str(key) not in MANIFEST_KEYS)
+        if unknown:
+            raise ManifestError(
+                f"{path}: 清单里有核心不认识的顶层键:{', '.join(unknown)}。"
+                "写错的声明会被静默丢掉,插件装得上却不起作用,所以在加载期就拒"
+            )
 
         for key in ("name", "version", "type", "description"):
             if not raw.get(key):
@@ -346,6 +423,7 @@ class Manifest:
 
         effects = _parse_effects(path, raw.get("effects") or {})
         scopes = _parse_scopes(path, raw.get("scopes") or {})
+        source = _parse_source(path, raw.get("source"), list(raw.get("capabilities") or []))
         data_scopes = _parse_data_scopes(path, raw.get("data") or {})
         schedules = _parse_schedules(
             path, list(raw.get("triggers") or []), list(raw.get("capabilities") or [])
@@ -413,6 +491,7 @@ class Manifest:
             exports=exports,
             setup=setup,
             workflows=raw.get("workflows") or {},
+            source=source,
         )
 
 
@@ -552,6 +631,118 @@ def _parse_schedules(
 
         out.append(ScheduleDecl(capability=capability, every_s=seconds))
     return tuple(out)
+
+
+def _parse_source(path: Path, raw: Any, capabilities: list[str]) -> "SourceDecl | None":
+    """解析 `source` 块,并把"声明了 webhook.receive 却没有来源 / 反过来"判掉。
+
+    两条判据说的都是同一件事:装上了却接不上,比没装更费解——页面上它明明是启用的。
+    """
+    has_receive = "webhook.receive" in capabilities
+    if raw is None:
+        if has_receive:
+            raise ManifestError(
+                f"{path}: 声明了 webhook.receive 却没有 source 块。"
+                "只声明能力的话,核心不知道 /webhook/<哪个来源> 该交给它——"
+                "装上却接不上,比没装更费解"
+            )
+        return None
+    if not isinstance(raw, dict):
+        raise ManifestError(f"{path}: source 必须是映射")
+    unknown = sorted(str(key) for key in raw if str(key) not in SOURCE_KEYS)
+    if unknown:
+        raise ManifestError(
+            f"{path}: source 块里有不认识的键:{', '.join(unknown)};"
+            f"可选:{', '.join(sorted(SOURCE_KEYS))}"
+        )
+    if not has_receive:
+        raise ManifestError(
+            f"{path}: 声明了 source 块却没有 webhook.receive 能力;"
+            "没有这个能力,核心里取不到它,投递也就没有地方去"
+        )
+
+    name = str(raw.get("name") or "").strip()
+    if not name:
+        raise ManifestError(f"{path}: source 缺少 name")
+    if not SOURCE_NAME_FULL.match(name):
+        raise ManifestError(
+            f"{path}: source.name 不合规:{name!r}(小写字母、数字与 . _ -,最长 64)"
+        )
+
+    produces = str(raw.get("produces") or "event").strip()
+    if produces not in SOURCE_PRODUCES:
+        raise ManifestError(
+            f"{path}: source.produces 只能是 {' / '.join(SOURCE_PRODUCES)},{produces!r} 不认识"
+        )
+
+    mentions_raw = raw.get("mentions")
+    if mentions_raw is None:
+        mentions: tuple[str, ...] = ()
+    elif not isinstance(mentions_raw, list) or not all(
+        isinstance(item, str) and item.strip() for item in mentions_raw
+    ):
+        raise ManifestError(f"{path}: source.mentions 必须是非空字符串列表")
+    else:
+        mentions = tuple(dict.fromkeys(item.strip().lower() for item in mentions_raw))
+
+    return SourceDecl(
+        name=name,
+        label=str(raw.get("label") or "").strip(),
+        produces=produces,
+        mentions=mentions,
+        config_hint=str(raw.get("config_hint") or "").strip(),
+    )
+
+
+def check_source_conflict(manifest: Manifest, others: list[Manifest]) -> None:
+    """同一个来源名只能有一个声明方。
+
+    运行期 `webhook_adapter()` 也会拒"拒绝猜一个",但那时投递已经到了门口;
+    发现阶段就该让人看到冲突,而不是等第一条投递进来才炸。
+    """
+    if manifest.source is None:
+        return
+    for other in others:
+        if other.name == manifest.name or other.source is None:
+            continue
+        if other.source.name == manifest.source.name:
+            raise ManifestError(
+                f"{manifest.name}: 来源名 {manifest.source.name!r} 已被 {other.name} 声明;"
+                "一个来源只能有一个适配器"
+            )
+
+
+def check_source_agreement(label: str, manifest: Manifest, instance: Any) -> None:
+    """清单与实例属性不许同时说两种话。
+
+    清单是唯一声明源,实例属性只在清单没写时兜底。两边都写且不一致时——同一个
+    来源名、同一组触发词、同一种产出——只能有一个是真的,而核心不该替人裁决。
+    """
+    if manifest.source is None:
+        return
+    decl = manifest.source
+    actual = getattr(instance, "source", "") or ""
+    if actual and str(actual) != decl.name:
+        raise ManifestError(
+            f"{label}: source.name 是 {decl.name!r},但插件的 source 属性说 {actual!r};"
+            "两处声明会漂移,只留一处"
+        )
+    declared_mentions = getattr(instance, "mentions", None)
+    if declared_mentions is not None and decl.mentions:
+        normalized = tuple(
+            dict.fromkeys(str(item).strip().lower() for item in declared_mentions if str(item).strip())
+        )
+        if normalized != decl.mentions:
+            raise ManifestError(
+                f"{label}: source.mentions 是 {list(decl.mentions)},"
+                f"但插件的 mentions 属性说 {list(normalized)};只留一处"
+            )
+    produces = getattr(instance, "produces", "") or ""
+    if produces and str(produces) != decl.produces:
+        raise ManifestError(
+            f"{label}: source.produces 是 {decl.produces!r},"
+            f"但插件的 produces 属性说 {produces!r};只留一处"
+        )
 
 
 def _parse_scopes(path: Path, raw: Any) -> dict[str, ScopeDecl]:
