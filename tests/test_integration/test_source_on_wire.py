@@ -165,6 +165,28 @@ class GiteaPlugin:
         )
 
 
+class InProcessAdapter:
+    """进程内装法的样板:代码在本仓库里,实例是 import 出来的。
+
+    只为实现"同一份清单两边读到的声明一致"这条判据而存在,不做事。
+    """
+
+    async def on_startup(self):
+        pass
+
+    async def on_shutdown(self):
+        pass
+
+    async def health_check(self):
+        return True
+
+    async def handle_event(self, event, data):
+        return {}
+
+    async def execute_task(self, task, params):
+        return {}
+
+
 def _serve(plugin):
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
     plugin_pb2_grpc.add_PluginServiceServicer_to_server(build_servicer(plugin), server)
@@ -366,3 +388,86 @@ def test_body_on_the_wire_is_the_original_bytes(caddy, monkeypatch):
     assert json.dumps(json.loads(raw), separators=(",", ":")).encode() != raw
     assert plugin is not None
     assert b"\xe8\xaf\x81" in raw  # 中文按 UTF-8 原样过去,不是转义过的
+
+
+def test_one_manifest_reads_the_same_in_process_and_out_of_process(tmp_path, monkeypatch):
+    """2.6 那条判据:同一份来源声明,两种装法各读一次,核心读到的逐字相同。
+
+    「进程内与进程外走同一条判据」不是靠人记着,而是靠这两次读取落在同一个
+    函数上:声明只从清单来,与实例在哪里跑无关。
+    """
+    from engine.ingest.source import (
+        config_hint_of,
+        declaration_of,
+        mentions_of,
+        produces_of,
+    )
+    from engine.plugin_manager import registry as global_registry
+
+    # 声明由注册表解释,所以要让核心问的是本次这一个:替身实例没有清单可读
+    monkeypatch.setattr(global_registry, "source_decl", lambda instance: _decl_of(instance))
+
+    decl_yaml = """\
+source:
+  name: caddy
+  label: Caddy
+  produces: signal
+  mentions: ["@Caddy"]
+  config_hint: CADDY_WEBHOOK_TOKEN
+capabilities: [webhook.receive, webhook.verify]
+"""
+
+    builtin = tmp_path / "builtin" / "caddy"
+    builtin.mkdir(parents=True)
+    (builtin / "plugin.py").write_text(
+        "from tests.test_integration.test_source_on_wire import InProcessAdapter as CaddyAdapter\n",
+        encoding="utf-8",
+    )
+    (builtin / "plugin.yaml").write_text(
+        "name: caddy-adapter\nversion: 0.1.0\ntype: adapter\n"
+        "description: d\nclass_name: CaddyAdapter\n" + decl_yaml,
+        encoding="utf-8",
+    )
+
+    extra = tmp_path / "extra" / "caddy-adapter"
+    extra.mkdir(parents=True)
+    (extra / "plugin.yaml").write_text(
+        "name: caddy-adapter\nversion: 0.1.0\ntype: adapter\n"
+        "description: d\nendpoint: 127.0.0.1:59997\n" + decl_yaml,
+        encoding="utf-8",
+    )
+
+    known: list[PluginRegistry] = []
+
+    def _decl_of(instance):
+        for candidate in known:
+            decl = candidate.source_decl(instance)
+            if decl is not None:
+                return decl
+        return None
+
+    def read(root: str, dirs: tuple[str, ...]):
+        registry = PluginRegistry()
+        registry.discover(
+            builtin_dir=tmp_path / "builtin" if root == "in" else tmp_path / "empty-builtin",
+            extra_dirs=list(dirs),
+        )
+        known.append(registry)
+        adapter = registry.webhook_adapter("caddy")
+        assert adapter is not None
+        return (
+            declaration_of(adapter),
+            mentions_of(adapter),
+            produces_of(adapter),
+            config_hint_of(adapter, "caddy"),
+        )
+
+    (tmp_path / "empty-builtin").mkdir()
+    inside = read("in", ())
+    outside = read("out", (str(tmp_path / "extra"),))
+
+    assert inside == outside
+    decl = inside[0]
+    assert (decl.name, decl.display_label, decl.produces) == ("caddy", "Caddy", "signal")
+    assert inside[1] == ("@caddy",)
+    assert inside[3] == "CADDY_WEBHOOK_TOKEN"
