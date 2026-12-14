@@ -10,9 +10,9 @@
 
 两侧的入口各一处:核心这侧是 [engine/harness/sandbox.py](../../engine/harness/sandbox.py) 的五个 `*_of()` 函数,插件那侧是 `grpc_server.py` 里把 wire 参数换回实参那一段。调用方不必知道对面在哪个进程里跑。
 
-## 2 曾经缺的是什么
+## 2 这份合同回答什么
 
-这张表留着当判据用:第三列全部是"能",走法见 §4。
+八件事核心都要问一个执行面。这张表留着当判据用:第三列全部是"能",走法见 §4。
 
 | 问什么 | 在哪问 | 进程外能答吗 |
 | --- | --- | --- |
@@ -25,9 +25,9 @@
 | `fetch(handle, paths)` | `run_harness` | 能 |
 | `entries(handle)` | `run_harness` | 能 |
 
-**曾经的问题**:`engine/harness/sandbox.py` 里是一段 `if kind == "local" / "ssh" / "cnb"` 的硬枚举,`cnb_sandbox.py` 707 行在核心里,`Settings` 里 7 个 `sandbox_cnb_*` 字段。要接一个执行面只有两条路:改核心,或者把核心里的 CNB 代码复制一份改成自己那家。这条路对第三方进程外插件根本不通——`GrpcPluginProxy` 只抄了清单的 `binding` 与 `tenant`,五个动作一个都调不到。
+**没有这份合同时会怎样**:执行面只能是一个 `if kind == "local" / "ssh" / "cnb"` 的硬枚举,每接一家就得改核心;`Settings` 里跟着长出一串 `sandbox_*` 字段;第三方进程外插件没有路——`GrpcPluginProxy` 只抄了清单的 `binding` 与 `tenant`,五个动作一个都调不到。
 
-这一条改的是执行面,它不改产品外形:入口仍是 `SANDBOX=<名字>`,报告里仍是 `sandbox: {provider, id, url}`。
+它不改产品外形:入口仍是 `SANDBOX=<名字>`,报告里仍是 `sandbox: {provider, id, url}`。
 
 ## 3 声明:清单里一块 `sandbox`
 
@@ -86,7 +86,7 @@ class MySandbox:
 
 ## 5 进程外的三件代价,说清楚
 
-1. **字节多过一次 base64**。这一场的目录树与改动包进 `prepare` / 出来 `fetch` 各一次编码。小仓库无所谓;`blobs.MAX_ARCHIVE_BYTES` 那一档(128 MB)的仓库过 base64 是 170 MB 的 JSON,这条路不该走——大载荷要用对象存储(见 [Harness 执行层](harness-execution-layer.md) §3.2)。
+1. **字节多过一次 base64**。这一场的目录树与改动包进 `prepare` / 出来 `fetch` 各一次编码。小仓库无所谓;`blobs.MAX_ARCHIVE_BYTES` 那一档(128 MB)的仓库过 base64 是 170 MB 的 JSON,这条路不该走——大载荷要用对象存储(见 [Harness 执行层](harness-execution-layer.md) §3.2)。内置的两个包都在进程内,不走这条。
 2. **每一场多几次 RTT**。五个动作各是一次 `ExecuteTask`;`prepare` / `handshake` / `fetch` / `entries` 用 `PLUGINS_GRPC_TIMEOUT_S` 的既有超时。`invoke` 例外:一次 harness 运行可能就是半小时(默认 `harness_timeout_s` 1800),所以它的 RPC 超时是这一场的预算加一点余量——用 10 秒去等一场构建,等到的永远是一个超时。
 3. **插件进程挂了 = 这个沙箱挂了**。`build_from_settings()` 找不到它就说「认不出这个沙箱」并列出可选的名字,不悄悄回落到 `local`——**回落等于让人以为隔离还在**。
 
@@ -113,4 +113,4 @@ class MySandbox:
 1. 一个 `endpoint` 插件按 §3 声明 `sandbox`,装上后在 `sandbox_catalog()` 里;五个动作经 `*_of()` 走通,原始字节过 wire 后逐字节相同。(`tests/test_integration/test_sandbox_plugin.py`)
 2. `sandbox.provide` 却没有 `sandbox` 块、反过来、写错的键、不合规的名字、两个清单抢同一个名字、清单与实例属性不一致:都在加载期被拒,各有自己的错误消息。(同一份用例。)
 3. `SANDBOX=<name>` 按名字找装着的那一个;认不出的名字把可选的名字列出来,不回落 `local`;`local` 永远在名单里。(同一份用例。)
-4. `engine/` 里没有一行 `CnbSandbox` / `cnb_sandbox`:搬出去之后核心不认识任何一家执行面。(同一份用例的最后一条。)
+4. `engine/` 里没有一行 `CnbSandbox` / `cnb_sandbox`:核心不认识任何一家执行面。(同一份用例的最后一条。)

@@ -2,7 +2,7 @@
 """CNB 托管执行面 —— 一个 `sandbox.provide` 的官方包。
 
 核心只留 `local`;`SANDBOX=cnb` 按名字解析到这里。声明在清单(`sandbox.name: cnb`),
-参数在配置 scope(`SANDBOX_CNB_*`),五个动作在 `cnb.py`。
+参数在配置 scope(`sandbox-cnb`,`GWEI_SANDBOX_CNB_*`),五个动作在 `cnb.py`。
 
 配置先看核心 `configure()` 推过来的那一份;没推过时退回配置表(单测与独立调试
 不经注册表,也能自己把值读出来——与 `notify-webhook` 同一个口径)。
