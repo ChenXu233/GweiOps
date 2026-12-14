@@ -12,9 +12,9 @@ sandbox:
 capabilities:
   - sandbox.provide
 
-# 默认不装上:要用 ssh 会话的部署把 SANDBOX 设成 ssh,并用 PLUGINS_ENABLED
-# 点名它,或把这里改成 true。没配 `SANDBOX_SSH_TARGET` 时 health_check 是 false。
-default_enabled: false
+# 默认装上:它替换的是从前长在核心里的那个 `ssh` 沙箱。
+# "装上"不等于"配好了":没配 `GWEI_SANDBOX_SSH_TARGET` 时 health_check 是 false。
+default_enabled: true
 
 scopes:
   sandbox-ssh:

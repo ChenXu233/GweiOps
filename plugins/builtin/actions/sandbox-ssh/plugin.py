@@ -47,7 +47,10 @@ class SandboxSshPlugin(PluginBase):
         return None
 
     async def health_check(self) -> bool:
+        """配了目标才算能用。没配不是"坏了",是这个部署不用它。"""
         try:
+            if not self._settings().target.strip():
+                return False
             self.session()
         except SandboxError:
             return False

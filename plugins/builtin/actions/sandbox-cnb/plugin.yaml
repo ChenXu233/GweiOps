@@ -13,9 +13,9 @@ sandbox:
 capabilities:
   - sandbox.provide
 
-# 默认不装上:要用 CNB 托管执行面的部署把 SANDBOX 设成 cnb 并用 PLUGINS_ENABLED
-# 点名它,或把这里改成 true。没配 `SANDBOX_CNB_REPO` 时 health_check 是 false。
-default_enabled: false
+# 默认装上:它替换的是从前长在核心里的那个 `cnb` 沙箱,升级不该换个名字就没了。
+# "装上"不等于"配好了":没配 `GWEI_SANDBOX_CNB_REPO` 时 health_check 是 false。
+default_enabled: true
 
 scopes:
   sandbox-cnb:

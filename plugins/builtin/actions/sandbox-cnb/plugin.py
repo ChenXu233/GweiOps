@@ -81,7 +81,10 @@ class SandboxCnbPlugin(PluginBase):
         return None
 
     async def health_check(self) -> bool:
+        """配了仓库、并且拿得到令牌才算能用。没配不是"坏了",是这个部署不用它。"""
         try:
+            if not self._settings().cnb_repo.strip():
+                return False
             self.provider()
         except SandboxError:
             return False
