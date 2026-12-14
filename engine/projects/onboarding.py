@@ -24,11 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from engine.db.models import ChangeEvent, Issue, Project
 
 
-def _source_catalog() -> list[dict]:
+async def _source_catalog() -> list[dict]:
     """已启用适配器声明的来源、实时配置状态与缺项提示。"""
     from engine.projects.connect import known_source_catalog
 
-    return known_source_catalog()
+    return await known_source_catalog()
 
 
 async def onboarding_status(
@@ -72,7 +72,7 @@ async def onboarding_status(
         or 0
     )
 
-    catalog = _source_catalog()
+    catalog = await _source_catalog()
     configured = {str(item["source"]) for item in catalog if item.get("configured")}
     sources_ready = bool(configured)
     pending = [

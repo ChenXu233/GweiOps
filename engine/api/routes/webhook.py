@@ -21,8 +21,12 @@ from engine.plugin_manager import registry
 from engine.ingest.source import (
     config_hint_of,
     mentions_prompt,
+    parse_signals_of,
+    parse_webhook_of,
     produces_of,
     source_adapter,
+    verify_webhook_of,
+    webhook_configured_of,
 )
 from engine.shared.cache import WEBHOOK_DEDUP_TTL_S, dedup_once
 from engine.shared.config import config
@@ -78,6 +82,15 @@ def _delivery_id(headers: dict, body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()[:16]
 
 
+async def _configured(adapter, source: str) -> bool:
+    """对面配齐了没有。问不到(进程外插件没起来)按"没配"处理:收不了就是收不了。"""
+    try:
+        return await webhook_configured_of(adapter)
+    except Exception as exc:  # noqa: BLE001 - 答不上就是现在收不了投递
+        logger.info("webhook adapter %s 答不上配置状态:%s", source, exc)
+        return False
+
+
 async def _handle_source_event(source: str, request: Request) -> dict:
     """一个来源的 Webhook:验签、归一化、去重、入队。"""
     try:
@@ -86,14 +99,14 @@ async def _handle_source_event(source: str, request: Request) -> dict:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     # 人可能刚在页面上填完密钥:启动时读的是快照,再读一次,不用重启。
-    if not adapter.webhook_configured():
+    if not await _configured(adapter, source):
         try:
             await adapter.on_startup()
         except Exception:  # noqa: BLE001 - 还是配不全就按"没配"拒收,不在这里炸
             logger.info("webhook adapter %s still unconfigured after reload", source)
 
     # 没配密钥就是不设防:这个端点会起工作流(容器、模型、PR),不能默认敞开。
-    if not adapter.webhook_configured():
+    if not await _configured(adapter, source):
         hint = config_hint_of(adapter, source)
         raise HTTPException(
             status_code=503,
@@ -102,15 +115,27 @@ async def _handle_source_event(source: str, request: Request) -> dict:
 
     body = await request.body()
     headers = dict(request.headers)
-    if not adapter.verify_webhook(headers, body):
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+    try:
+        verified, reason = await verify_webhook_of(adapter, headers, body)
+    except Exception as exc:  # noqa: BLE001 - 问不到对面就收不了投递,不能当成"验过了"
+        raise HTTPException(
+            status_code=503,
+            detail=f"{source} 的适配器此刻答不上验签:{exc}",
+        ) from exc
+    if not verified:
+        raise HTTPException(status_code=401, detail=reason or "Invalid webhook signature")
 
     # 适配器可以产出信号,而不是"issue/comment/merge"那种事件:告警类来源走这条路,
     # 和 GitHub 类来源共用同一个入口、同一套验签与去重。
     if produces_of(adapter) == "signal":
         return await _enqueue_signals(source, adapter, headers, body)
 
-    event = adapter.parse_webhook(headers, body)
+    try:
+        event = await parse_webhook_of(adapter, headers, body)
+    except LookupError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - 解析失败是 400,不是 500
+        raise HTTPException(status_code=400, detail=f"{source} 投递解析失败: {exc}") from exc
     if event is None:
         return {"status": "ignored", "message": "Unsupported or filtered event"}
 
@@ -227,7 +252,9 @@ async def _enqueue_workflow(prefix: str, workflow, delivery_id: str, payload: di
 async def _enqueue_signals(source: str, adapter, headers: dict, body: bytes) -> dict:
     """一次投递里的若干条信号:各自去重、各自入队,一条重复不拖累其余。"""
     try:
-        signals = adapter.parse_signals(headers, body)
+        signals = await parse_signals_of(adapter, headers, body)
+    except LookupError as exc:
+        raise HTTPException(status_code=501, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 - 解析失败是 400,不是 500
         raise HTTPException(
             status_code=400, detail=f"{source} 投递解析失败: {exc}"

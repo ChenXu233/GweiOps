@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -338,7 +339,7 @@ capabilities: [webhook.receive]
         monkeypatch.setattr(global_registry, "webhook_adapters", registry.webhook_adapters)
         monkeypatch.setattr(global_registry, "source_decl", registry.source_decl)
 
-        catalog = source_mod.source_catalog()
+        catalog = asyncio.run(source_mod.source_catalog())
         assert [item["source"] for item in catalog] == ["caddy"]
         assert catalog[0]["label"] == "Caddy"
         assert catalog[0]["config_hint"] == "CADDY_WEBHOOK_TOKEN"

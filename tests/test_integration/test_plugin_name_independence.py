@@ -136,8 +136,8 @@ def test_a_new_source_flows_into_connection_api_and_onboarding(monkeypatch):
     monkeypatch.setattr(registry, "webhook_adapters", lambda: [adapter])
     monkeypatch.setattr(repo_routes, "require", lambda *args, **kwargs: None)
 
-    catalog = known_source_catalog()
-    assert known_sources() == ["gitea"]
+    catalog = asyncio.run(known_source_catalog())
+    assert asyncio.run(known_sources()) == ["gitea"]
     assert catalog == [
         {
             "source": "gitea",

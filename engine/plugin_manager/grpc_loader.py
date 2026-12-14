@@ -51,6 +51,18 @@ DEFAULT_TIMEOUT_S = 10.0
 # (可以照原样重试),而不是 unknown(要人去核)。
 NOT_APPLIED = "not_applied"
 
+# 来源七方法 → (关联的能力名, 缺省任务名)。有能力的按清单 `tasks` 映射,
+# 没有的是约定的字面任务名。形状见 `engine/ingest/source.py`。
+SOURCE_TASKS: dict[str, tuple[str, str]] = {
+    "status": ("", "source.status"),
+    "verify": ("webhook.verify", "webhook_verify"),
+    "receive": ("webhook.receive", "webhook_receive"),
+    "signals": ("webhook.receive", "webhook_receive"),
+    "workspace": ("", "source.workspace"),
+    "read_pull": ("", "source.read_pull"),
+    "list_issues": ("", "source.list_issues"),
+}
+
 
 class GrpcPluginError(RuntimeError):
     """远端插件调用失败。"""
@@ -244,6 +256,34 @@ class GrpcPluginProxy(PluginBase):
         )
         facts = raw.get("facts") if isinstance(raw.get("facts"), dict) else {}
         return bool(raw.get("ok")), dict(facts)
+
+    # -- 来源方法:与进程内适配器同名同语义 ---------------------------
+
+    async def source_call(self, method: str, params: dict) -> dict:
+        """来源七方法之一。与能力调用同为 ExecuteTask,靠 metadata["source"] 区分。
+
+        参数与返回值形状在 `engine/ingest/source.py` 的「进程外」一节,核心那边
+        只认那几种:两个方向都不解释对方的字段名。
+
+        任务名只作标签(远端按 metadata 分派),但仍按清单的 `tasks` 映射走一遍——
+        与效果四方法同一个口径:声明在清单,执行在插件。
+        """
+        from .grpc_proto import plugin_pb2
+
+        task = self._source_task(method)
+        payload = json.dumps(params, ensure_ascii=False, default=str).encode("utf-8")
+        response = await self._call(
+            "ExecuteTask",
+            plugin_pb2.TaskRequest(
+                task=task, params=payload, metadata={"source": method}
+            ),
+        )
+        return _decode_result(response, f"source.{method}")
+
+    def _source_task(self, method: str) -> str:
+        """这次调用报什么任务名。能力名那一格按清单映射,其余是约定的字面名。"""
+        capability, fallback = SOURCE_TASKS.get(method, ("", f"source.{method}"))
+        return self.manifest.tasks.get(capability, fallback) if capability else fallback
 
     # -- 配置 -------------------------------------------------------
 
@@ -443,6 +483,7 @@ def _register_one(
 
 __all__ = [
     "DEFAULT_TIMEOUT_S",
+    "SOURCE_TASKS",
     "NOT_APPLIED",
     "GrpcPluginError",
     "GrpcPluginProxy",
