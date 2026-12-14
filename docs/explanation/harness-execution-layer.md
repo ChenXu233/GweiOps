@@ -30,11 +30,13 @@ harness 不是新的一层,是 **intent 的提供者**:一个普通 agent 插件
 
 ## 3. 三条通道,同一份契约
 
+核心只留 `local`;另两条是 `sandbox.provide` 的官方包,与来源适配器同一条路子(声明在清单,调用走既有的 `ExecuteTask`)。接一个执行面 = 写一个包,核心一行不改,见[沙箱提供者协议](sandbox-provider-protocol.md)。
+
 | 提供者 | 边界 | 交进去 | 带回来 | 适合 |
 | --- | --- | --- | --- | --- |
-| `local` | 本机进程 | 直接写工作区 | 直接读工作区 | 单机部署;隔离靠命令自己 |
-| `ssh` | 一个常开的会话 | `scp` 一份代码包 | `scp` 取报告与改动 | 云原生开发环境、手边的跳板机 |
-| `cnb` | CNB 托管执行面 | 整包挂在 `env` 里交进去 | 只取改动包 | cnb.cool 上默认的边界 |
+| `local`(核心) | 本机进程 | 直接写工作区 | 直接读工作区 | 单机部署;隔离靠命令自己 |
+| `ssh`([sandbox-ssh](../../plugins/builtin/actions/sandbox-ssh/plugin.yaml)) | 一个常开的会话 | `scp` 一份代码包 | `scp` 取报告与改动 | 云原生开发环境、手边的跳板机 |
+| `cnb`([sandbox-cnb](../../plugins/builtin/actions/sandbox-cnb/plugin.yaml)) | CNB 托管执行面 | 整包挂在 `env` 里交进去 | 只取改动包 | cnb.cool 上默认的边界 |
 
 ### 3.1 为什么默认是 `cnb` 而不是云原生开发环境
 
@@ -68,10 +70,9 @@ CNB 的云原生开发环境(`POST /{repo}/-/workspace/start`)确实是最"隔�
 
 ## 5. 部署
 
-- 每租户一个沙箱配置;托管版的模型调用走网关的 per-tenant key;
+- 沙箱配置在各提供者自己的 scope 里:`sandbox-cnb`(`GWEI_SANDBOX_CNB_*`)与 `sandbox-ssh`(`GWEI_SANDBOX_SSH_*`),设置页与 `PUT /api/settings/scopes/...` 都改得到。核心的 `Settings` 里只剩 `sandbox` 这一个名字;
 - 沙箱令牌的两级来源:`GWEI_SANDBOX_CNB_TOKEN` 优先;空则读 `adapter-cnb` scope 里的
-  `token`(页面上填的值、`CNB_TOKEN` 环境变量都是同一条取值路径)。核心**不 import
-  任何插件**去取它 —— 停掉 CNB 适配器不该让 CNB 沙箱跟着没令牌;
+  `token`(页面上填的值、`CNB_TOKEN` 环境变量都是同一条取值路径)。这一条在 `sandbox-cnb` 包自己里,核心**不 import 任何插件**去取它 —— 停掉 CNB 适配器不该让 CNB 沙箱跟着没令牌;
 - 对象存储配置为 `GWEI_SANDBOX_OBJECT_STORAGE_ENDPOINT / BUCKET / ACCESS_KEY / SECRET_KEY`,可选 `REGION` 与 `URL_EXPIRY_S`;只填一部分时启动报出缺失变量。
 - 远程代码缓存由 `GWEI_SANDBOX_CACHE_ENABLED` 显式开启,默认关闭;`GWEI_SANDBOX_CACHE_TTL_S` 默认 3600 秒。键是当前代码包的 SHA-256,不是仓库名:内容变化即换键,元数据过期或不可读即重新上传,旧副本不会静默进入后续 PR。
 - 构建链接与报告保留期由 `GWEI_SANDBOX_ARTIFACT_RETENTION_S` 控制,默认 604800 秒(7 天),0 表示不按平台时间过期。期内 `sandbox.url` 可点开;过期后 `sandbox.expired=true` 并给出 `expires_at`,不再返回链接或取回旧产物。
@@ -83,5 +84,5 @@ CNB 的云原生开发环境(`POST /{repo}/-/workspace/start`)确实是最"隔�
 
 ## 7. 阶段
 
-第一段(`local` + `cnb` + `ssh` 三个提供者、改动由平台数)已经落在代码里。
-剩下的是 §6 的三件,以及接一个真实的 NPC 角色。
+三个提供者都在:核心留 `local`,另两个是官方包(见[沙箱提供者协议](sandbox-provider-protocol.md))。
+剩下的见 §6。

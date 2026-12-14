@@ -476,6 +476,30 @@ source:
 
 核心侧唯一的调用面在 [engine/ingest/source.py](../../engine/ingest/source.py) 的七个 `*_of()` 函数里,调用方不必知道对面在哪个进程里。
 
+## 沙箱声明
+
+沙箱是"agent 在哪台机器上跑"。核心只留 `local`(一条命令,进程与工作区都在本机);
+别的执行面是一个 `sandbox.provide` 的包,声明在清单,执行在插件:
+
+```yaml
+name: sandbox-cnb
+type: action
+capabilities: [sandbox.provide]
+sandbox:
+  name: cnb                             # SANDBOX=<这个名字> 按它解析
+  label: CNB                            # 页面上给人看的名字
+  config_hint: GWEI_SANDBOX_CNB_REPO    # 还差配置时该去填哪个变量
+```
+
+- 有 `sandbox` 块就必须声明 `sandbox.provide`,反过来也一样,加载期都拒;
+- 名字与 [signal.normalize](../../engine/ingest/signal.py) 共用一份正则;同一个名字两个清单抢,加载期拒;
+- 清单与实例的 `name` 属性不一致时拒——清单是唯一声明源;
+- 五个动作是 `prepare` / `handshake` / `invoke` / `fetch` / `entries`。进程外经既有 `ExecuteTask`,`metadata["sandbox"]` 说明是哪一件;文件与产物过 wire 是 base64 的原始字节,`handle` 对核心不透明;
+- 核心侧唯一的调用面是 [engine/harness/sandbox.py](../../engine/harness/sandbox.py) 的五个 `*_of()`;
+- `SANDBOX` 认不出的名字把可选的名字列出来,不回落 `local`。
+
+合同与三处决定的理由见[沙箱提供者协议](../explanation/sandbox-provider-protocol.md)。当前内置两个提供者:[sandbox-cnb](../../plugins/builtin/actions/sandbox-cnb/plugin.yaml)(CNB 托管执行面)与 [sandbox-ssh](../../plugins/builtin/actions/sandbox-ssh/plugin.yaml)(常开的 ssh 会话)。
+
 ## 效果声明
 
 `effects` 块声明插件能改什么、怎么撤、怎么验,由核心在加载期解析并校验,坏的直接拒绝注册。
