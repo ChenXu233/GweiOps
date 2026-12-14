@@ -42,6 +42,7 @@ import dataclasses
 import json
 import logging
 from concurrent import futures
+from pathlib import Path
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
@@ -189,6 +190,102 @@ def _source_result(method: str, value: Any) -> dict:
     return _plain(value) or {}
 
 
+_SANDBOX_METHODS = ("prepare", "handshake", "invoke", "fetch", "entries")
+
+
+def _sandbox_params(method: str, params: dict) -> dict:
+    """wire 参数 → 沙箱方法的实参。
+
+    文件与产物过 wire 是 base64 的原始字节:`prepare` 要把它们解回 bytes,
+    `fetch` 的返回值要再 base64 回去。与来源协议同一个口径。
+    """
+    import base64
+
+    out = dict(params)
+    if method == "prepare":
+        files = out.get("files") or {}
+        out["files"] = {
+            str(name): base64.b64decode(str(data or "")) for name, data in dict(files).items()
+        }
+        name = str(out.pop("workspace_name", "") or out.get("workspace", "") or "workspace")
+        out["workspace"] = Path(name)
+    return out
+
+
+def _sandbox_result(method: str, value: Any) -> dict:
+    """插件方法的返回值 → wire 上的形状(见 `engine/harness/sandbox.py`)。"""
+    import base64
+    import dataclasses
+
+    def plain(raw: Any) -> Any:
+        if dataclasses.is_dataclass(raw) and not isinstance(raw, type):
+            return dataclasses.asdict(raw)
+        if isinstance(raw, (list, tuple)):
+            return [plain(item) for item in raw]
+        return _plain(raw) if hasattr(raw, "model_dump") else raw
+
+    if method == "prepare":
+        return {"handle": plain(value)}
+    if method == "handshake":
+        return {"ok": bool(value)}
+    if method == "invoke":
+        result = plain(value)
+        if not isinstance(result, dict):
+            return {"report": {}, "exit_code": None, "output": "", "error": "", "timed_out": False}
+        entry = result.get("entry")
+        if dataclasses.is_dataclass(entry) and not isinstance(entry, type):
+            result["entry"] = dataclasses.asdict(entry)
+        return result
+    if method == "fetch":
+        files = dict(value or {})
+        return {
+            "files": {
+                str(name): base64.b64encode(bytes(data)).decode("ascii")
+                for name, data in files.items()
+            }
+        }
+    if method == "entries":
+        return {"entry": plain(value)}
+    return _plain(value) or {}
+
+
+def _dispatch_sandbox(plugin: Any, method: str, params: dict, run) -> dict:
+    """沙箱五动作之一:调插件上的同名方法,形状对不上的如实说"没实现"。
+
+    与来源七方法同一个口径:方法名直呼(`prepare` / `invoke`),wire 上的分派靠
+    `metadata["sandbox"]`,插件不必认识核心的内部名字。
+    """
+    if method not in _SANDBOX_METHODS:
+        return {"unsupported": True, "reason": f"不认识的沙箱方法 {method!r}"}
+    handler = getattr(plugin, method, None)
+    if handler is None:
+        from engine.harness.sandbox import MISSING_PHRASE
+
+        phrase = MISSING_PHRASE.get(method, f"没有实现 {method}")
+        return {"unsupported": True, "reason": f"这个沙箱{phrase}:远端没有实现 {method}"}
+    values = _sandbox_params(method, params)
+    if method == "prepare":
+        outcome = run(
+            handler(workspace=values.get("workspace"), files=values.get("files") or {})
+        )
+    elif method == "handshake":
+        outcome = run(handler(params.get("handle")))
+    elif method == "invoke":
+        outcome = run(
+            handler(
+                params.get("handle"),
+                command=str(params.get("command") or ""),
+                env=dict(params.get("env") or {}),
+                timeout_s=int(params.get("timeout_s") or 0),
+            )
+        )
+    elif method == "fetch":
+        outcome = run(handler(params.get("handle"), list(params.get("paths") or [])))
+    else:
+        outcome = run(handler(params.get("handle")))
+    return _sandbox_result(method, outcome)
+
+
 def _dispatch_source(plugin: Any, method: str, params: dict, run) -> dict:
     """来源七方法之一:调插件上的同名方法,形状对不上的方法如实说"没实现"。
 
@@ -302,10 +399,13 @@ def build_servicer(plugin: Any):
                 metadata = dict(request.metadata)
                 phase = metadata.get("phase", "")
                 source = metadata.get("source", "")
+                sandbox = metadata.get("sandbox", "")
                 if phase:
                     params = {**params, "phase": phase}
                 if source:
                     result = _dispatch_source(plugin, source, params, run)
+                elif sandbox:
+                    result = _dispatch_sandbox(plugin, sandbox, params, run)
                 else:
                     result = run(_dispatch_phase(plugin, phase, request.task, params))
             except Exception as e:  # noqa: BLE001 - 远端自己的错,回给核心去记

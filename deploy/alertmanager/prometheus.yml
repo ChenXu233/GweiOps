@@ -14,3 +14,13 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: [localhost:9090]
+  # 平台自己也被采:被它运维的系统都在 Prometheus 里,它自己不在就没法回答
+  # "平台自己还活着吗"。令牌由环境变量给(Prometheus 会展开 $VAR)——
+  # 引擎开了鉴权时 `/api/metrics/prometheus` 也要一把只读令牌。
+  - job_name: gwei
+    metrics_path: /api/metrics/prometheus
+    http_headers:
+      X-Gwei-Token:
+        values: ["${GWEI_METRICS_TOKEN}"]
+    static_configs:
+      - targets: [engine:8000]

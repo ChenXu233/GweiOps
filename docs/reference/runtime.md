@@ -347,13 +347,15 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 - `HARNESS_COMMAND` 是启动命令,`{workspace}` 会替换成沙箱里本次事故的工作区目录。留空 = 不用外部 harness,回落到进程内的 `operator`,再回落到声明式路径。
 - 默认 compose 不挂宿主 `/var/run/docker.sock`。若 `HARNESS_COMMAND` 明确让核心容器执行本机 `docker run`,才叠加 `docker-compose.docker.yml`;这个 override 会赋予完整宿主 Docker 权限,不是常规部署或 OCI 安装的前置条件。
-- `SANDBOX` 决定它**在哪跑**,三选一,换地方不改 `HARNESS_COMMAND`:
+- `SANDBOX` 决定它**在哪跑**,换地方不改 `HARNESS_COMMAND`。`local` 是核心自带的,别的名字按装着插件的 [`sandbox.name`](plugin-system.md#沙箱声明) 解析:
 
-  | 值 | 边界 | 代码怎么进去 |
-  | --- | --- | --- |
-  | `local`(默认) | 本机进程;隔离靠命令自己(`docker run` / `ssh box`) | 直接写进工作区 |
-  | `cnb` | CNB 托管执行面,一次 `api_trigger` 构建 | 整包交上去,改动只带回来 |
-  | `ssh` | 一个常开的会话(例如云原生开发环境) | `scp` 上去 |
+  | 值 | 边界 | 代码怎么进去 | 谁提供 |
+  | --- | --- | --- | --- |
+  | `local`(默认) | 本机进程;隔离靠命令自己(`docker run` / `ssh box`) | 直接写进工作区 | 核心 |
+  | `cnb` | CNB 托管执行面,一次 `api_trigger` 构建 | 整包交上去,改动只带回来 | [sandbox-cnb](../../plugins/builtin/actions/sandbox-cnb/plugin.yaml) |
+  | `ssh` | 一个常开的会话(例如云原生开发环境) | `scp` 上去 | [sandbox-ssh](../../plugins/builtin/actions/sandbox-ssh/plugin.yaml) |
+
+  认不出的名字把可选的名字列出来,不回落 `local`——回落等于让人以为隔离还在。`cnb` 那份配置在 `sandbox-cnb` scope(`GWEI_SANDBOX_CNB_*`),`ssh` 那份在 `sandbox-ssh` scope(`GWEI_SANDBOX_SSH_*`),设置页与 `PUT /api/settings/scopes/...` 都改得到。
 
 - **工作区里有代码**:载荷带仓库时,平台用 App 安装令牌取一份快照——走 API 的 tarball 端点(`api.github.com`),不走 `git clone`:`github.com` 在有些网络里连不上,API 通常还行,而且这条路不在命令行里带凭据。快照解开后在 `.repos/<incident_id>` 里变成一个本地提交,再把文件铺进工作区并放开到其他用户可写(引擎与 harness 镜像的 uid 不同)。容器看到的没有 `.git`:提交、分支、PR 由平台做,容器里没有可用的 git 凭据。拉不到代码时本次事故不开工,报告直接写原因。
 - 交进去:工作区里的 `task.md`(信号、仓库与基线分支、出口地址**与认证方式**、报告路径),以及环境变量 `GWEI_EXIT_URL`、`GWEI_TOKEN`、`GWEI_INCIDENT_ID`、`GWEI_REPORT`、`GWEI_TENANT`、`GWEI_BINDING`。
@@ -426,6 +428,7 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 - `engine/llm/client.py` 经 LiteLLM 调用;重试 3 次,指数退避。
 - 向量走同一个 `llm` scope:`llm_embedding_model` 配了才调 LiteLLM 的 `aembedding`,没配时 `EmbeddingService` 抛 `EmbeddingUnavailable`——它不返回伪向量。模型给的维度与 `DIMENSION`(1536)不一致时在边界上拒收,不写进库等撞类型。
 - 判重有两档,结果里带 `method`:`vector` 是语义算的,`text` 是词面 Jaccard。向量取不到时安静退回 `text` 并如实标注,不冒充语义结论。`issues` 表不存向量:判重时现算一批,不为每条议题常备一列。
+- 判重在**感知那一步**:议题进 triage 时,平台先读同仓库已有的议题(最近 50 条,不含这一条),把它交给 sensor 一起判。结果在 `analysis.duplicate`:`is_duplicate` / `similar_issue_id` / `score` / `method`;没有对照物(库里还没同仓库的议题、读不到库)时是 `{"status": "skipped"}`,不是"不重复"——那两个字在没查过的时候不成立。真查出重复时,回评里会多一节「可能是重复议题」,写清与哪一条相似、分数与用的是哪一档。
 - 指标:`gwei_llm_calls_total{model}`、`gwei_llm_tokens_total{model}`、`gwei_llm_call_duration_seconds{model}`。
 - AgentSession 的 state 记录 `llm_tokens`,作为计费聚合源。
 - 真实 LLM 响应的 `total_tokens` 同时按调用租户写入 `quota_usage`,资源为 `llm.tokens.<model>`(超长模型名用稳定哈希);禁用模型的模拟结果不计费。计量写入失败计入 `gwei_llm_metering_errors_total`,不冒充已持久化。

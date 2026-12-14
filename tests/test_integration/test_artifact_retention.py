@@ -5,7 +5,11 @@ from __future__ import annotations
 
 import asyncio
 
-from engine.harness.cnb_sandbox import CnbHandles, CnbSandbox
+def _cnb_module():
+    """`sandbox-cnb` 的目录名带连字符,`from … import` 写不出来,只能 import_module。"""
+    import importlib
+
+    return importlib.import_module("plugins.builtin.actions.sandbox-cnb.cnb")
 
 
 class _Storage:
@@ -14,9 +18,10 @@ class _Storage:
 
 
 def test_fresh_entry_keeps_a_clickable_url_and_expiry(monkeypatch):
-    provider = CnbSandbox(token="t", repo="o/r")
-    handle = CnbHandles(sn="sn-1", created_at=100, retention_s=100)
-    monkeypatch.setattr("engine.harness.cnb_sandbox.time.time", lambda: 120)
+    module = _cnb_module()
+    provider = module.CnbSandbox(token="t", repo="o/r")
+    handle = module.CnbHandles(sn="sn-1", created_at=100, retention_s=100)
+    monkeypatch.setattr("plugins.builtin.actions.sandbox-cnb.cnb.time.time", lambda: 120)
     entry = asyncio.run(provider.entries(handle))
     assert entry.expired is False
     assert entry.url.endswith("/sn-1")
@@ -24,11 +29,12 @@ def test_fresh_entry_keeps_a_clickable_url_and_expiry(monkeypatch):
 
 
 def test_expired_entry_is_explicit_and_old_artifacts_are_not_served(monkeypatch):
-    provider = CnbSandbox(token="t", repo="o/r", object_storage=_Storage())
-    handle = CnbHandles(
+    module = _cnb_module()
+    provider = module.CnbSandbox(token="t", repo="o/r", object_storage=_Storage())
+    handle = module.CnbHandles(
         sn="sn-1", artifact_id="old", created_at=100, retention_s=10
     )
-    monkeypatch.setattr("engine.harness.cnb_sandbox.time.time", lambda: 200)
+    monkeypatch.setattr("plugins.builtin.actions.sandbox-cnb.cnb.time.time", lambda: 200)
     entry = asyncio.run(provider.entries(handle))
     assert entry.expired is True
     assert entry.url == ""

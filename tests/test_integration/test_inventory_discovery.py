@@ -69,10 +69,10 @@ class FakeSandbox:
         self.ssh_options = ssh_options
         self.ssh_command = "ssh"
 
-    def _opts(self):
+    def opts(self):
         return []
 
-    async def _run(self, args, timeout_s=10):
+    async def run(self, args, timeout_s=10):
         suffix = "A" if "server-1" in self.target else "B"
         command = args[-1]
         if command.startswith("cat /etc/ssh"):
@@ -89,7 +89,7 @@ class FakeSandbox:
 
 
 def _two_inventories(monkeypatch):
-    monkeypatch.setattr(plugin_module, "SshSandbox", FakeSandbox)
+    monkeypatch.setattr(plugin_module, "SshSession", FakeSandbox)
     plugin = InventoryDiscovery()
     plugin.configure(
         "inventory-ssh",

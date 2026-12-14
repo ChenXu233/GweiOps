@@ -7,7 +7,11 @@ import asyncio
 
 import pytest
 
-from engine.harness.cnb_sandbox import CnbSandbox, SandboxError
+def _cnb_module():
+    """`sandbox-cnb` 的目录名带连字符,`from … import` 写不出来,只能 import_module。"""
+    import importlib
+
+    return importlib.import_module("plugins.builtin.actions.sandbox-cnb.cnb")
 
 
 class _Storage:
@@ -31,7 +35,7 @@ class _Storage:
 
 
 def _provider(storage, ttl=60):
-    provider = CnbSandbox(
+    provider = _cnb_module().CnbSandbox(
         token="t",
         repo="o/r",
         object_storage=storage,
@@ -51,7 +55,7 @@ def test_same_content_reuses_until_ttl_then_refreshes_and_content_changes_bypass
     provider = _provider(storage, ttl=60)
     (tmp_path / "app.txt").write_text("one", encoding="utf-8")
     now = [1000.0]
-    monkeypatch.setattr("engine.harness.cnb_sandbox.time.time", lambda: now[0])
+    monkeypatch.setattr("plugins.builtin.actions.sandbox-cnb.cnb.time.time", lambda: now[0])
 
     first = asyncio.run(provider.prepare(workspace=tmp_path, files={}))
     second = asyncio.run(provider.prepare(workspace=tmp_path, files={}))
@@ -72,6 +76,7 @@ def test_same_content_reuses_until_ttl_then_refreshes_and_content_changes_bypass
 
 
 def test_cache_without_object_storage_is_rejected_before_a_build(tmp_path):
-    provider = CnbSandbox(token="t", repo="o/r", cache_enabled=True)
-    with pytest.raises(SandboxError, match="object_storage"):
+    module = _cnb_module()
+    provider = module.CnbSandbox(token="t", repo="o/r", cache_enabled=True)
+    with pytest.raises(module.SandboxError, match="object_storage"):
         asyncio.run(provider.prepare(workspace=tmp_path, files={}))

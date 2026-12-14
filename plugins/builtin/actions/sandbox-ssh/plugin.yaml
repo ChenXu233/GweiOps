@@ -1,0 +1,26 @@
+name: sandbox-ssh
+version: 0.1.0
+type: action
+description: 常开的 ssh 会话 —— 地址与钥匙在手,就不用每一场都重新孵一次
+class_name: SandboxSshPlugin
+
+sandbox:
+  name: ssh
+  label: SSH
+  config_hint: GWEI_SANDBOX_SSH_TARGET
+
+capabilities:
+  - sandbox.provide
+
+# 默认装上:它替换的是从前长在核心里的那个 `ssh` 沙箱。
+# "装上"不等于"配好了":没配 `GWEI_SANDBOX_SSH_TARGET` 时 health_check 是 false。
+default_enabled: true
+
+scopes:
+  sandbox-ssh:
+    prefix: GWEI_SANDBOX_SSH_
+    optional:
+      - target
+      - key_file
+      - root
+      - options

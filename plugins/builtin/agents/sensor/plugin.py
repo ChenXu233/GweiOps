@@ -148,6 +148,16 @@ Issue 内容:
             labels_str = ", ".join([f"`{label}`" for label in analysis["labels"]])
             lines.append(f"### 标签\n{labels_str}\n")
 
+        # 判重:只有真的查过(有对照物)才写这一节。没查过不写"不重复"。
+        duplicate = analysis.get("duplicate") or {}
+        if duplicate.get("is_duplicate"):
+            similar = duplicate.get("similar_issue_id")
+            lines.append(
+                f"### 可能是重复议题\n与 #{similar} 相似"
+                f"(分数 {float(duplicate.get('score') or 0):.2f},{duplicate.get('method') or 'text'})"
+            )
+            lines.append("")
+
         # 完整性检查
         if not analysis.get("is_complete", True):
             missing = ", ".join(analysis.get("missing_fields", []))
@@ -164,13 +174,27 @@ Issue 内容:
         return "\n".join(lines)
 
     async def _process_issue(self, data: Dict[str, Any]) -> Dict[str, Any]:
-        """处理 Issue 事件"""
+        """处理 Issue 事件(分析 + 判重)。
+
+        判重与感知走同一次调用:调用方给了同仓库已有的议题就是有对照物,判出来的
+        结论随 analysis 一起交回去;没给就是没查过,结果里是 `skipped`,而不是
+        "不重复"——那两个字在没查过的时候是不成立的结论。
+        """
         issue = data.get("issue", {})
         title = issue.get("title", "")
         body = issue.get("body", "")
 
         # 使用 LLM 分析
         analysis = await self._analyze_issue_content(title, body)
+
+        analysis["duplicate"] = await self.execute_task(
+            "detect_duplicates",
+            {
+                "title": title,
+                "body": body,
+                "existing_issues": data.get("existing_issues") or [],
+            },
+        )
 
         # 格式化回复
         reply = self._format_reply(analysis)
