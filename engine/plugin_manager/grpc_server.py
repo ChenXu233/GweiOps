@@ -201,10 +201,11 @@ def _dispatch_source(plugin: Any, method: str, params: dict, run) -> dict:
     name, arg_names = spec
     handler = getattr(plugin, name, None)
     if handler is None:
-        return {
-            "unsupported": True,
-            "reason": f"插件没有实现 {name}:这个来源给不出这一格",
-        }
+        # 说"哪一格没有"的那句话只有一处(核心那份),远端不自造一句近义的
+        from engine.ingest.source import MISSING_PHRASE
+
+        phrase = MISSING_PHRASE.get(name, f"没有实现 {name}")
+        return {"unsupported": True, "reason": f"这个来源{phrase}:远端没有实现 {name}"}
     values = _source_params(method, params)
     args = [values.get(arg, "" if arg != "number" else 0) for arg in arg_names]
     return _source_result(method, run(handler(*args)))

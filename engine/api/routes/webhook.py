@@ -27,6 +27,7 @@ from engine.ingest.source import (
     source_adapter,
     verify_webhook_of,
     webhook_configured_of,
+    wire_adapter,
 )
 from engine.shared.cache import WEBHOOK_DEDUP_TTL_S, dedup_once
 from engine.shared.config import config
@@ -82,13 +83,18 @@ def _delivery_id(headers: dict, body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()[:16]
 
 
-async def _configured(adapter, source: str) -> bool:
-    """对面配齐了没有。问不到(进程外插件没起来)按"没配"处理:收不了就是收不了。"""
+async def _configured(adapter, source: str) -> bool | None:
+    """对面配齐了没有。`None` = 问不到。
+
+    问不到与没配是两件事,得分开说:前者人该去查插件进程,后者该去填密钥。
+    两种都回 503,但说明要说出下一步该动哪里。进程内适配器抛异常仍按"没配"
+    处理——它的进程就是核心自己,没有"没起来"这一种可能。
+    """
     try:
         return await webhook_configured_of(adapter)
     except Exception as exc:  # noqa: BLE001 - 答不上就是现在收不了投递
         logger.info("webhook adapter %s 答不上配置状态:%s", source, exc)
-        return False
+        return None if wire_adapter(adapter) is not None else False
 
 
 async def _handle_source_event(source: str, request: Request) -> dict:
@@ -99,14 +105,24 @@ async def _handle_source_event(source: str, request: Request) -> dict:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     # 人可能刚在页面上填完密钥:启动时读的是快照,再读一次,不用重启。
-    if not await _configured(adapter, source):
+    configured = await _configured(adapter, source)
+    if not configured:
         try:
             await adapter.on_startup()
         except Exception:  # noqa: BLE001 - 还是配不全就按"没配"拒收,不在这里炸
             logger.info("webhook adapter %s still unconfigured after reload", source)
+        configured = await _configured(adapter, source)
+
+    # 插件进程挂了 = 这个来源挂了。与"没装适配器"同一口径回 503,并点名来源:
+    # 两种情况人能做的事不同,但"现在收不了投递"这件事是一样的。
+    if configured is None:
+        raise HTTPException(
+            status_code=503,
+            detail=f"{source} 的适配器此刻答不上配置状态:插件进程可能没起来,这个来源现在收不了投递",
+        )
 
     # 没配密钥就是不设防:这个端点会起工作流(容器、模型、PR),不能默认敞开。
-    if not await _configured(adapter, source):
+    if not configured:
         hint = config_hint_of(adapter, source)
         raise HTTPException(
             status_code=503,
