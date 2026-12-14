@@ -28,7 +28,6 @@ from engine.api.auth import (
 from engine.api.schemas import (
     BundleInstallDTO,
     BundlePlanDTO,
-    MetricDTO,
     PluginBindingDTO,
     PluginDetailDTO,
     PluginDTO,
@@ -347,16 +346,6 @@ async def _read_widget_source(entry: dict, tenant: str) -> None:
             "plugin_widget_source_errors_total",
             {"plugin": str(entry.get("plugin") or ""), "kind": "provider"},
         )
-
-
-@router.get("/api/metrics")
-async def list_metrics(prefix: str = Query("")) -> list[MetricDTO]:
-    """指标快照(最新值序列),供插件页面经桥只读拉取。"""
-    rows = metrics.snapshot(prefix=prefix or None)
-    return [
-        MetricDTO(name=m.name, labels=m.labels, value=m.value)
-        for m in sorted(rows, key=lambda m: m.name)
-    ]
 
 
 @router.post("/api/plugins/{name}/enable")
