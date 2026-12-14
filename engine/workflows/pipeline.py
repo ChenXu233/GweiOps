@@ -52,7 +52,12 @@ WORKFLOW_QUEUE = "gwei-agents"
 
 
 async def _analyze_via_sensor(payload: dict) -> dict:
-    """调用 Sensor 智能体做感知分析(规则 + LLM);没有提供者时返回"没做感知"。"""
+    """调用 Sensor 智能体做感知分析(规则 + LLM);没有提供者时返回"没做感知"。
+
+    判重是感知的一部分(能力 `issue.duplicate_detection`),所以这里把同仓库已有的
+    议题一并交给它:没有对照物的时候"不重复"只是没查过。拿不到对照物就不带这个
+    键——sensor 会如实回 `skipped`,不会拿空列表算出一个"不重复"的结论。
+    """
     try:
         sensor = get_sensor(tenant=str(payload.get("tenant_slug") or ""))
     except LookupError as e:
@@ -64,10 +69,52 @@ async def _analyze_via_sensor(payload: dict) -> dict:
             "llm_analysis": "",
             "llm_tokens": 0,
         }
-    return await sensor.handle_event(
-        "issue.created",
-        {"issue": {"title": payload["title"], "body": payload["body"]}},
-    )
+    data: dict[str, Any] = {"issue": {"title": payload["title"], "body": payload["body"]}}
+    existing = await _sibling_issues(payload)
+    if existing:
+        data["existing_issues"] = existing
+    return await sensor.handle_event("issue.created", data)
+
+
+async def _sibling_issues(payload: dict) -> list[dict]:
+    """同仓库里已经收着的议题:判重的对照物。
+
+    读不到就是读不到(空列表),它只影响"这次判不判重",不影响感知其余部分。
+    不含这条投递自己(`issue_number` 相同的那一条)。
+    """
+    number = payload.get("issue_number")
+    tenant_slug = str(payload.get("tenant_slug") or "")
+    if not tenant_slug or number is None:
+        return []
+    try:
+        from engine.db.models import Project as _Project
+
+        async with async_session_factory() as session:
+            tenant = await session.scalar(select(Tenant.id).where(Tenant.slug == tenant_slug))
+            if tenant is None:
+                return []
+            project = await session.scalar(
+                select(_Project.id).where(
+                    _Project.tenant_id == tenant,
+                    _Project.slug == repo_slug(str(payload.get("source_adapter") or ""),
+                                               str(payload.get("repo_full_name") or "")),
+                )
+            )
+            if project is None:
+                return []
+            rows = await session.execute(
+                select(Issue.number, Issue.title, Issue.body)
+                .where(Issue.project_id == project, Issue.number != number)
+                .order_by(Issue.number.desc())
+                .limit(50)
+            )
+            return [
+                {"id": int(row.number), "title": row.title or "", "body": row.body or ""}
+                for row in rows.all()
+            ]
+    except Exception as exc:  # noqa: BLE001 - 对照物拿不到就不判重,不拦住感知
+        logger.warning("取不到同仓库已有议题,这次不判重:%s", exc)
+        return []
 
 
 async def _analyze_with_cache(payload: dict) -> dict:

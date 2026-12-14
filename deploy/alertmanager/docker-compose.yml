@@ -32,6 +32,9 @@ services:
       - gwei-network
   prometheus:
     image: prom/prometheus:v2.55.1
+    environment:
+      # `/api/metrics/prometheus` 在鉴权旗下:抓取端要带一把只读令牌。
+      GWEI_METRICS_TOKEN: ${GWEI_METRICS_TOKEN:-console-operate-token-2026}
     volumes:
       - ./deploy/alertmanager/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./deploy/alertmanager/rules.yml:/etc/prometheus/rules.yml:ro
