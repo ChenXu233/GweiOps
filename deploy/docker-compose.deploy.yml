@@ -88,11 +88,9 @@ services:
     volumes:
       - harness-workspace:/workspaces
       - ${PLUGINS_EXTRA_DIR:-./plugins-extra}:/plugins-extra:ro
-      # 本地沙箱要替事故起 harness 容器:引擎容器里得有宿主 docker 的入口。
-      # 用远端沙箱(SSH / CNB)时删掉这一行。
-      - /var/run/docker.sock:/var/run/docker.sock
-    group_add:
-      - "${DOCKER_GID:-999}"
+      # 默认不挂宿主 /var/run/docker.sock:引擎容器里任何一条代码执行路径都会是宿主 root。
+      # 只有 HARNESS_COMMAND 明确让核心容器执行本机 docker run 时才叠加
+      # deploy/docker-compose.deploy.docker.yml(.env.prod 里写 DEPLOY_DOCKER_SOCKET=1)。
     depends_on:
       postgres:
         condition: service_healthy

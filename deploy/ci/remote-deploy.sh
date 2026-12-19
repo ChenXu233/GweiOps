@@ -35,7 +35,17 @@ set +a
 : "${CNB_REGISTRY_USER:?需在 .env.prod 里设置 CNB_REGISTRY_USER}"
 : "${CNB_REGISTRY_TOKEN:?需在 .env.prod 里设置 CNB_REGISTRY_TOKEN}"
 
-compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+# 默认不把宿主 docker.sock 挂进引擎;要用本机 harness 时在 .env.prod 里写
+# DEPLOY_DOCKER_SOCKET=1,叠上那个 override(与 HARNESS_COMMAND 里的 docker run 配套)。
+DOCKER_OVERRIDE="${DEPLOY_DOCKER_OVERRIDE:-$(dirname "$COMPOSE_FILE")/docker-compose.deploy.docker.yml}"
+COMPOSE_FILES=(-f "$COMPOSE_FILE")
+if [ "${DEPLOY_DOCKER_SOCKET:-0}" = "1" ]; then
+  # 要了却不给文件:静默地少挂 socket,本机 harness 会在"docker: not found"上炸。
+  [[ -f $DOCKER_OVERRIDE ]] || { echo "DEPLOY_DOCKER_SOCKET=1 但找不到 $DOCKER_OVERRIDE" >&2; exit 1; }
+  COMPOSE_FILES+=(-f "$DOCKER_OVERRIDE")
+fi
+
+compose() { docker compose "${COMPOSE_FILES[@]}" "$@"; }
 
 health() {
   local i

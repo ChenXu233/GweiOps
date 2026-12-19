@@ -1,0 +1,17 @@
+# =============================================================================
+# 可选:让部署编排里的引擎能执行本机 `docker run`(本地 harness)。
+#
+# 默认的 deploy/docker-compose.deploy.yml **不挂**宿主 `/var/run/docker.sock`:
+# 引擎容器里任何一条代码执行路径(插件、harness、模型生成的命令)都会是宿主 root。
+# 只有 HARNESS_COMMAND 明确让核心容器执行本机 docker run 时才叠加本文件。
+#
+# 用法:.env.prod 里写 DEPLOY_DOCKER_SOCKET=1,remote-deploy.sh 会自动带上它。
+# 这个 override 会赋予完整宿主 Docker 权限,不是常规部署或 OCI 安装的前置条件。
+# =============================================================================
+
+services:
+  engine:
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-999}"
