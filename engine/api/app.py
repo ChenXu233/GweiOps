@@ -49,6 +49,27 @@ register_system_scopes()
 
 logger = logging.getLogger(__name__)
 
+
+def configure_logging(level: int = logging.INFO) -> None:
+    """把 root 的级别放开到 INFO —— uvicorn 的 LOGGING_CONFIG 只管 uvicorn.*。
+
+    root 默认是 WARNING 且没有 handler:`engine.*` 的 logger.info(建了工作流、
+    插件起了、鉴权开了)在生产里一条都看不到,"没记"和"没生效"在事故里分不出来。
+    已有 handler 就不加(别把别人的日志配置冲掉),级别只往松里调,不往紧里调。
+    """
+    root = logging.getLogger()
+    if not root.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+        root.addHandler(handler)
+    if root.level == logging.NOTSET or root.level > level:
+        root.setLevel(level)
+
+
+configure_logging()
+
 # DBOS 持久化执行：系统表位于同一 Postgres 实例的独立 dbos schema，
 # URL 归一为同步驱动（DBOS 内部使用 psycopg）。
 dbos = DBOS(
