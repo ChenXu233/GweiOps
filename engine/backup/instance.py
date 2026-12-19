@@ -35,7 +35,15 @@ BACKUP_TABLES = (
     "resources",
     "resource_relations",
     "projects",
+    # 项目级的值(可见性 / 默认发布参数 / 凭据清单)与租户的插件启停决定:
+    # 少了这两张,恢复出来的实例不是同一份 —— 项目对外可见了、插件全开了。
+    "project_settings",
+    "plugin_tenancy",
     "plugin_settings",
+    # 凭据对象:调过就没了比恢复失败更难查(密钥要重新签、邀请要重发)。
+    "api_keys",
+    "invitations",
+    "external_identities",
     "issues",
     "change_events",
     "incidents",
