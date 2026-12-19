@@ -159,7 +159,9 @@ compose up -d --remove-orphans
 echo "==> 健康检查: $HEALTH_URL"
 if ! health; then
   echo "健康检查未通过" >&2
-  exit 1
+  # 必须是"一条失败的命令",不能是 `exit 1`:bash 的 ERR trap 不接 exit,
+  # 走到 exit 就等于验不过也不回滚、也不上报,坏镜像留在生产上。
+  false
 fi
 
 trap - ERR
