@@ -137,3 +137,43 @@ def test_a_real_registry_resolves_the_provider_that_shipped_with_it():
     reg.discover()
     provider = reg.resolve("notify.send", tenant="acme", binding="")
     assert isinstance(provider, plugin_mod.NotifyWebhookAction)
+
+
+def test_the_documented_variable_is_the_one_the_plugin_reads(monkeypatch):
+    """照 .env.example 写 NOTIFY_WEBHOOK_URL 要真的读得到。
+
+    字段名 `webhook_url` 配前缀 `NOTIFY_WEBHOOK_` 会拼出
+    NOTIFY_WEBHOOK_WEBHOOK_URL:配置看着完全正常,插件读到的永远是空。
+    """
+    from engine.shared.config import config
+
+    notify_config = importlib.import_module("plugins.builtin.actions.notify-webhook.config")
+    monkeypatch.setattr(config, "_stored", {})
+    monkeypatch.setenv("NOTIFY_WEBHOOK_URL", "https://hooks.example.com/from-env")
+    monkeypatch.setenv("NOTIFY_WEBHOOK_TOKEN", "env-token")
+    monkeypatch.delenv("NOTIFY_WEBHOOK_WEBHOOK_URL", raising=False)
+
+    notify_config.NotifyConfig()  # 注册 scope(按代码声明的那一份)
+    settings = notify_config.NotifyConfig()
+    assert settings.url == "https://hooks.example.com/from-env"
+    assert settings.token == "env-token"
+
+
+def test_the_manifest_scope_names_build_the_documented_variables():
+    """清单里写的字段名拼出来也得是文档里那几个,不能有重复的前缀词。"""
+    import yaml
+
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    manifest = yaml.safe_load(
+        (root / "plugins/builtin/actions/notify-webhook/plugin.yaml").read_text(encoding="utf-8")
+    )
+    scope = manifest["scopes"]["notify-webhook"]
+    prefix = scope["prefix"]
+    names = {f"{prefix}{key}".upper() for key in scope["optional"]}
+    assert names == {
+        "NOTIFY_WEBHOOK_URL",
+        "NOTIFY_WEBHOOK_TOKEN",
+        "NOTIFY_WEBHOOK_TIMEOUT_S",
+    }

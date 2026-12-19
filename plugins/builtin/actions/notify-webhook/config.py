@@ -12,12 +12,15 @@ from engine.shared.config import config
 
 
 class NotifySettings(BaseModel):
-    webhook_url: str = Field(
+    # 字段名要和前缀`NOTIFY_WEBHOOK_`拼出环境变量的名字(URL/TOKEN):文档与
+    # .env.example 写的就是 NOTIFY_WEBHOOK_URL,带 `webhook_` 的字段名会拼成
+    # NOTIFY_WEBHOOK_WEBHOOK_URL,照文档配的人读到的是空。
+    url: str = Field(
         "",
         description="通知 POST 到这个地址;空着就没有通道,撤销与转人工只会写进事故报告",
         json_schema_extra={"expose": "always"},
     )
-    webhook_token: str = Field(
+    token: str = Field(
         "",
         description="以 X-Gwei-Token 头一起发出去;收端要验就填,不验留空",
         json_schema_extra={"expose": "never"},
@@ -48,11 +51,11 @@ class NotifyConfig:
 
     @property
     def url(self) -> str:
-        return str(self._settings.webhook_url or "").strip()
+        return str(self._settings.url or "").strip()
 
     @property
     def token(self) -> str:
-        return str(self._settings.webhook_token or "").strip()
+        return str(self._settings.token or "").strip()
 
     @property
     def timeout_s(self) -> float:

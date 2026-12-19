@@ -21,10 +21,12 @@ data:
 # 核心那条路照旧如实给出"没有通道,只写进事故报告"。
 default_enabled: true
 
+# 字段名与前缀拼出来的就是文档里那组变量:NOTIFY_WEBHOOK_URL / _TOKEN / _TIMEOUT_S。
+# 字段叫 webhook_url 会拼成 NOTIFY_WEBHOOK_WEBHOOK_URL —— 照文档配的人读到的是空。
 scopes:
   notify-webhook:
     prefix: NOTIFY_WEBHOOK_
     optional:
-      - webhook_url
-      - webhook_token
+      - url
+      - token
       - timeout_s
