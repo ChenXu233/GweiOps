@@ -212,6 +212,11 @@ harness 已经在 `local` / `cnb` / `ssh` 三个提供者上跑通同一个接�
 | 9.26 | `notify.send` 的官方提供者:撤销或转人工之后有人知道 | — | 配了地址:通知真的 POST 出去且核心拿到 `sent=true`;2xx 以外的状态与超时一律记成没发出;没配地址时核心的答复里点名该填哪个变量,不冒充成功 | S | 已完成(87ae68a019a36a484e647ea8713065bed25026e7) |
 | 9.27 | `risk.assess` 的官方提供者:规则表 + 变更冻结窗 | — | 命中规则能抬高等级、要人或阻断;插件不能把核心已判的高风险降下来;写了 `level: high` 却不写 `decision` 仍然要人;冻结窗内一律 block,过期即失效;写坏的规则当场点名而不是静默丢掉;策略按资源目标解析不到时退到共享实例,按目标挂的更严的仍优先 | M | 已完成(e4389e6a7744f3cc26ea638e456e7da42a79fe77) |
 | 9.28 | 平台自己可被采:指标导出 Prometheus 文本口径 | — | `GET /api/metrics/prometheus` 按 `text/plain; version=0.0.4` 导出与 JSON 快照同源的数字;标签里的反斜杠、引号、换行按规范转义,不出现非法样本;观测序列导出 `_count` / `_sum`,不编分位数 | S | 已完成(f56b74340d5c6d72c738be13b1b1b0ec050c6dac) |
+| 9.29 | 评审回修:部署脚本真回滚与编排收口 | — | 健康检查不过真的走 rollback() 并上报(替身 docker / curl 跑整个脚本,判发生与否);编排默认不挂宿主 docker.sock,`DEPLOY_DOCKER_SOCKET=1` 才叠 override;.env.prod.example 里那几组变量逐项透进引擎容器;每个服务都有日志轮转 | M | 已完成(3b946460d0578d3586d516f188e6450c04a4ffe0) |
+| 9.30 | 评审回修:官方包的配置名与运行期生效 | 9.26、9.27 | 照 .env.example 写 `NOTIFY_WEBHOOK_URL` 读得到;两个包都实现 `configure()`,设置页改完值当场生效不用重启 | S | 已完成(985d82c1442e0b9387b2fb1ef4a52dd15f88deb1) |
+| 9.31 | 评审回修:风险策略与冻结窗进变更单元 | 9.27 | 冻结窗内告警自动修复同样阻断;规则表 `block` 一律阻断,`human` 在无人时阻断;人放行越过 human 越不过 block;没装策略提供者的部署不多出一次阻断 | S | 已完成(886c2ff79ccbeb1dbbd248dd543ad9e3aaa6d0e3) |
+| 9.32 | 评审回修:平台自己可被运维 | — | `/api/health` 真跑 `SELECT 1`,库不通就是 unhealthy 并说哪一步;root 日志级别放到 INFO,`engine.*` 的 `logger.info` 看得到;备份名单盖住 project_settings / plugin_tenancy / api_keys / invitations / external_identities;健康探针、OpenAPI、MCP 的版本同源 `CORE_VERSION` | M | 已完成(85b72cd3f2cb6a0236cf572bfc887151ef0dfd83) |
+| 9.33 | 评审回修:入口收敛 | — | 配了令牌时 `/api/auth/setup` 要令牌;同一把钥匙(邮箱 + IP)15 分钟 10 次失败后 429,scrypt 不在事件循环里跑;`/webhook/*` 超过 32 MB 413 | S | 已完成(8a71b132408b6a52ffd5ae60163c9b7458af0338) |
 
 
 ## 怎么用这张表
