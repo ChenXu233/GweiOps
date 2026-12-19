@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import yaml
 from pydantic import BaseModel, Field
 
@@ -40,15 +42,18 @@ class RiskPolicyConfig:
     SCOPE_NAME = "risk-policy"
     SCOPE_PREFIX = "RISK_POLICY_"
 
-    def __init__(self) -> None:
+    def __init__(self, values: dict[str, Any] | None = None) -> None:
         config.register_model_scope(
             self.SCOPE_NAME,
             RiskPolicySettings,
             prefix=self.SCOPE_PREFIX,
             owner="risk-policy",
         )
-        raw = config.get_scope_config(self.SCOPE_NAME, config.settings.default_tenant_slug)
-        self._settings = RiskPolicySettings(**{k: v for k, v in raw.items() if v != ""})
+        if values is None:
+            values = config.get_scope_config(
+                self.SCOPE_NAME, config.settings.default_tenant_slug
+            )
+        self._settings = RiskPolicySettings(**{k: v for k, v in values.items() if v != ""})
 
     @property
     def freeze_until(self) -> str:

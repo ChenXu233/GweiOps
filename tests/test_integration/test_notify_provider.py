@@ -177,3 +177,26 @@ def test_the_manifest_scope_names_build_the_documented_variables():
         "NOTIFY_WEBHOOK_TOKEN",
         "NOTIFY_WEBHOOK_TIMEOUT_S",
     }
+
+
+def test_a_config_push_reaches_the_running_plugin_without_restart():
+    """设置页改完配置,核心把值推下来:手里那份当场换掉,不是等下次重启。"""
+    plugin = _plugin(FakeConfig(url=""))
+    assert asyncio.run(plugin.health_check()) is False
+
+    plugin.configure(
+        "notify-webhook",
+        {"url": "https://hooks.example.com/new", "token": "t-2", "timeout_s": "5"},
+        [],
+    )
+
+    assert asyncio.run(plugin.health_check()) is True
+    assert plugin.config.url == "https://hooks.example.com/new"
+    assert plugin.config.token == "t-2"
+    assert plugin.config.timeout_s == 5.0
+
+
+def test_a_push_for_another_scope_is_ignored():
+    plugin = _plugin(FakeConfig(url="https://hooks.example.com/gwei"))
+    plugin.configure("other-scope", {"url": ""}, [])
+    assert plugin.config.url == "https://hooks.example.com/gwei"

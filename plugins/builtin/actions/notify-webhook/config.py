@@ -6,6 +6,8 @@
 各家字段清单一来会过时,二来会让人以为"只支持这几家"。
 """
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from engine.shared.config import config
@@ -39,15 +41,18 @@ class NotifyConfig:
     SCOPE_NAME = "notify-webhook"
     SCOPE_PREFIX = "NOTIFY_WEBHOOK_"
 
-    def __init__(self) -> None:
+    def __init__(self, values: dict[str, Any] | None = None) -> None:
         config.register_model_scope(
             self.SCOPE_NAME,
             NotifySettings,
             prefix=self.SCOPE_PREFIX,
             owner="notify-webhook",
         )
-        raw = config.get_scope_config(self.SCOPE_NAME, config.settings.default_tenant_slug)
-        self._settings = NotifySettings(**{k: v for k, v in raw.items() if v != ""})
+        if values is None:
+            values = config.get_scope_config(
+                self.SCOPE_NAME, config.settings.default_tenant_slug
+            )
+        self._settings = NotifySettings(**{k: v for k, v in values.items() if v != ""})
 
     @property
     def url(self) -> str:
