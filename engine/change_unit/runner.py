@@ -155,6 +155,7 @@ async def _run(
     *,
     policy: Policy,
     authorized_by: str,
+    risk_registry: Any = None,
 ) -> ChangeUnit:
     effect = unit.effect
 
@@ -189,6 +190,13 @@ async def _run(
             await _record(ledger, unit)
             return unit
         _merge(unit, {"gate": decision.reason})
+
+    # 风险策略(规则表 + 冻结窗)在这条路上同样要问一次:它说的是"现在能不能动",
+    # 与"这个能力在不在自动收敛名单里"是两个问题,名单不能替它回答。
+    blocked = await _risk_gate(unit, registry=risk_registry, authorized_by=authorized_by)
+    if blocked is not None:
+        await _record(ledger, unit)
+        return unit
 
     try:
         result = await provider.execute(effect.task, effect.args)
@@ -262,6 +270,65 @@ async def _run(
     return unit
 
 
+def _risk_registry_for(target: Any) -> Any:
+    """风险策略去哪问:target 自己就是注册表时用它,否则用部署里那一个。
+
+    效果提供者可能是已经解析好的实例(测试与降级路径会直接给),它答不了
+    "这个部署的风险策略是什么";那条规则属于部署,只能问注册表。
+    """
+    if hasattr(target, "resolve") and callable(getattr(target, "resolve")):
+        return target
+    from engine.plugin_manager import registry as production_registry
+
+    return production_registry
+
+
+async def _risk_gate(
+    unit: ChangeUnit, *, registry: Any, authorized_by: str
+) -> Any:
+    """问一次风险策略;该阻断就把结论写进单元并返回它。
+
+    与 AI Run 那条路问的是同一个 `assess_risk`:同一条规则表、同一个冻结窗,
+    同一条"只能收紧"的合并链。这里只补上这条路缺的三个事实——
+    目标已解析、撤销与验证都写在效果声明里(清单加载期要求过)。
+
+    人已经在场(`authorized_by`)时只有 `block` 还算数:那是核心硬规则
+    (冻结窗),不是"要不要等人"的判断;`human` 本来就已由人在场回答。
+    """
+    if registry is None or not callable(getattr(registry, "resolve", None)):
+        # 手里那张表根本答不了"风险策略是谁"(不是注册表):没有可问的对象,
+        # 不是"问了没配上"。
+        return None
+    from .risk import BLOCK, HUMAN, RiskContext, assess_risk
+
+    effect = unit.effect
+    assessment = await assess_risk(
+        RiskContext(
+            capability=effect.capability,
+            args=dict(effect.args),
+            declared_risk="reversible",
+            tenant=unit.tenant,
+            binding=unit.binding,
+            target_known=True,
+            undo_known=bool(effect.undo_task),
+            verify_known=True,
+            execution_state_known=True,
+            downstream_result_known=True,
+        ),
+        registry,
+    )
+    _merge(unit, {"risk_assessment": assessment.to_dict()})
+    if assessment.decision == BLOCK:
+        unit.verdict = VERDICT_BLOCKED
+        unit.reason = f"风险策略阻断:{assessment.reason}"
+    elif assessment.decision == HUMAN and not authorized_by:
+        unit.verdict = VERDICT_BLOCKED
+        unit.reason = f"风险策略要求人在场:{assessment.reason}"
+    else:
+        return None
+    return assessment
+
+
 def _default_policy() -> Policy:
     """自动收敛范围:页面上配的 autonomy scope 优先,没配才看部署环境变量。
 
@@ -292,11 +359,13 @@ async def apply(
     policy: Policy | None = None,
     authorized_by: str = "",
     skip_replay: bool = False,
+    registry: Any = None,
 ) -> ChangeUnit:
     """推进一个单元。target 是已解析的 provider,或一个能 resolve 的注册表。
 
     authorized_by 非空表示人已经当场放手:跳过路径判定,执行后仍照常读窗口、照常验证。
     skip_replay 只给放行用:被阻断的单元已经有同键记录,照幂等规则会被直接判成"已完成"。
+    registry 是问风险策略(`risk.assess`)的那张表;不给就用 target(它是注册表时)或部署里那一个。
     """
     if not skip_replay:
         replayed = await _replay(unit, ledger)
@@ -310,6 +379,7 @@ async def apply(
         ledger,
         policy=policy or _default_policy(),
         authorized_by=authorized_by,
+        risk_registry=registry if registry is not None else _risk_registry_for(target),
     )
 
 
@@ -338,11 +408,13 @@ async def approve(
     *,
     by: str = "",
     reason: str = "人工放行",
+    registry: Any = None,
 ) -> ChangeUnit:
     """人对一个阻断的单元放手。
 
     放行不等于放宽判定口径:执行后照样读窗口、照样验证,失败照样回滚。
-    它只说明"此刻有人在场"。
+    它只说明"此刻有人在场"。冻结窗(风险策略的 `block`)不是"要不要等人"的
+    判断,人已经在场也不越过它。
     """
     if unit.verdict != VERDICT_BLOCKED:
         raise ValueError(f"只有阻断的单元需要放行,当前是 {unit.verdict!r}")
@@ -354,6 +426,7 @@ async def approve(
         ledger,
         authorized_by=by or "人工",
         skip_replay=True,
+        registry=registry,
     )
 
 
