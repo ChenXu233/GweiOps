@@ -94,6 +94,15 @@ def _run(monkeypatch, permissions, *, deployment_mode="selfhost", setup_done=Fal
 
     monkeypatch.setattr(engine.projects.onboarding, "onboarding_status", setup)
     monkeypatch.setattr(bootstrap_module.config.settings, "deployment_mode", deployment_mode)
+
+    # 实例状态来自 /api/health 的真探针(库通不通);这份用例判的是读模型,
+    # 库探针在这里换成"通"——探针本身另有 test_health_probe.py 判。
+    async def db_ok():
+        return True, ""
+
+    from engine.api.routes import health as health_module
+
+    monkeypatch.setattr(health_module, "check_database", db_ok)
     return asyncio.run(bootstrap_module.bootstrap(object()))
 
 
