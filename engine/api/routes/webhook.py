@@ -44,6 +44,28 @@ router = APIRouter()
 workflow_runtime = WorkflowRuntime(registry)
 logger = logging.getLogger(__name__)
 
+# 一条投递最多多大。GitHub 的上限是 25 MB(推送),这里给到 32 MB:正常投递
+# 远不到这个数,而不设上限时任何人(POST /webhook/* 在验签前就进内存)都能
+# 用一条请求把进程的内存吃掉。
+MAX_BODY_BYTES = 32 * 1024 * 1024
+
+
+async def _read_body(request: Request) -> bytes:
+    """读请求体,超过上限就 413,不把它整个读进内存再说。"""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"投递体超过上限({MAX_BODY_BYTES} 字节)",
+        )
+    body = await request.body()
+    if len(body) > MAX_BODY_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"投递体超过上限({MAX_BODY_BYTES} 字节)",
+        )
+    return body
+
 
 def _payload_from_event(event: dict, tenant_slug: str) -> dict:
     """归一化事件与已解析的接入工作区 → 工作流入参。"""
@@ -129,7 +151,7 @@ async def _handle_source_event(source: str, request: Request) -> dict:
             detail=f"未配置 {hint},拒绝接收 {source} webhook 投递:这个端点会起工作流,不能默认敞开",
         )
 
-    body = await request.body()
+    body = await _read_body(request)
     headers = dict(request.headers)
     try:
         verified, reason = await verify_webhook_of(adapter, headers, body)
