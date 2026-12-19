@@ -39,6 +39,9 @@ READ_ONLY_POST_PREFIXES = ("/api/console/session",)
 EXEMPT_PATHS = frozenset({"/api/health", "/openapi.json", "/docs", "/redoc"})
 # 登录接口本身,以及自带共享密钥的 webhook 入口
 EXEMPT_PREFIXES = ("/api/webhook/", "/api/auth/")
+# 首启初始化创建的就是所有者:配了控制台令牌的部署里它不该是豁免路径 ——
+# 否则从部署起来到管理员初始化之间,谁先到谁是 owner,令牌一枚也没挡住。
+SETUP_PATH = "/api/auth/setup"
 # 接邀请的一条口:被邀请的人那时还没有账号,不该为了接一条邀请先有权限。
 # 只有 GET/POST 这一个 token 路径豁免,列表与发邀请仍然要登录与 users.manage。
 INVITE_PATH = re.compile(r"^/api/invitations/[^/]+$")
@@ -225,6 +228,10 @@ def make_middleware(tokens: dict[str, Actor]) -> Callable[..., Any]:
             or path.startswith(EXEMPT_PREFIXES)
             or bool(INVITE_PATH.match(path))
         )
+        if path == SETUP_PATH and tokens:
+            # 令牌在手的人才能初始化所有者。没配令牌的部署(单机自用)照旧
+            # 豁免,但仍受「库里已经有人就 409」那道闸门约束。
+            exempt = False
 
         # 1) 先认人:有会话 cookie 就用它。豁免路径也要认——/api/auth/me 靠它回答"我是谁"
         token = request.cookies.get(SESSION_COOKIE, "")
