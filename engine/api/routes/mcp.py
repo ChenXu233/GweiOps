@@ -31,13 +31,14 @@ from engine.api.auth import actor_of, by_of, workspace_access
 from engine.auth.keys import permission_for_tool, resource_allowed, tool_visible
 from engine.change_unit import create_ledger
 from engine.plugin_manager import registry
+from engine.plugin_manager.bundle import CORE_VERSION
 from engine.shared.config import config
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 PROTOCOL_VERSION = "2025-06-18"
-SERVER_INFO = {"name": "gweiops", "version": "0.1.0"}
+SERVER_INFO = {"name": "gweiops", "version": CORE_VERSION}
 INSTRUCTIONS = (
     "这是 GweiOps 的出口。tools/list 列出这台机器能做的事;"
     "tools/call 每调用一次都会走变更闸门:判定此刻能不能撤、执行、验证、记账。"

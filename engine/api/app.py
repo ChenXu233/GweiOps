@@ -38,6 +38,7 @@ from engine.api.routes.repos import router as repos_router
 from engine.api.routes.resources import router as resources_router
 from engine.api.routes.webhook import router as webhook_router
 from engine.plugin_manager import registry
+from engine.plugin_manager.bundle import CORE_VERSION
 from engine.shared.config import config
 import engine.workflows.pipeline as pipeline  # noqa: F401 — 导入即注册 DBOS 工作流/步骤
 from engine.shared.system_scopes import register_system_scopes
@@ -262,7 +263,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="既未 · Gwei",
     description="AI 驱动的 GitHub Issue 修复平台",
-    version="0.1.0",
+    # 版本只有一个来源:CORE_VERSION。/api/health 与 MCP 的 serverInfo 也读它。
+    version=CORE_VERSION,
     lifespan=lifespan,
 )
 
