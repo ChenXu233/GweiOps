@@ -27,6 +27,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # json-file 默认不限:长跑会把宿主盘填满。与 engine / web 同一组轮转参数。
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [gwei-network]
 
   redis:
@@ -39,6 +45,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [gwei-network]
 
   engine:

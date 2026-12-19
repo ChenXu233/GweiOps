@@ -38,3 +38,14 @@ def test_the_deploy_script_only_stacks_it_when_asked():
     assert "docker-compose.deploy.docker.yml" in text
     # 默认不叠:条件必须是"显式等于 1"
     assert 'if [ "${DEPLOY_DOCKER_SOCKET:-0}" = "1" ]' in text
+
+
+def test_every_deploy_service_logs_with_rotation():
+    """json-file 默认不限:长跑会把宿主盘填满。每个服务都要有轮转。"""
+    services = yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))["services"]
+    for name, spec in services.items():
+        logging_cfg = spec.get("logging") or {}
+        assert logging_cfg.get("driver") == "json-file", f"{name} 没有日志轮转"
+        options = logging_cfg.get("options") or {}
+        assert options.get("max-size"), f"{name} 的日志没有上限"
+        assert options.get("max-file"), f"{name} 的日志没有份数上限"
