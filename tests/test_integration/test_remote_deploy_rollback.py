@@ -101,3 +101,33 @@ def test_a_healthy_deploy_does_not_roll_back(tmp_path):
     assert rc == 0, f"健康检查通过时脚本应当成功:{err}"
     assert "部署成功" in out
     assert "开始回滚" not in err
+
+
+def test_upsert_keeps_the_file_readable_when_it_lacks_a_trailing_newline(tmp_path):
+    """手写的 .env.prod 末尾没换行时,追加的新键不能粘在上一行尾巴上。
+
+    粘上去以后读回来是一个谁都认不出的变量名,`GWEI_ENGINE_IMAGE` 就悄悄
+    没写进去 —— 下一次 compose 用的是旧镜像。
+    """
+    import re
+
+    script = SCRIPT.read_text(encoding="utf-8")
+    match = re.search(r"upsert\(\) \{.*?\n\}\n", script, re.S)
+    assert match, "没找到 upsert()"
+
+    env_file = tmp_path / ".env.prod"
+    env_file.write_text("A=1\nB=2", encoding="utf-8")  # 无尾换行
+    runner = tmp_path / "run.sh"
+    runner.write_text(
+        "#!/usr/bin/env bash\nset -euo pipefail\n"
+        f"ENV_FILE={str(env_file)!r}\n"
+        + match.group(0)
+        + '\nupsert GWEI_ENGINE_IMAGE "registry.example/o/r:sha256:abc"\n',
+        encoding="utf-8",
+    )
+    done = subprocess.run(["bash", str(runner)], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+
+    lines = env_file.read_text(encoding="utf-8").splitlines()
+    assert "B=2" in lines, f"新键粘在上一行上了:{lines}"
+    assert "GWEI_ENGINE_IMAGE=registry.example/o/r:sha256:abc" in lines
