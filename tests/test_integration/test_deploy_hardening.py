@@ -35,3 +35,13 @@ def test_the_engine_and_web_drop_every_capability():
         assert spec.get("cap_drop") == ["ALL"], f"{name} 没有丢光 capability"
         opts = [str(item) for item in spec.get("security_opt") or []]
         assert any("no-new-privileges" in item for item in opts), f"{name} 缺 no-new-privileges"
+
+
+def test_the_prod_compose_keeps_the_same_hardening():
+    """`docker-compose.yml -f docker-compose.prod.yml` 那条路也丢 capability。"""
+    services = yaml.safe_load((ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8"))["services"]
+    for name in ("engine", "web"):
+        spec = services[name]
+        assert spec.get("cap_drop") == ["ALL"], f"prod 的 {name} 没有丢光 capability"
+        opts = [str(item) for item in spec.get("security_opt") or []]
+        assert any("no-new-privileges" in item for item in opts), f"prod 的 {name} 缺 no-new-privileges"

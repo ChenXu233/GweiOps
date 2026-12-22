@@ -655,7 +655,7 @@ python scripts/instance_backup.py restore --from backup.json
 
 部署编排默认**不挂**宿主 `/var/run/docker.sock`（引擎容器里任何一条代码执行路径都会是宿主 root）。要用本机 harness（`HARNESS_COMMAND` 在核心容器里 `docker run`）时，在 `.env.prod` 里写 `DEPLOY_DOCKER_SOCKET=1`：`remote-deploy.sh` 会叠上 `deploy/docker-compose.deploy.docker.yml`，那等于给引擎完整宿主 Docker 权限。远端沙箱（`cnb` / `ssh`）不需要它。
 
-编排里每个服务都有 CPU / 内存上限（postgres 2C/1G、redis 1C/256M、engine 2C/1G、web 1C/768M）；engine 与 web 还丢光 capability（`cap_drop: [ALL]`）并加 `no-new-privileges`，它们跑在非 root 的 `gwei` 用户下，本来一个都不需要。
+编排里每个服务都有 CPU / 内存上限（postgres 2C/1G、redis 1C/256M、engine 2C/1G、web 1C/768M）；engine 与 web 还丢光 capability（`cap_drop: [ALL]`）并加 `no-new-privileges`，它们跑在非 root 的 `gwei` 用户下，本来一个都不需要。`docker-compose.prod.yml`（本机构建那套）同样丢了 capability。
 
 `.env.prod.example` 里那几组变量（`GITHUB_APP_*`、`NOTIFY_WEBHOOK_*`、`RISK_POLICY_*`、`GWEI_SANDBOX_*`、`INVENTORY_SSH_*`）由 `deploy/docker-compose.deploy.yml` 逐项透进引擎容器；缺一项 = 照模板配了却静默无效。
 
