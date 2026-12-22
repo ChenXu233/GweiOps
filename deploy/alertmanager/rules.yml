@@ -11,3 +11,45 @@ groups:
           summary: 内存占用过高
           description: 真实 Alertmanager firing 验收,效果只落在独立 demo 卷。
           gwei_effect: '{"capability":"scan.todos","args":{"path":"/data"}}'
+
+  # 平台自己的告警。上面那条是验收用的假告警(vector(1) > 0,永远在响);
+  # 这一组才对应真会出事的地方,而且都能从 `GET /api/metrics/prometheus` 抓到:
+  # 指标名就是 `engine/` 与 `plugins/` 里 increment 过的那些,不是编的。
+  - name: gwei-platform
+    rules:
+      - alert: GweiEngineDown
+        expr: up{job="gwei"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: gwei-engine
+        annotations:
+          summary: 引擎抓不到
+          description: Prometheus 连续 2 分钟抓不到 /api/metrics/prometheus —— 进程没了,或者抓取令牌失效(401)。
+      - alert: GweiLlmMeteringErrors
+        expr: increase(gwei_llm_metering_errors_total[10m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+          service: gwei-engine
+        annotations:
+          summary: LLM 用量没写进账
+          description: 10 分钟内有 LLM 调用的计量写入失败,计费里会缺这一截。
+      - alert: GweiPluginStartupErrors
+        expr: increase(plugin_startup_errors_total[10m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+          service: gwei-engine
+        annotations:
+          summary: 插件启动失败
+          description: 有插件的 on_startup 失败,它那一格能力等于没有。
+      - alert: GweiPluginDiscoveryErrors
+        expr: increase(plugin_discovery_errors_total[10m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+          service: gwei-engine
+        annotations:
+          summary: 插件加载失败
+          description: 有插件的清单或模块在发现期被拒,装上了却没生效。
