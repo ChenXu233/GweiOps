@@ -82,3 +82,16 @@ def test_whitelist_reenables_opt_in_plugin(tmp_path, monkeypatch):
     monkeypatch.setenv("PLUGINS_ENABLED", "demo")
     root = _make_plugin(tmp_path, default_enabled=False)
     assert PluginRegistry().discover(builtin_dir=root) == 1
+
+
+def test_an_empty_whitelist_means_not_set(monkeypatch):
+    """`PLUGINS_ENABLED=""` 不是"白名单=空",是"没设"。
+
+    compose 里 `PLUGINS_ENABLED: "${PLUGINS_ENABLED:-}"`、.env 里留一行
+    `PLUGINS_ENABLED=` 带进容器的都是空串。按空名单读,一个插件都不加载,
+    而启动日志看不出是谁关的。
+    """
+    monkeypatch.setenv("PLUGINS_ENABLED", "")
+    monkeypatch.delenv("PLUGINS_DISABLED", raising=False)
+    assert plugin_enabled("github-app", True) is True
+    assert plugin_enabled("opt-in", False) is False  # 清单自己的 default_enabled 仍然说话

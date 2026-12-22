@@ -8,7 +8,7 @@ from typing import Any, Callable, Mapping, Optional
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import ValidationError
+from pydantic import ValidationError, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 
@@ -548,6 +548,24 @@ class Settings(BaseSettings):
     autonomous_capabilities: str = ""
     change_ledger_backend: str = "db"  # db(业务库)| file(演示与离线调试)
     change_ledger_path: str = "var/change-ledger.jsonl"  # file 后端的落盘位置
+
+    @model_validator(mode="before")
+    @classmethod
+    def _empty_strings_are_unset(cls, data: Any) -> Any:
+        """空串对非文本字段算"没填"。
+
+        compose 把模板里留空的那几项透进容器时是空字符串
+        (`GITHUB_APP_INSTALLATION_ID: ${GITHUB_APP_INSTALLATION_ID:-}`),
+        `int` / `bool` 字段拿到 "" 会拒绝启动 —— 照模板留空就起不来。
+        文本字段的空串就是它本身,不动。
+        """
+        if not isinstance(data, Mapping):
+            return data
+        cleaned = dict(data)
+        for name, info in cls.model_fields.items():
+            if cleaned.get(name) == "" and info.annotation not in (str, "str"):
+                cleaned.pop(name)
+        return cleaned
 
     @classmethod
     def settings_customise_sources(

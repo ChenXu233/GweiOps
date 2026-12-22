@@ -52,11 +52,16 @@ DEFAULT_BUILTIN_DIR = Path.cwd() / "plugins" / "builtin"
 
 
 def _env_names(var: str) -> set[str] | None:
-    """逗号或冒号分隔的插件名清单;变量不存在返回 None。"""
-    raw = os.environ.get(var)
-    if raw is None:
-        return None
-    return {item.strip() for item in raw.replace(":", ",").split(",") if item.strip()}
+    """逗号或冒号分隔的插件名清单;变量不存在或空串都算"没设",返回 None。
+
+    空串必须算没设:compose 里写 `PLUGINS_ENABLED: "${PLUGINS_ENABLED:-}"`、
+    .env 里留一行 `PLUGINS_ENABLED=`,带进容器的都是空字符串。按"设了一份
+    空名单"读,它就变成白名单=空 → 一个插件都不加载,而启动日志看不出是
+    谁关的。
+    """
+    raw = os.environ.get(var, "")
+    names = {item.strip() for item in raw.replace(":", ",").split(",") if item.strip()}
+    return names or None
 
 
 def _errors_of(name: str, startup: dict[str, str], config_errors: dict[str, str]) -> str:

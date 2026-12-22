@@ -479,7 +479,7 @@ root 的级别在 app 导入时放到 INFO 并补一个 stderr handler(没有 ha
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 存活探测:真跑一次 `SELECT 1`(限 2 秒),库连不上就是 `unhealthy` 并在 `detail` 里说是哪一步;`version` 取自 `CORE_VERSION`。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
+| GET | `/api/health` | 存活探测:真跑一次 `SELECT 1`(限 2 秒),库连不上回 **503**、`status=unhealthy`,并在 `detail` 里说是哪一步(docker healthcheck 与 `curl -sf` 只看状态码);`version` 取自 `CORE_VERSION`。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
 | GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康(同 `/api/health` 的真探针)、按权限过滤的 `features` 和唯一 `recommended_action`。`features` 是导航与命令面板的唯一来源:`servers`(服务器清单)按 `changes.read` 可见,终端不在其中 —— 一个页面不该因为服务器可见就顺带把终端也打开。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
 | GET | `/api/board` | 议题板:三段(等我 / 在跑 / 落了)与三个数,首页就是它。`?project=<slug>` / `?repo=<slug>` 是范围闸的两档(项目 / 仓库),仓库档优先。工作区在路径里,查询串的 `tenant` 不再生效 — 见上面的「工作区怎么带」 |
 | GET | `/api/issues/{id}/timeline` | 议题时间线:三个状态 + 各轮次的分段证据(见下) |
