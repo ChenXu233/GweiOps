@@ -20,4 +20,6 @@ redis_url: redis://localhost:6379/0
 # llm_embedding_model: text-embedding-3-small
 
 # harness: 一条命令把一次事故交给外部 agent;留空用进程内 operator
-# harness_command: dsh --profile headless "{task}"
+# 只有 {workspace} 会被替换成这一场的工作区目录,任务文本写在 {workspace}/task.md 里
+# (没有 {task} 这个占位符)。完整示例见 deploy/harness/README.md。
+# harness_command: dsh --profile headless < {workspace}/task.md
