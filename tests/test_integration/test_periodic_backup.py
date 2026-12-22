@@ -100,3 +100,10 @@ def test_the_unit_and_timer_are_a_pair_without_a_network_dependency():
     assert "ExecStart=/usr/local/bin/gwei-backup" in service
     assert "Unit=gwei-backup.service" in timer
     assert "OnUnitActiveSec=" in timer, "没有周期就不是定期快照"
+
+
+def test_the_deploy_script_uses_the_same_keep_knob():
+    """同一个 backups/ 目录两个写入方:份数由同一个变量决定,不各清各的。"""
+    deploy = (ROOT / "deploy/ci/remote-deploy.sh").read_text(encoding="utf-8")
+    assert "GWEI_BACKUP_KEEP" in deploy
+    assert "tail -n +11" not in deploy, "部署那条还在写死 10 份,与定期快照的保留份数会打架"
