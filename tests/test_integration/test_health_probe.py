@@ -80,3 +80,26 @@ def test_a_hanging_database_does_not_hang_the_probe(monkeypatch):
 
     assert result.status == "unhealthy"
     assert "时限" in result.detail
+
+
+def test_an_unhealthy_probe_answers_503_so_curl_and_docker_see_it(monkeypatch):
+    """结论要落在状态码上:docker healthcheck 与 `curl -sf` 只看退出码。
+
+    响应体写 unhealthy、状态码写 200,在它们眼里永远是好的 —— 部署脚本的
+    健康判据也就跟着放行一个库不通的实例。
+    """
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    app.include_router(health_module.router)
+
+    db_engine = importlib.import_module("engine.db.engine")
+    monkeypatch.setattr(db_engine, "async_session_factory", _factory(OSError("refused")))
+    response = TestClient(app).get("/api/health")
+
+    assert response.status_code == 503
+    assert response.json()["status"] == "unhealthy"
+
+    monkeypatch.setattr(db_engine, "async_session_factory", _factory())
+    assert TestClient(app).get("/api/health").status_code == 200

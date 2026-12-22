@@ -27,6 +27,9 @@ router = APIRouter()
 _FEATURES = (
     ("issues", "议题", "/issues", "changes.read"),
     ("changes", "变更账本", "/changes", "changes.read"),
+    # 事故 = 告警收进来之后发生了什么。页面与接口都在;不在这里点名的功能,
+    # 侧边栏与命令面板都按 features 过滤,那一栏就永远看不到。
+    ("incidents", "事故", "/incidents", "changes.read"),
     # 交给 AI 的落点:计划与只读检查对看得见账的人开放;放行是 changes.approve
     ("runs", "交给 AI", "/runs", "changes.read"),
     ("setup", "开通向导", "/setup", "settings.read"),

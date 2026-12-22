@@ -52,11 +52,16 @@ DEFAULT_BUILTIN_DIR = Path.cwd() / "plugins" / "builtin"
 
 
 def _env_names(var: str) -> set[str] | None:
-    """逗号或冒号分隔的插件名清单;变量不存在返回 None。"""
-    raw = os.environ.get(var)
-    if raw is None:
-        return None
-    return {item.strip() for item in raw.replace(":", ",").split(",") if item.strip()}
+    """逗号或冒号分隔的插件名清单;变量不存在或空串都算"没设",返回 None。
+
+    空串必须算没设:compose 里写 `PLUGINS_ENABLED: "${PLUGINS_ENABLED:-}"`、
+    .env 里留一行 `PLUGINS_ENABLED=`,带进容器的都是空字符串。按"设了一份
+    空名单"读,它就变成白名单=空 → 一个插件都不加载,而启动日志看不出是
+    谁关的。
+    """
+    raw = os.environ.get(var, "")
+    names = {item.strip() for item in raw.replace(":", ",").split(",") if item.strip()}
+    return names or None
 
 
 def _errors_of(name: str, startup: dict[str, str], config_errors: dict[str, str]) -> str:
@@ -374,9 +379,14 @@ class PluginRegistry:
         # 档位不匹配的插件根本不加载:靠权限挡住等于把它带进来再拦,
         # 而本地实例不该带 SaaS 组件(反之亦然)。
         from engine.shared.config import config as _config
+        from engine.shared.config import normalize_deployment_mode
 
-        deployed_mode = str(getattr(_config.settings, "deployment_mode", "") or "").strip().lower()
-        allowed_modes = {str(item).strip().lower() for item in manifest.deployments}
+        deployed_mode = normalize_deployment_mode(
+            str(getattr(_config.settings, "deployment_mode", "") or "")
+        )
+        allowed_modes = {
+            normalize_deployment_mode(str(item)) for item in manifest.deployments
+        }
         if allowed_modes and deployed_mode and deployed_mode not in allowed_modes:
             self._skipped[manifest.name] = (
                 manifest,

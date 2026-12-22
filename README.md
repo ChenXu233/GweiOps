@@ -44,6 +44,9 @@ cp .env.prod.example .env.prod
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
+开发那套还要一份 `.env`(模板 `.env.example`):`docker compose up` 会读它,
+少了就是"engines 起不来,日志里只有一句缺变量"。
+
 配置分两处:`config.yaml`(模板 `config.yaml.example`)放这台机器长期的值,`.env` 留给敏感值与部署侧覆盖;同一个键环境变量 > config.yaml > .env。运行期参数(注册策略、核验通道、OIDC、配额等)在控制台「设置」页改,改完即生效。
 
 ### 手动安装
@@ -124,6 +127,8 @@ sudo mkdir -p /opt/gwei/prod/deploy /opt/gwei/test/deploy && sudo chown "$USER" 
 # 生产 .env.prod: COMPOSE_PROJECT_NAME=gwei-prod / GWEI_CHANNEL=stable
 # 测试 .env.test: COMPOSE_PROJECT_NAME=gwei-test / GWEI_CHANNEL=test-stable
 #               GWEI_ENGINE_PORT=18000 / GWEI_WEB_PORT=13000
+# 测试那套还要加一行 GWEI_ENV_FILE=/opt/gwei/test/.env.test:watcher 不给
+# 它,remote-deploy.sh 会落回 /opt/gwei/.env.prod(生产那一份)。
 ```
 
 两个 watcher 单元只在变量上不同：
@@ -141,6 +146,7 @@ Environment=GWEI_DEPLOY_SCRIPT=/opt/gwei/prod/deploy/remote-deploy.sh
 [Service]
 Environment=GWEI_CHANNEL=test-stable
 Environment=GWEI_PROJECT_DIR=/opt/gwei/test
+Environment=GWEI_ENV_FILE=/opt/gwei/test/.env.test
 Environment=GWEI_COMPOSE_PROJECT=gwei-test
 Environment=GWEI_STATE_DIR=/var/lib/gwei-deploy/test
 Environment=GWEI_DEPLOY_SCRIPT=/opt/gwei/test/deploy/remote-deploy.sh

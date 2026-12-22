@@ -108,6 +108,8 @@ services:
       RISK_POLICY_FREEZE_UNTIL: ${RISK_POLICY_FREEZE_UNTIL:-}
       PLUGINS_EXTRA_DIRS: /plugins-extra
       PLUGINS_GRPC_TIMEOUT_S: ${PLUGINS_GRPC_TIMEOUT_S:-10}
+      # 部署档位:模板里写的是 self-hosted,这里不点名就落回 Settings 的缺省 saas
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-self-hosted}
       LLM_PROVIDER: ${LLM_PROVIDER:-litellm}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o}

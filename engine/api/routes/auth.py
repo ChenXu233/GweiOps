@@ -186,6 +186,9 @@ async def auth_status(request: Request) -> dict:
         "needs_setup": needs_setup,
         "authenticated": identity is not None,
         "user": _identity_dto(identity) if identity else None,
+        # 配了控制台令牌的部署里首启初始化要带 X-Gwei-Token。页面得知道这件事:
+        # 不知道的话,「创建管理员」点下去只有一个 401,表单上却没有地方填令牌。
+        "setup_requires_token": bool((config.settings.api_tokens or "").strip()),
     }
 
 

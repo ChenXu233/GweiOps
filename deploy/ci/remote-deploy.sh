@@ -110,6 +110,11 @@ upsert() {
   if grep -q "^${key}=" "$ENV_FILE"; then
     sed -i "s|^${key}=.*|${key}=${val}|" "$ENV_FILE"
   else
+    # 文件末尾没有换行时(手写/编辑器省掉了),直接 append 会把新键粘在
+    # 上一行末尾,读回来是一个谁都认不出的变量名 —— 镜像地址就悄悄没写进去。
+    if [ -s "$ENV_FILE" ] && [ "$(tail -c1 "$ENV_FILE" | wc -l)" -eq 0 ]; then
+      printf '\n' >> "$ENV_FILE"
+    fi
     printf '%s=%s\n' "$key" "$val" >> "$ENV_FILE"
   fi
 }

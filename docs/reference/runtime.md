@@ -218,6 +218,7 @@ changes.approve@github-acme-api     只在这一个仓库上能放行
 - `by` 以令牌为准,请求里的值不再被采信;放行的 `authorized_by`、否决的 `vetoed_by`、撤销的 `rolled_back_by` 都进账本。
 - 令牌写错(段数不对、scope 非法、重复)拒绝启动,不静默降级成"不鉴权"。
 - `/api/auth/setup`(首启初始化创建所有者)在配了令牌的部署里**不豁免**:要带 `X-Gwei-Token`。不设这道门,从部署起来到管理员初始化之间谁先到谁是 owner。没配令牌的单机部署照旧豁免,仍由「库里已经有人就 409」兜住。
+  `GET /api/auth/status` 的 `setup_requires_token` 说这件事:登录页据此多出一栏「控制台令牌」,不带它就是 401。
 - 登录失败限频:同一把钥匙(邮箱 + 来源 IP)15 分钟内最多失败 10 次,到顶返回 429;成功登录清计数。密码校验的 scrypt 丢在线程里跑,不占事件循环;查无此人时也照跑一次同样耗时的校验。
 - `/webhook/*` 的请求体上限 32 MB(超过返回 413,在验签之前判) —— 它先读体再验签,不设上限谁都能用一条请求吃掉内存。
 
@@ -457,8 +458,10 @@ root 的级别在 app 导入时放到 INFO 并补一个 stderr handler(没有 ha
 ## 部署模式
 
 - 前端档位:`NUXT_PUBLIC_DEPLOYMENT_MODE`,取值 `selfhost`(默认)或 `saas`。
-- 页面用 `definePageMeta({ modes: [...] })` 声明可见档位;`middleware/mode.global.ts` 对不匹配的路由重定向 `/dashboard`;布局按 `modes` 过滤导航。
+- 页面用 `definePageMeta({ modes: [...] })` 声明可见档位;`middleware/mode.global.ts` 对不匹配的路由重定向 `/issues`(没有 `/dashboard` 这个页面);布局按 `modes` 过滤导航。
 - 后端 `Settings.deployment_mode` 默认 `saas`,与前端档位目前是两个独立字段,没有强制校验对齐。部署时分别设置。
+  后端认 `saas` / `self-hosted`;`selfhost`、`self_hosted` 由 `normalize_deployment_mode()` 折成 `self-hosted`,
+  插件清单的 `deployments` 走同一个折叠 —— 写哪种都落进同一档。
 
 ## API
 
@@ -479,7 +482,7 @@ root 的级别在 app 导入时放到 INFO 并补一个 stderr handler(没有 ha
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 存活探测:真跑一次 `SELECT 1`(限 2 秒),库连不上就是 `unhealthy` 并在 `detail` 里说是哪一步;`version` 取自 `CORE_VERSION`。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
+| GET | `/api/health` | 存活探测:真跑一次 `SELECT 1`(限 2 秒),库连不上回 **503**、`status=unhealthy`,并在 `detail` 里说是哪一步(docker healthcheck 与 `curl -sf` 只看状态码);`version` 取自 `CORE_VERSION`。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
 | GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康(同 `/api/health` 的真探针)、按权限过滤的 `features` 和唯一 `recommended_action`。`features` 是导航与命令面板的唯一来源:`servers`(服务器清单)按 `changes.read` 可见,终端不在其中 —— 一个页面不该因为服务器可见就顺带把终端也打开。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
 | GET | `/api/board` | 议题板:三段(等我 / 在跑 / 落了)与三个数,首页就是它。`?project=<slug>` / `?repo=<slug>` 是范围闸的两档(项目 / 仓库),仓库档优先。工作区在路径里,查询串的 `tenant` 不再生效 — 见上面的「工作区怎么带」 |
 | GET | `/api/issues/{id}/timeline` | 议题时间线:三个状态 + 各轮次的分段证据(见下) |
@@ -640,7 +643,8 @@ python scripts/instance_backup.py restore --from backup.json
 一次部署由**目标机发起**：每个环境有自己的 timer、项目目录、compose project 与状态目录，
 按 `GWEI_CHANNEL` 查制品通道的 digest——生产 `stable`，测试 `test-stable`。变了就跑
 `deploy/ci/remote-deploy.sh`（compose 切流 → 验 `/api/health` → 失败按 `.deploy-before.env`
-回滚）。部署作业还会同步 POST 目标机的 `/_deploy` 触发口，按 `X-Gwei-Channel` 立即检查
+回滚）。watcher 把项目目录与 env 文件（`DEPLOY_PROJECT_DIR` / `DEPLOY_ENV_FILE`）显式传给
+脚本：两套部署各有各的 `.env.prod` / `.env.test`，不传就等于测试那份去读生产的凭据与镜像地址。部署作业还会同步 POST 目标机的 `/_deploy` 触发口，按 `X-Gwei-Channel` 立即检查
 对应通道，不等下一轮轮询；轮询 15 秒一次作兜底。编排是
 [`deploy/docker-compose.deploy.yml`](../../deploy/docker-compose.deploy.yml)（自包含，
 拉现成镜像、不 build），凭据在目标机各自的 env 文件里。构建侧只推镜像，不连目标机。

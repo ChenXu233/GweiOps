@@ -46,6 +46,12 @@ services:
     # 只给宿主机回环:外面一律经 web 的 /api 代理进来
     ports:
       - "127.0.0.1:8000:8000"
+    # 模板里那些"照填就生效"的变量(LLM_* / GITHUB_APP_* / REGISTRATION_* /
+    # OIDC_* / NOTIFY_* / RISK_* / SANDBOX / DEPLOYMENT_MODE)整份进容器:
+    # 下面 environment 里点名的几项只是改写,其余直接取自 .env.prod。
+    # 一个个抄进来会漂 —— 模板加了新键,这里就漏。
+    env_file:
+      - .env.prod
     environment:
       DATABASE_URL: "postgresql+asyncpg://gwei:${POSTGRES_PASSWORD}@postgres:5432/gwei"
       REDIS_URL: "redis://redis:6379/0"

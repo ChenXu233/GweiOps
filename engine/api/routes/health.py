@@ -8,7 +8,9 @@
 判据只有两条:
 
 - **库**:`SELECT 1` 真的跑通才算。连不上就 `unhealthy` 并说明是哪一步,
-  探针本身不抛(状态码仍要 200 之外的语义由 `status` 字段表达)。
+  探针本身不抛。响应体说原因,HTTP 状态码说结论:库不通回 503 ——
+  docker healthcheck、`curl -sf` 与部署脚本都只看退出码,只看响应体的
+  探针在它们眼里永远是好的。
 - **版本**:从 `CORE_VERSION` 读,不在这里再写一遍字面量。
 """
 
@@ -16,7 +18,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from engine.api.schemas import HealthDTO
 from engine.plugin_manager.bundle import CORE_VERSION
@@ -57,8 +59,15 @@ async def check_database() -> tuple[bool, str]:
 
 
 @router.get("/api/health")
-async def health_check() -> HealthDTO:
+async def health_check(response: Response = None) -> HealthDTO:  # type: ignore[assignment]
+    """库通 = 200,库不通 = 503。
+
+    `response` 有默认值是给进程内的调用方(bootstrap)留的:它只要那份 DTO,
+    不关心状态码。走 HTTP 时由 FastAPI 注入 Response,把结论落在状态码上。
+    """
     ok, reason = await check_database()
+    if not ok and response is not None:
+        response.status_code = 503
     return HealthDTO(
         status=HEALTHY if ok else UNHEALTHY,
         version=CORE_VERSION,

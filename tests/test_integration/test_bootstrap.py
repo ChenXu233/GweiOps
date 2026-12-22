@@ -127,7 +127,7 @@ def test_bootstrap_filters_features_and_does_not_fake_setup(monkeypatch):
     result = _run(monkeypatch, {"changes.read"})
 
     # 服务器清单与「交给 AI」跟着台账一起可见(changes.read),终端不在功能表里。
-    assert [item.key for item in result.features] == ["issues", "changes", "runs", "servers", "workspaces"]
+    assert [item.key for item in result.features] == ["issues", "changes", "incidents", "runs", "servers", "workspaces"]
     assert result.workspace.setup is None
     assert result.workspace.setup_error == "缺少权限 settings.read"
     assert result.recommended_action.key == "issues"
@@ -144,3 +144,25 @@ def test_bootstrap_recommends_issues_after_real_verification(monkeypatch):
     assert result.workspace.setup["complete"] is True
     assert result.recommended_action.key == "issues"
     assert result.recommended_action.reason == "首次工作流已验证"
+
+
+def test_every_nav_route_is_a_visible_feature(monkeypatch):
+    """侧边栏按 `/api/bootstrap` 的 features 过滤:表里缺一项,那一栏就永远看不见。
+
+    前端导航表(`useNavigation.ts`)里有的页面,后端 `_FEATURES` 里就得有,
+    权限项与页面接口自己要求的一致。
+    """
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    nav = (root / "frontend/apps/selfhost/app/composables/useNavigation.ts").read_text(
+        encoding="utf-8"
+    )
+    nav_routes = set(re.findall(r"to: '(/[^']+)'", nav))
+    features = {
+        route
+        for _key, _label, route, _permission in bootstrap_module._FEATURES
+    }
+    missing = sorted(nav_routes - features)
+    assert not missing, f"导航里有、features 没有:{missing}(侧边栏永远看不到它)"
