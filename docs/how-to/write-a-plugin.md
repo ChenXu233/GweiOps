@@ -122,7 +122,7 @@ serve(MyPlugin(), host="0.0.0.0", port=50051)
 能力名、Hook 订阅、要哪些配置仍旧写在清单里——核心解释声明,wire 只承载调用。
 
 失败语义:远端连不上、超时、抛错,都只让**当前调用**失败(`GrpcPluginError`),
-不拖垮核心,也不影响其他插件。完整字段与超时配置见[插件系统参考](../reference/plugin-system.md#进程外grpc插件),可跑的示例在
+不拖垮核心,也不影响其他插件。完整字段与超时配置见[插件系统参考](../reference/plugin-system.md#进程外-grpc-插件),可跑的示例在
 [deploy/grpc-plugin-demo](../../deploy/grpc-plugin-demo/README.md)。
 
 两件在进程外会碰到、进程内不会碰到的事:
