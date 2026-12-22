@@ -638,6 +638,8 @@ python scripts/instance_backup.py restore --from backup.json
 - 恢复幂等:主键冲突的行跳过并计数,重导一次不会长出第二份数据。目标库要先跑过迁移,恢复不替人建表。
 - 连不上库、文件不存在、格式不认,都是非零退出码加一句人话,不抛栈。
 
+部署机上另有一份**定期快照**:`deploy/ci/gwei-backup` 由 `gwei-backup.timer` 每天跑一次,不经部署那条路——不部署也要有备份,而数据损坏不看部署日历。快照写进本项目目录的 `backups/gwei-*.sql.gz`,与部署前那份同一组保留规则(`GWEI_BACKUP_KEEP`,默认 14 份);库读不到或 dump 为空时非零退出、不留空文件。它是 `pg_dump` 的整库 SQL,与上面那份行数据 JSON 是两条路:SQL 回原实例,JSON 换实例。
+
 ## 部署
 
 一次部署由**目标机发起**：每个环境有自己的 timer、项目目录、compose project 与状态目录，

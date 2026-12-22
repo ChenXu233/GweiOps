@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# 定期库快照:不部署也要有备份。
+#
+# 从前 pg_dump 只在 remote-deploy.sh 里跑:"部署前"那一次。不部署就没有备份,
+# 而数据损坏不看部署日历。这份脚本挂在 timer 上(见 gwei-backup.timer),与
+# 部署那条路互不依赖:它只读、只写本项目目录下的 backups/,不影响任何容器。
+#
+# 两套部署各有自己的目录、compose project 与状态目录,靠环境变量区分
+# (与 gwei-watch-deploy 同一个口径)。
+set -euo pipefail
+
+PROJECT_DIR=${GWEI_PROJECT_DIR:-/opt/gwei}
+COMPOSE_PROJECT_NAME=${GWEI_COMPOSE_PROJECT:-gwei}
+COMPOSE_FILE=${GWEI_COMPOSE_FILE:-docker-compose.deploy.yml}
+ENV_FILE=${GWEI_ENV_FILE:-$PROJECT_DIR/.env.prod}
+KEEP=${GWEI_BACKUP_KEEP:-14}
+STATE_DIR=${GWEI_STATE_DIR:-/var/lib/gwei-deploy}
+
+mkdir -p "$STATE_DIR"
+BACKUP_DIR="$PROJECT_DIR/backups"
+mkdir -p "$BACKUP_DIR"
+
+cd "$PROJECT_DIR"
+
+if [ -f "$ENV_FILE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
+
+compose() { COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" docker compose -f "$COMPOSE_FILE" "$@"; }
+
+# 容器起不来时别写一份 0 字节的文件:一份空的"备份"比没有备份更危险 ——
+# 需要恢复的那天才发现它是空的,而按它恢复的清单还会让人以为有东西可恢复。
+STAMP=$(date -u +%Y%m%d-%H%M%S)
+TARGET="$BACKUP_DIR/gwei-$STAMP.sql.gz"
+TMP="$TARGET.part"
+
+if ! compose exec -T postgres pg_dump -U gwei gwei 2>/dev/null | gzip > "$TMP"; then
+  rm -f "$TMP"
+  echo "快照失败:读不到 $COMPOSE_PROJECT_NAME 的 postgres" >&2
+  echo "$(date -u +%FT%TZ) 快照失败" >> "$STATE_DIR/backup.log"
+  exit 2
+fi
+
+# gzip 的空档是 20 字节(两个 gzip 头/尾)。小于它说明 dump 什么都没给出来。
+if [ "$(stat -c %s "$TMP" 2>/dev/null || echo 0)" -lt 20 ]; then
+  rm -f "$TMP"
+  echo "快照是空的:pg_dump 没有输出" >&2
+  echo "$(date -u +%FT%TZ) 快照为空" >> "$STATE_DIR/backup.log"
+  exit 2
+fi
+
+mv "$TMP" "$TARGET"
+echo "$(date -u +%FT%TZ) $TARGET $(stat -c %s "$TARGET")" >> "$STATE_DIR/backup.log"
+
+# 与 remote-deploy.sh 同一组保留规则:两份路都写 backups/,各按 KEEP 清。
+ls -1t "$BACKUP_DIR"/gwei-*.sql.gz 2>/dev/null | tail -n +"$((KEEP + 1))" | xargs -r rm -f
+echo "快照:$TARGET"

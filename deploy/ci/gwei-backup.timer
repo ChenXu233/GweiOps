@@ -1,0 +1,11 @@
+[Unit]
+Description=每天一次库快照
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=24h
+AccuracySec=1min
+Unit=gwei-backup.service
+
+[Install]
+WantedBy=timers.target
