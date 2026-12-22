@@ -87,3 +87,27 @@ def test_unreachable_catalog_is_reported_without_raising():
     assert status["configured"] is True
     assert status["reachable"] is False
     assert "不可达" in status["reason"]
+
+
+def test_the_two_spellings_of_self_hosted_mean_the_same_thing(tmp_path, monkeypatch):
+    """`.env` 模板写 `self-hosted`,前端写 `selfhost` —— 两者必须落进同一档。
+
+    认不出也不报错的话,`deployments: [self-hosted]` 的插件在写成 `selfhost`
+    的部署里会被静默跳过(档位不匹配),启动日志里只有一条"只安装于…"。
+    """
+    from engine.shared.config import normalize_deployment_mode
+
+    assert normalize_deployment_mode("selfhost") == "self-hosted"
+    assert normalize_deployment_mode("self_hosted") == "self-hosted"
+    assert normalize_deployment_mode("self-hosted") == "self-hosted"
+    assert normalize_deployment_mode("saas") == "saas"
+
+    monkeypatch.setattr(config.settings, "deployment_mode", "selfhost")
+    _manifest(tmp_path, "billingpanel", "deployments: [saas]\n")
+    _manifest(tmp_path, "scanagent", "deployments: [self-hosted]\n")
+    registry = PluginRegistry()
+    monkeypatch.syspath_prepend(str(tmp_path))
+    registry.discover(builtin_dir=tmp_path)
+    by_name = {state.manifest.name: state for state in registry.states()}
+    assert by_name["scanagent"].enabled is True, "selfhost 应当落到 self-hosted 这一档"
+    assert by_name["billingpanel"].enabled is False

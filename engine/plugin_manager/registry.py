@@ -379,9 +379,14 @@ class PluginRegistry:
         # 档位不匹配的插件根本不加载:靠权限挡住等于把它带进来再拦,
         # 而本地实例不该带 SaaS 组件(反之亦然)。
         from engine.shared.config import config as _config
+        from engine.shared.config import normalize_deployment_mode
 
-        deployed_mode = str(getattr(_config.settings, "deployment_mode", "") or "").strip().lower()
-        allowed_modes = {str(item).strip().lower() for item in manifest.deployments}
+        deployed_mode = normalize_deployment_mode(
+            str(getattr(_config.settings, "deployment_mode", "") or "")
+        )
+        allowed_modes = {
+            normalize_deployment_mode(str(item)) for item in manifest.deployments
+        }
         if allowed_modes and deployed_mode and deployed_mode not in allowed_modes:
             self._skipped[manifest.name] = (
                 manifest,

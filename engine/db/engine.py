@@ -203,11 +203,14 @@ async def enforce_isolation() -> None:
         + "。跑 `alembic upgrade head`,或者把它们加进 engine/db/tenancy.py "
         "的 isolated_tables() 并补一条迁移"
     )
-    if settings.deployment_mode == "saas" or os.environ.get("GWEI_REQUIRE_ISOLATION") == "1":
+    from engine.shared.config import normalize_deployment_mode
+
+    mode = normalize_deployment_mode(getattr(settings, "deployment_mode", "") or "")
+    if mode == "saas" or os.environ.get("GWEI_REQUIRE_ISOLATION") == "1":
         raise RuntimeError(message)
     import logging
 
-    logging.getLogger(__name__).warning("%s(当前档位:%s)", message, settings.deployment_mode)
+    logging.getLogger(__name__).warning("%s(当前档位:%s)", message, mode)
 
 
 async def get_db() -> AsyncSession:

@@ -459,6 +459,8 @@ root 的级别在 app 导入时放到 INFO 并补一个 stderr handler(没有 ha
 - 前端档位:`NUXT_PUBLIC_DEPLOYMENT_MODE`,取值 `selfhost`(默认)或 `saas`。
 - 页面用 `definePageMeta({ modes: [...] })` 声明可见档位;`middleware/mode.global.ts` 对不匹配的路由重定向 `/dashboard`;布局按 `modes` 过滤导航。
 - 后端 `Settings.deployment_mode` 默认 `saas`,与前端档位目前是两个独立字段,没有强制校验对齐。部署时分别设置。
+  后端认 `saas` / `self-hosted`;`selfhost`、`self_hosted` 由 `normalize_deployment_mode()` 折成 `self-hosted`,
+  插件清单的 `deployments` 走同一个折叠 —— 写哪种都落进同一档。
 
 ## API
 

@@ -8,7 +8,7 @@ from typing import Any, Callable, Mapping, Optional
 
 import yaml
 from dotenv import dotenv_values
-from pydantic import ValidationError, model_validator
+from pydantic import ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 
@@ -429,6 +429,21 @@ class _YamlFileSource(PydanticBaseSettingsSource):
         return {k: v for k, v in self._data.items() if k in self.settings_cls.model_fields}
 
 
+def normalize_deployment_mode(raw: str) -> str:
+    """部署档位只有一个写法。
+
+    同一个档位在这个仓库里有三种写法:.env 模板写 `self-hosted`,前端
+    `NUXT_PUBLIC_DEPLOYMENT_MODE` 写 `selfhost`,文档里两种都出现过。
+    写错不报错 —— 它只是让插件清单里 `deployments: [self-hosted]` 的
+    `deployed_mode not in allowed_modes` 永远为真,插件被静默跳过。
+    所以认得出的一律折成规范值 `self-hosted`,别的原样返回。
+    """
+    value = (raw or "").strip().lower().replace("_", "-")
+    if value in ("selfhost", "self-host", "self-hosted"):
+        return "self-hosted"
+    return value
+
+
 class Settings(BaseSettings):
     """统一配置管理器。读 .env / config.yaml，并按 scope 分发。
 
@@ -458,7 +473,7 @@ class Settings(BaseSettings):
     github_app_installation_id: int = 0
 
     # ---- 部署配置 ----
-    deployment_mode: str = "saas"  # saas or self-hosted
+    deployment_mode: str = "saas"  # saas or self-hosted;selfhost 等写法由校验器折成 self-hosted
     # 官方插件目录的地址。离线发行不配它:这一档只用离线包安装,
     # 配了但连不上也照样能装离线包,只是目录不可达要如实说。
     catalog_url: str = ""
@@ -548,6 +563,11 @@ class Settings(BaseSettings):
     autonomous_capabilities: str = ""
     change_ledger_backend: str = "db"  # db(业务库)| file(演示与离线调试)
     change_ledger_path: str = "var/change-ledger.jsonl"  # file 后端的落盘位置
+
+    @field_validator("deployment_mode")
+    @classmethod
+    def _canonical_deployment_mode(cls, value: str) -> str:
+        return normalize_deployment_mode(value)
 
     @model_validator(mode="before")
     @classmethod
