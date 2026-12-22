@@ -165,6 +165,23 @@ sudo systemctl enable --now gwei-watch-prod.timer gwei-watch-test.timer
 状态在各自的 `GWEI_STATE_DIR`：`state` 记已部署的 digest，`deploy.log` 是切换日志。
 同一个版本失败后 30 分钟内不重试，避免每分钟撞一次坏镜像。
 
+库快照不只跟着部署跑：`deploy/ci/gwei-backup` 由 `gwei-backup.timer` 每天跑一次，
+写进该项目目录的 `backups/gwei-*.sql.gz`，同一个 `GWEI_BACKUP_KEEP`（默认 14）清理。
+两台共用一条 timer、靠 service 里的变量区分（与 watcher 同一个口径）：
+
+```bash
+sudo install -m 755 deploy/ci/gwei-backup /usr/local/bin/gwei-backup
+sudo cp deploy/ci/gwei-backup.service /etc/systemd/system/gwei-backup-prod.service
+# 按实际目录改 service 里这两行（测试那套照抄，换成 /opt/gwei/test 与 /var/lib/gwei-deploy/test）：
+#   Environment=GWEI_PROJECT_DIR=/opt/gwei/prod
+#   Environment=GWEI_STATE_DIR=/var/lib/gwei-deploy/prod
+sudo cp deploy/ci/gwei-backup.timer /etc/systemd/system/gwei-backup-prod.timer
+# timer 里 Unit= 改成 gwei-backup-prod.service
+sudo systemctl daemon-reload && sudo systemctl enable --now gwei-backup-prod.timer
+```
+
+读不到库或 dump 为空时它非零退出、不留空文件 —— 一份空的「备份」比没有更危险。
+
 想让「点完按钮就开始」而不等下一轮，装一个本机触发口。两个环境共用一个入口，
 按 `X-Gwei-Channel` 选对应的 watcher 环境：
 
