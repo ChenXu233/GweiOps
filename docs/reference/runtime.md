@@ -31,14 +31,15 @@
 - 周期巡检走 DBOS 自己的调度器,不在 `gwei-agents` 队列上:入队的定时执行不带分区键,调度与幂等由系统库里的 `sched-<调度名>-<点火时刻>` 保证。发现与校验规则见[插件系统](plugin-system.md#周期巡检)。真实门控 `test_real_schedule_opens_incident_and_restart_does_not_replay_same_period` 在 Postgres 上确认到点产出已收口事故,重启后同一 workflow id 不重复。
 - 所有来源走同一个入口 `/webhook/<source>`,由各自的适配器验签并翻译:代码托管产事件,监控与巡检产信号。没有一家专用入口,也没有"默认来源"——没装适配器就是 503。
 - Alertmanager 只把 firing 告警翻译成信号,`fingerprint + startsAt` 是重复投递键;共享令牌放在 `X-Gwei-Token`,没配置时入口返回 503。真实 Prometheus → Alertmanager → 引擎的本地验收编排见 [deploy/alertmanager](../../deploy/alertmanager/README.md),其中代理只负责注入这个请求头。
-
-平台自己的告警规则在 [deploy/alertmanager/rules.yml](../../deploy/alertmanager/rules.yml) 的 `gwei-platform` 组:引擎抓不到(`up == 0`)、LLM 计量写入失败、插件启动/发现失败。引用的指标名必须是仓库里真被 `increment` 过的那些;`GweiAcceptanceHighMemory` 那条是验收用的假告警(`vector(1) > 0`),不是运维告警。
 - **投递只喂已接入的仓库**:仓库是人在仓库页接入的(`PUT /api/repos/{source}/{owner}/{name}`)。代码仓库投递按 `source + 仓库全名` 在显式跨租户只读会话里找唯一接入方;未接入、归属歧义或查询失败都返回 `unconnected`,不起工作流,也不回落到默认工作区。规则与判据见[工作区模型](../explanation/workspace-model.md#21-仓库怎么进工作区)。
 - **接进来时读一次已有议题**:「这道账从此管这份代码」如果只对以后的投递成立,人接完看到的是空板子,而出问题的那条议题通常早在接之前就开了。所以接入会调适配器的 `list_issues` 把已有的议题补进来(身份是仓库 + 议题号,与投递那条路径同一个键),再让每一条回到 `issue_triage_workflow`。这一下是**读**:补进来的是议题事实,判据是答复里的 `issue_sync.added`,不是「起了几个工作流」。来源不实现 `list_issues` 时 `listed=false` 并给出原因——那不等于「没有议题」。
 - 信号只说"哪里出了什么事",动作归 `intent.propose`;没有提供者时 effects 为空,不编动作。
 - 回评往哪回、工作区里的代码从哪来,都按投递自身的 `source_adapter` 解析:CNB 的议题进来就回 CNB、拉 CNB 的仓库。载荷缺来源直接报错,不拿 GitHub 顶上。
 - 效果执行以 `workflow_id:effects:effect:<n>` 为幂等键:重放只复用账本结论,不二次外呼。
 - PR 上的评论与 issue 上的评论是同一种事件(`issue_comment`)。平台按话题 `owner/repo#number` 把它们串起来:同一个话题上已有打开的 PR 时,新改动追加到已开 PR 的分支——`pr.open` 复用该 PR,不新开一个;分支上的 PR 已关闭则当场拒绝。
+
+
+平台自己的告警规则在 [deploy/alertmanager/rules.yml](../../deploy/alertmanager/rules.yml) 的 `gwei-platform` 组:引擎抓不到(`up == 0`)、LLM 计量写入失败、插件启动/发现失败。引用的指标名必须是仓库里真被 `increment` 过的那些;`GweiAcceptanceHighMemory` 那条是验收用的假告警(`vector(1) > 0`),不是运维告警。
 
 ## 发布(合并即发布)
 
