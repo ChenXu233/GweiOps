@@ -51,3 +51,29 @@ def test_setup_stays_open_when_no_token_is_configured_at_all():
 
     app.middleware("http")(make_middleware({}))
     assert TestClient(app).post("/api/auth/setup", json={}).status_code == 200
+
+
+def test_auth_status_says_when_setup_needs_a_token(monkeypatch):
+    """页面要知道首启初始化要不要令牌 —— 不知道就只有一个 401。
+
+    生产 compose 强制要求 API_TOKENS;这种情况下 `/api/auth/setup` 要
+    X-Gwei-Token,而登录页原先既没提示也没有填令牌的栏位。
+    """
+    import asyncio
+
+    from engine.api.routes import auth as auth_routes
+    from engine.shared.config import config
+
+    async def no_users() -> bool:
+        return True
+
+    monkeypatch.setattr(auth_routes.auth_store, "persons_exist", no_users)
+    monkeypatch.setattr(auth_routes, "identity_of", lambda _request: None)
+
+    monkeypatch.setattr(config.settings, "api_tokens", "t-operate:*:console:operate")
+    with_token = asyncio.run(auth_routes.auth_status(object()))
+    assert with_token["setup_requires_token"] is True
+
+    monkeypatch.setattr(config.settings, "api_tokens", "")
+    without_token = asyncio.run(auth_routes.auth_status(object()))
+    assert without_token["setup_requires_token"] is False

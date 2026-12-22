@@ -22,6 +22,9 @@ const method = ref<'email' | 'phone'>('email')
 const password = ref('')
 const displayName = ref('')
 const code = ref('')
+// 配了控制台令牌的部署里 /api/auth/setup 要带 X-Gwei-Token;表单上得有个地方填它。
+const setupToken = ref('')
+const setupNeedsToken = ref(false)
 const resetToken = ref('')
 const newPassword = ref('')
 const error = ref('')
@@ -97,10 +100,13 @@ async function gotoConsole() {
 async function loadStatus() {
   try {
     const [s, p] = await Promise.all([
-      $fetch<{ needs_setup: boolean; authenticated: boolean }>('/api/auth/status'),
+      $fetch<{ needs_setup: boolean; authenticated: boolean; setup_requires_token?: boolean }>(
+        '/api/auth/status',
+      ),
       $fetch<Policy>('/api/auth/registration/policy').catch(() => null),
     ])
     policy.value = p
+    setupNeedsToken.value = Boolean(s.setup_requires_token)
     if (method.value === 'phone' && !p?.methods.includes('phone')) method.value = 'email'
     if (s.authenticated) {
       await gotoConsole()
@@ -139,8 +145,15 @@ async function submitAuth() {
   error.value = ''
   try {
     if (mode.value === 'setup') {
+      // 配了令牌的部署(生产 compose 强制要求 API_TOKENS)要带 X-Gwei-Token;
+      // 不带就只有一个 401,而表单上原先连填的地方都没有。
+      const headers: Record<string, string> = {}
+      if (setupNeedsToken.value && setupToken.value.trim()) {
+        headers['X-Gwei-Token'] = setupToken.value.trim()
+      }
       await $fetch('/api/auth/setup', {
         method: 'POST',
+        headers,
         body: { email: email.value, password: password.value, display_name: displayName.value },
       })
     } else {
@@ -327,6 +340,20 @@ onMounted(loadStatus)
             placeholder="you@example.com"
             class="field"
           >
+        </label>
+
+        <label v-if="mode === 'setup' && setupNeedsToken" class="mb-3 block">
+          <span class="label">控制台令牌</span>
+          <input
+            v-model="setupToken"
+            type="password"
+            autocomplete="off"
+            placeholder="API_TOKENS 里的那条 token"
+            class="field"
+          >
+          <span class="mt-1 block text-[11px] text-ink-faint">
+            这台实例配了 API_TOKENS:创建管理员要带一枚控制台令牌。
+          </span>
         </label>
 
         <label v-if="mode === 'login' || mode === 'setup'" class="mb-4 block">

@@ -1023,7 +1023,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Health Check */
+        /**
+         * Health Check
+         * @description 库通 = 200,库不通 = 503。
+         *
+         *     `response` 有默认值是给进程内的调用方(bootstrap)留的:它只要那份 DTO,
+         *     不关心状态码。走 HTTP 时由 FastAPI 注入 Response,把结论落在状态码上。
+         */
         get: operations["health_check_api_health_get"];
         put?: never;
         post?: never;
