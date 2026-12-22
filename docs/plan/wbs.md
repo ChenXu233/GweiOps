@@ -217,6 +217,8 @@ harness 已经在 `local` / `cnb` / `ssh` 三个提供者上跑通同一个接�
 | 9.31 | 评审回修:风险策略与冻结窗进变更单元 | 9.27 | 冻结窗内告警自动修复同样阻断;规则表 `block` 一律阻断,`human` 在无人时阻断;人放行越过 human 越不过 block;没装策略提供者的部署不多出一次阻断 | S | 已完成(886c2ff79ccbeb1dbbd248dd543ad9e3aaa6d0e3) |
 | 9.32 | 评审回修:平台自己可被运维 | — | `/api/health` 真跑 `SELECT 1`,库不通就是 unhealthy 并说哪一步;root 日志级别放到 INFO,`engine.*` 的 `logger.info` 看得到;备份名单盖住 project_settings / plugin_tenancy / api_keys / invitations / external_identities;健康探针、OpenAPI、MCP 的版本同源 `CORE_VERSION` | M | 已完成(85b72cd3f2cb6a0236cf572bfc887151ef0dfd83) |
 | 9.33 | 评审回修:入口收敛 | — | 配了令牌时 `/api/auth/setup` 要令牌;同一把钥匙(邮箱 + IP)15 分钟 10 次失败后 429,scrypt 不在事件循环里跑;`/webhook/*` 超过 32 MB 413 | S | 已完成(8a71b132408b6a52ffd5ae60163c9b7458af0338) |
+| 9.34 | 人体工程学回修:部署链路 | — | 健康探针库不通回 503(docker healthcheck 与 `curl -sf` 只看状态码);空串对非文本配置等于没填(照 `.env.prod.example` 留空能起来),`PLUGINS_ENABLED=""` 不再当成空白名单;watcher 把项目目录与 env 文件传给 `remote-deploy.sh`(测试那套不再落回 `/opt/gwei/.env.prod`);部署档位 `selfhost`/`self-hosted` 折成同一个写法;prod 编排用 `env_file: .env.prod` 整份透给引擎,deploy 编排补 `DEPLOYMENT_MODE`;`.env.prod` 末尾无换行时 `upsert` 不再把新键粘在上一行 | M | 已完成(35ab3d8f9b79d0fadf104ce33123f6adc287e7c7) |
+| 9.35 | 人体工程学回修:入口与菜单 | — | 首启初始化要令牌这件事页面知道(`GET /api/auth/status` 回 `setup_requires_token`,登录页多一栏控制台令牌);`/incidents` 进 `_FEATURES`(侧边栏按 features 过滤,漏了它那一栏永远看不到);文档三处死锚点、档位重定向写成 `/issues`、开发那套要 `.env`、`API_TOKENS` 的格式、`harness_command` 里不存在的 `{task}` | S | 已完成(a7a8032903ccaa08731231d9ef75c1b76afd7f23) |
 
 
 ## 怎么用这张表
