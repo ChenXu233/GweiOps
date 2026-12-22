@@ -60,3 +60,24 @@ def test_the_github_app_four_are_really_in_the_deploy_compose():
         "GITHUB_APP_INSTALLATION_ID",
     ):
         assert key in env, f"编排没透传 {key}:按模板配 GitHub App 会静默无效"
+
+
+def test_the_prod_compose_hands_the_whole_prod_env_file_to_the_engine():
+    """`docker compose -f docker-compose.yml -f docker-compose.prod.yml` 这条路
+    也是照 `.env.prod.example` 配的。模板里 LLM_* / GITHUB_APP_* / REGISTRATION_*
+    这些整组没在 prod.yml 里点名 —— 不整份透进容器,按模板配了也读不到。
+    """
+    compose = yaml.safe_load((ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8"))
+    env_file = compose["services"]["engine"].get("env_file")
+    files = [env_file] if isinstance(env_file, str) else list(env_file or [])
+    assert ".env.prod" in files, "prod 编排要把 .env.prod 整份交给引擎容器"
+
+    template = _template_keys()
+    passed = set(compose["services"]["engine"]["environment"])
+    # 模板里给引擎的整组键,要么在 environment 里点名,要么靠 env_file 整份带进去
+    for prefix in ("LLM_", "GITHUB_APP_", "REGISTRATION_", "OIDC_", "NOTIFY_WEBHOOK_", "RISK_POLICY_"):
+        wanted = {key for key in template if key.startswith(prefix)}
+        if not wanted:
+            continue
+        missing = sorted(key for key in wanted if key not in passed)
+        assert not missing or ".env.prod" in files, f"prod 编排没把 {prefix}* 交给引擎:{missing}"
