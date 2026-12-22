@@ -221,10 +221,21 @@ async def setup(payload: SetupDTO, request: Request, response: Response) -> dict
 
 @router.post("/api/auth/login")
 async def login(payload: LoginDTO, request: Request, response: Response) -> dict:
+    from engine.auth import login_throttle
+
+    key = f"{(payload.email or '').strip().lower()}|{_ip(request)}"
+    if not login_throttle.allowed(key):
+        # 提醒不是"这个人被封了",只是这一把钥匙在这一会儿试得太勤
+        raise HTTPException(
+            status_code=429,
+            detail=f"登录失败次数太多,{login_throttle.WINDOW_S // 60} 分钟后或换一把钥匙再试",
+        )
     found = await auth_store.authenticate(payload.email, payload.password)
     if found is None:
         # 不区分"没这个人"和"密码错"——那种区分是给攻击者的礼物
+        login_throttle.record_failure(key)
         raise HTTPException(status_code=401, detail="邮箱或密码不对")
+    login_throttle.forget(key)
     person, _memberships = found
     token = await auth_store.start_session(
         person.id,

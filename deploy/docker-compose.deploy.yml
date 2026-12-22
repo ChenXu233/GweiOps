@@ -27,6 +27,12 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    # json-file 默认不限:长跑会把宿主盘填满。与 engine / web 同一组轮转参数。
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [gwei-network]
 
   redis:
@@ -39,6 +45,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [gwei-network]
 
   engine:
@@ -74,6 +85,27 @@ services:
       GWEI_SANDBOX_CNB_REPO: ${GWEI_SANDBOX_CNB_REPO:-}
       GWEI_SANDBOX_CNB_IMAGE: ${GWEI_SANDBOX_CNB_IMAGE:-cnbcool/default-npc:latest}
       GWEI_SANDBOX_CNB_EVENT: ${GWEI_SANDBOX_CNB_EVENT:-api_trigger_harness}
+      GWEI_SANDBOX_CNB_TOKEN: ${GWEI_SANDBOX_CNB_TOKEN:-}
+      # ssh 沙箱与资源发现的配置:插件照 scope 前缀读,但 compose 得先把它透进来,
+      # 否则 .env.prod 里写了这几行也到不了容器(等于按模板配了却静默无效)。
+      GWEI_SANDBOX_SSH_TARGET: ${GWEI_SANDBOX_SSH_TARGET:-}
+      GWEI_SANDBOX_SSH_KEY_FILE: ${GWEI_SANDBOX_SSH_KEY_FILE:-}
+      GWEI_SANDBOX_SSH_ROOT: ${GWEI_SANDBOX_SSH_ROOT:-}
+      GWEI_SANDBOX_SSH_OPTIONS: ${GWEI_SANDBOX_SSH_OPTIONS:-}
+      INVENTORY_SSH_TARGETS: ${INVENTORY_SSH_TARGETS:-}
+      INVENTORY_SSH_KEY_FILE: ${INVENTORY_SSH_KEY_FILE:-}
+      INVENTORY_SSH_TIMEOUT_S: ${INVENTORY_SSH_TIMEOUT_S:-}
+      # GitHub App:适配器按 GITHUB_APP_* 读,模板里那四项要透进来才作数。
+      GITHUB_APP_APP_ID: ${GITHUB_APP_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      GITHUB_APP_WEBHOOK_SECRET: ${GITHUB_APP_WEBHOOK_SECRET:-}
+      GITHUB_APP_INSTALLATION_ID: ${GITHUB_APP_INSTALLATION_ID:-}
+      # 官方能力包的两组配置:通知通道与风险策略(规则表 / 冻结窗)。
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+      NOTIFY_WEBHOOK_TOKEN: ${NOTIFY_WEBHOOK_TOKEN:-}
+      NOTIFY_WEBHOOK_TIMEOUT_S: ${NOTIFY_WEBHOOK_TIMEOUT_S:-10}
+      RISK_POLICY_RULES: ${RISK_POLICY_RULES:-}
+      RISK_POLICY_FREEZE_UNTIL: ${RISK_POLICY_FREEZE_UNTIL:-}
       PLUGINS_EXTRA_DIRS: /plugins-extra
       PLUGINS_GRPC_TIMEOUT_S: ${PLUGINS_GRPC_TIMEOUT_S:-10}
       LLM_PROVIDER: ${LLM_PROVIDER:-litellm}
@@ -88,11 +120,9 @@ services:
     volumes:
       - harness-workspace:/workspaces
       - ${PLUGINS_EXTRA_DIR:-./plugins-extra}:/plugins-extra:ro
-      # 本地沙箱要替事故起 harness 容器:引擎容器里得有宿主 docker 的入口。
-      # 用远端沙箱(SSH / CNB)时删掉这一行。
-      - /var/run/docker.sock:/var/run/docker.sock
-    group_add:
-      - "${DOCKER_GID:-999}"
+      # 默认不挂宿主 /var/run/docker.sock:引擎容器里任何一条代码执行路径都会是宿主 root。
+      # 只有 HARNESS_COMMAND 明确让核心容器执行本机 docker run 时才叠加
+      # deploy/docker-compose.deploy.docker.yml(.env.prod 里写 DEPLOY_DOCKER_SOCKET=1)。
     depends_on:
       postgres:
         condition: service_healthy

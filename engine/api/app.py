@@ -38,6 +38,7 @@ from engine.api.routes.repos import router as repos_router
 from engine.api.routes.resources import router as resources_router
 from engine.api.routes.webhook import router as webhook_router
 from engine.plugin_manager import registry
+from engine.plugin_manager.bundle import CORE_VERSION
 from engine.shared.config import config
 import engine.workflows.pipeline as pipeline  # noqa: F401 — 导入即注册 DBOS 工作流/步骤
 from engine.shared.system_scopes import register_system_scopes
@@ -48,6 +49,27 @@ from engine.quota.store import QuotaExceeded
 register_system_scopes()
 
 logger = logging.getLogger(__name__)
+
+
+def configure_logging(level: int = logging.INFO) -> None:
+    """把 root 的级别放开到 INFO —— uvicorn 的 LOGGING_CONFIG 只管 uvicorn.*。
+
+    root 默认是 WARNING 且没有 handler:`engine.*` 的 logger.info(建了工作流、
+    插件起了、鉴权开了)在生产里一条都看不到,"没记"和"没生效"在事故里分不出来。
+    已有 handler 就不加(别把别人的日志配置冲掉),级别只往松里调,不往紧里调。
+    """
+    root = logging.getLogger()
+    if not root.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+        root.addHandler(handler)
+    if root.level == logging.NOTSET or root.level > level:
+        root.setLevel(level)
+
+
+configure_logging()
 
 # DBOS 持久化执行：系统表位于同一 Postgres 实例的独立 dbos schema，
 # URL 归一为同步驱动（DBOS 内部使用 psycopg）。
@@ -241,7 +263,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="既未 · Gwei",
     description="AI 驱动的 GitHub Issue 修复平台",
-    version="0.1.0",
+    # 版本只有一个来源:CORE_VERSION。/api/health 与 MCP 的 serverInfo 也读它。
+    version=CORE_VERSION,
     lifespan=lifespan,
 )
 

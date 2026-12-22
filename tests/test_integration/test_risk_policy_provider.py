@@ -263,3 +263,29 @@ def test_a_broken_policy_does_not_silently_let_a_write_through():
     result = asyncio.run(assess_risk(context, Broken(_plugin())))
     assert result.decision == HUMAN
     assert result.allow_write is False
+
+
+# -- 运行期改配置 ---------------------------------------------------------
+
+
+def test_a_config_push_replaces_the_rules_without_restart():
+    """设置页改完规则表,核心把值推下来:下一条判定就按新规则走。"""
+    plugin = _plugin()
+    assert _assess(plugin, capability="deploy.production")["decision"] == EXECUTE
+
+    plugin.configure(
+        "risk-policy",
+        {
+            "rules": '- match: "deploy.*"\n  decision: block\n  reason: 冻结发布\n',
+            "freeze_until": "",
+        },
+        [],
+    )
+
+    assert _assess(plugin, capability="deploy.production")["decision"] == BLOCK
+
+
+def test_a_config_push_for_another_scope_is_ignored():
+    plugin = _plugin('- match: "compose.*"\n  decision: human\n')
+    plugin.configure("other-scope", {"rules": "", "freeze_until": ""}, [])
+    assert _assess(plugin, capability="compose.scale")["decision"] == HUMAN

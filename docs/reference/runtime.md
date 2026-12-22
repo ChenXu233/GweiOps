@@ -162,6 +162,7 @@ flowchart LR
 - 响应里每行带 `undoable` / `undo_reason` / `undo_expires_at`:撤销承诺会到期,`undoable` 在读取时计算,不落库。历史行按它自己的时刻计算——每行在写入时就是当时的当前状态。
 - 放行前置条件:最新行为 `blocked`,否则 409。否决前置条件:最新行未执行,已执行的只能撤销。
 - 幂等:同一 `idempotency_key` 重放只复用账本结论,不二次外呼。
+- 风险策略(`risk.assess`:规则表 + 冻结窗)在变更单元这条路上同样要问一次,与 AI Run 用同一个 `assess_risk`:结论写进 `facts.risk_assessment`,`block` 一律阻断,`human` 在没有人在场时阻断。人放行(`approve`)能越过 `human`,越不过 `block`(冻结窗是核心硬规则)。没装 `risk.assess` 提供者的部署不多出一次阻断。
 
 ## 权限目录
 
@@ -216,6 +217,9 @@ changes.approve@github-acme-api     只在这一个仓库上能放行
 - 租户只能看到自己的账;请求里写别的租户是 403,不属于自己的单元是 404。
 - `by` 以令牌为准,请求里的值不再被采信;放行的 `authorized_by`、否决的 `vetoed_by`、撤销的 `rolled_back_by` 都进账本。
 - 令牌写错(段数不对、scope 非法、重复)拒绝启动,不静默降级成"不鉴权"。
+- `/api/auth/setup`(首启初始化创建所有者)在配了令牌的部署里**不豁免**:要带 `X-Gwei-Token`。不设这道门,从部署起来到管理员初始化之间谁先到谁是 owner。没配令牌的单机部署照旧豁免,仍由「库里已经有人就 409」兜住。
+- 登录失败限频:同一把钥匙(邮箱 + 来源 IP)15 分钟内最多失败 10 次,到顶返回 429;成功登录清计数。密码校验的 scrypt 丢在线程里跑,不占事件循环;查无此人时也照跑一次同样耗时的校验。
+- `/webhook/*` 的请求体上限 32 MB(超过返回 413,在验签之前判) —— 它先读体再验签,不设上限谁都能用一条请求吃掉内存。
 
 ### 人、成员关系与会话
 
@@ -416,6 +420,10 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 两个出口同源:`GET /api/metrics` 给人看(观测序列给平均值),`GET /api/metrics/prometheus` 给抓取端(观测导出 `_count` / `_sum`,不写分位数——样本点不在进程里)。
 
+## 日志
+
+root 的级别在 app 导入时放到 INFO 并补一个 stderr handler(没有 handler 时);uvicorn 的 `LOGGING_CONFIG` 只给 `uvicorn.*` 配 handler 与级别,root 默认是 WARNING —— 不放开的话 `engine.*` 的 `logger.info` 在生产里一条都看不到。
+
 ## Redis
 
 - 只承载可丢失状态;Redis 故障时降级放行,不阻塞主链路。
@@ -471,8 +479,8 @@ OIDC(`OIDC_ISSUER` / `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`,可选 `OIDC_SCOPES
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/api/health` | 存活探测。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
-| GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康、按权限过滤的 `features` 和唯一 `recommended_action`。`features` 是导航与命令面板的唯一来源:`servers`(服务器清单)按 `changes.read` 可见,终端不在其中 —— 一个页面不该因为服务器可见就顺带把终端也打开。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
+| GET | `/api/health` | 存活探测:真跑一次 `SELECT 1`(限 2 秒),库连不上就是 `unhealthy` 并在 `detail` 里说是哪一步;`version` 取自 `CORE_VERSION`。前端初始显示“状态未知”,仅 `status=healthy` 显示在线,请求失败显示离线;mock 明确显示演示模式 |
+| GET | `/api/bootstrap` | 首屏统一读模型:身份、当前工作区角色与资源范围、全部可进入工作区、当前开通进度、实例健康(同 `/api/health` 的真探针)、按权限过滤的 `features` 和唯一 `recommended_action`。`features` 是导航与命令面板的唯一来源:`servers`(服务器清单)按 `changes.read` 可见,终端不在其中 —— 一个页面不该因为服务器可见就顺带把终端也打开。工作区段按上方规则携带;前端身份、导航、命令面板、工作区列表与首屏健康共享同一次请求,不按部署档位拼功能 |
 | GET | `/api/board` | 议题板:三段(等我 / 在跑 / 落了)与三个数,首页就是它。`?project=<slug>` / `?repo=<slug>` 是范围闸的两档(项目 / 仓库),仓库档优先。工作区在路径里,查询串的 `tenant` 不再生效 — 见上面的「工作区怎么带」 |
 | GET | `/api/issues/{id}/timeline` | 议题时间线:三个状态 + 各轮次的分段证据(见下) |
 | POST | `/api/issues/{id}/continue` | 接着该议题再改一轮:与 `@gwei` 评论同一条工作流,分支沿用、PR 不新开 |
@@ -636,6 +644,10 @@ python scripts/instance_backup.py restore --from backup.json
 对应通道，不等下一轮轮询；轮询 15 秒一次作兜底。编排是
 [`deploy/docker-compose.deploy.yml`](../../deploy/docker-compose.deploy.yml)（自包含，
 拉现成镜像、不 build），凭据在目标机各自的 env 文件里。构建侧只推镜像，不连目标机。
+
+部署编排默认**不挂**宿主 `/var/run/docker.sock`（引擎容器里任何一条代码执行路径都会是宿主 root）。要用本机 harness（`HARNESS_COMMAND` 在核心容器里 `docker run`）时，在 `.env.prod` 里写 `DEPLOY_DOCKER_SOCKET=1`：`remote-deploy.sh` 会叠上 `deploy/docker-compose.deploy.docker.yml`，那等于给引擎完整宿主 Docker 权限。远端沙箱（`cnb` / `ssh`）不需要它。
+
+`.env.prod.example` 里那几组变量（`GITHUB_APP_*`、`NOTIFY_WEBHOOK_*`、`RISK_POLICY_*`、`GWEI_SANDBOX_*`、`INVENTORY_SSH_*`）由 `deploy/docker-compose.deploy.yml` 逐项透进引擎容器；缺一项 = 照模板配了却静默无效。
 
 `.cnb/tag_deploy.yml` 定义 `dogfood` 与 `test` 两个环境；对应按钮触发 `.cnb.yml` 的
 `tag_deploy.dogfood` / `tag_deploy.test`，把所选通道的 engine/web 两个镜像 tag 指到选中

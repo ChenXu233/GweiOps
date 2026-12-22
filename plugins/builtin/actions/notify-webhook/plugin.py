@@ -43,6 +43,17 @@ class NotifyWebhookAction(PluginBase):
         # 测试替身:换掉传输层,不动"发什么、怎么算成功"这两条判据。
         self._post = poster
 
+    def configure(self, scope: str, values: dict[str, Any], missing: list[str]) -> None:
+        """核心推下来的配置:改完地址或令牌当场生效,不用重启。
+
+        不是只等下次重启重读配置表:进程内插件没有 `configure` 时核心不推
+        (它自己读得到配置表),但这个插件是在 `__init__` 里把值快照下来的 ——
+        于是"改完立即生效"就成了一句空话。收到什么就用什么。
+        """
+        if scope != NotifyConfig.SCOPE_NAME:
+            return
+        self.config = NotifyConfig(values)
+
     async def on_startup(self) -> None:
         # 人可能刚在设置页填完地址:重建一次,不用重启。
         self.config = NotifyConfig()

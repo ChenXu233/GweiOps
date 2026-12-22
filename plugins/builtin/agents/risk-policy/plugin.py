@@ -62,6 +62,12 @@ class RiskPolicyAgent(PluginBase):
         self.config = config or RiskPolicyConfig()
         self._clock = clock or _now
 
+    def configure(self, scope: str, values: dict[str, Any], missing: list[str]) -> None:
+        """核心推下来的配置:改完规则表或冻结窗当场生效,不用重启。"""
+        if scope != RiskPolicyConfig.SCOPE_NAME:
+            return
+        self.config = RiskPolicyConfig(values)
+
     async def on_startup(self) -> None:
         # 人可能刚改完规则:重建一次,不用重启。
         self.config = RiskPolicyConfig()

@@ -3261,6 +3261,16 @@ export interface components {
         };
         /** HealthDTO */
         HealthDTO: {
+            /**
+             * Database
+             * @default ok
+             */
+            database: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
             /** Status */
             status: string;
             /** Version */

@@ -1622,6 +1622,16 @@
       },
       "HealthDTO": {
         "properties": {
+          "database": {
+            "default": "ok",
+            "title": "Database",
+            "type": "string"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
           "status": {
             "title": "Status",
             "type": "string"

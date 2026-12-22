@@ -196,6 +196,10 @@ v2 清单继续走原有名称注册表;v3 进入 `ReleaseCatalog`,身份为 `na
 `risk.assess` 是**整个部署一份**的策略,不是某个仓库一份:它是插件能力,按目标挂一份
 更严的实例仍然优先,但没挂时核心会退到共享的那一份(见下一条)。
 
+`risk.assess` 在两个地方被问:AI Run 的每一步(`engine/ai/runs.py`)与变更单元推进器(`engine/change_unit/runner.py` 的 `_risk_gate`,结论写进 `facts.risk_assessment`)。两边用同一个 `assess_risk`、同一条只能收紧的合并链:规则表的 `block` 一律阻断,`human` 在没有人在场时阻断;人放行能越过 `human`,越不过 `block`。没装 `risk.assess` 提供者的部署照旧,不多出一次阻断。
+
+两个包都实现了 `configure()`:设置页改完地址 / 规则表,核心把值推下来当场生效,不用重启。
+
 ## 生命周期读模型
 
 `release / installation / activation / grant / binding / runtime` 是六类独立对象,统一存在 `plugin.lifecycle` 配置 scope 的 JSON 值里。release、installation、activation 与共享 runtime 属实例层;grant 带工作区;binding 同时带工作区与资源目标。读取只返回当前工作区及其实例级对象,不把别的工作区授权或绑定带出来。

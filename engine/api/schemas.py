@@ -22,8 +22,13 @@ Verdict = Literal[
 
 
 class HealthDTO(BaseModel):
+    # healthy | unhealthy。库不通时是 unhealthy —— 探针不说实话比没有探针更糟。
     status: str
     version: str
+    # 探针问到的那一项:ok | unreachable
+    database: str = "ok"
+    # 不健康时的一句人话(哪一步不通);健康时为空
+    detail: str = ""
 
 
 # ---------------------------------------------------------------------------

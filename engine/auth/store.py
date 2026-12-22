@@ -264,6 +264,21 @@ async def bootstrap_first_admin(
 # ---------------------------------------------------------------------------
 
 
+# 一个没用的哈希,只为让"查无此人"也花同样的耗时。
+_DUMMY_HASH = hash_password("not-a-real-password-0001")
+
+
+async def _verify_password_blocking(password: str, stored: str) -> bool:
+    """scrypt 是 CPU 活:在 async handler 里同步跑会把事件循环按停。
+
+    n=2^14 一次 ~40ms;十个并发登录就是半秒内什么别的事都做不了。
+    丢到线程里跑:一次登录仍是一个线程占用,但不堵别人。
+    """
+    import asyncio
+
+    return await asyncio.to_thread(verify_password, password, stored)
+
+
 async def authenticate(email: str, password: str) -> tuple[Person, tuple[Membership, ...]] | None:
     """邮箱 + 密码。错了就是错了,不区分"没这个人"和"密码不对"。
 
@@ -274,8 +289,11 @@ async def authenticate(email: str, password: str) -> tuple[Person, tuple[Members
     async with async_session_factory() as session:
         person = await session.scalar(select(Person).where(Person.email == email))
         if person is None or not person.active:
+            # 没这个人也照跑一次 scrypt:立刻返回会让"这个邮箱在不在"从耗时上
+            # 读出来,而"不区分没这个人和密码错"这句话要对耗时也成立。
+            await _verify_password_blocking(password or "", _DUMMY_HASH)
             return None
-        if not verify_password(password or "", person.password_hash):
+        if not await _verify_password_blocking(password or "", person.password_hash):
             return None
         person.last_login_at = datetime.now(timezone.utc)
         await session.commit()
@@ -399,7 +417,7 @@ async def change_own_password(
         person = await session.get(Person, person_id)
         if person is None or not person.active:
             return False
-        if not verify_password(current_password or "", person.password_hash):
+        if not await _verify_password_blocking(current_password or "", person.password_hash):
             return False
         person.password_hash = hash_password(new_password)
         await session.execute(

@@ -84,10 +84,10 @@ master:
             set -euo pipefail
             # tag 名带 v 前缀,v0.2.0 也照原样落成 tag,不替人改写版本号
             #
-            # INSTALL_DOCKER_CLI=1:部署用的是 deploy/docker-compose.deploy.yml,
-            # 它把宿主 docker.sock 挂进引擎、靠 HARNESS_COMMAND(docker run)起沙箱。
-            # 镜像里没有 docker 时,事故只会留下 "docker: not found"(退出码 127),
-            # 议题进来却永远等不到 PR。
+            # INSTALL_DOCKER_CLI=1:镜像里带 docker CLI。部署编排默认不挂宿主
+            # docker.sock(要用本机 harness 才在 .env.prod 里写 DEPLOY_DOCKER_SOCKET=1
+            # 叠上 docker-compose.deploy.docker.yml),没有 socket 时 CLI 什么也做不了,
+            # 挂上时才需要它:不给会让事故只留下 "docker: not found"(退出码 127)。
             docker build \
               --build-arg INSTALL_DOCKER_CLI=1 \
               -f engine/Dockerfile \
