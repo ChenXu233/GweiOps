@@ -640,7 +640,8 @@ python scripts/instance_backup.py restore --from backup.json
 一次部署由**目标机发起**：每个环境有自己的 timer、项目目录、compose project 与状态目录，
 按 `GWEI_CHANNEL` 查制品通道的 digest——生产 `stable`，测试 `test-stable`。变了就跑
 `deploy/ci/remote-deploy.sh`（compose 切流 → 验 `/api/health` → 失败按 `.deploy-before.env`
-回滚）。部署作业还会同步 POST 目标机的 `/_deploy` 触发口，按 `X-Gwei-Channel` 立即检查
+回滚）。watcher 把项目目录与 env 文件（`DEPLOY_PROJECT_DIR` / `DEPLOY_ENV_FILE`）显式传给
+脚本：两套部署各有各的 `.env.prod` / `.env.test`，不传就等于测试那份去读生产的凭据与镜像地址。部署作业还会同步 POST 目标机的 `/_deploy` 触发口，按 `X-Gwei-Channel` 立即检查
 对应通道，不等下一轮轮询；轮询 15 秒一次作兜底。编排是
 [`deploy/docker-compose.deploy.yml`](../../deploy/docker-compose.deploy.yml)（自包含，
 拉现成镜像、不 build），凭据在目标机各自的 env 文件里。构建侧只推镜像，不连目标机。

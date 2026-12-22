@@ -49,6 +49,7 @@ def _env_for(channel: str):
     suffix = "TEST_STABLE" if channel == "test-stable" else "STABLE"
     mapping = {
         "GWEI_PROJECT_DIR": f"GWEI_CHANNEL_{suffix}_PROJECT_DIR",
+        "GWEI_ENV_FILE": f"GWEI_CHANNEL_{suffix}_ENV_FILE",
         "GWEI_COMPOSE_PROJECT": f"GWEI_CHANNEL_{suffix}_COMPOSE_PROJECT",
         "GWEI_STATE_DIR": f"GWEI_CHANNEL_{suffix}_STATE_DIR",
         "GWEI_DEPLOY_SCRIPT": f"GWEI_CHANNEL_{suffix}_DEPLOY_SCRIPT",

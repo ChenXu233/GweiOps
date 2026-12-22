@@ -9,6 +9,9 @@ REGISTRY=${GWEI_REGISTRY:-docker.cnb.cool}
 SLUG=${GWEI_SLUG:-chenxu233/gweiops}
 TAG=${GWEI_CHANNEL:-stable}
 PROJECT_DIR=${GWEI_PROJECT_DIR:-/opt/gwei}
+# 这一套部署的 env 文件。两套部署各有各的(.env.prod / .env.test),
+# 读错一份就等于拿生产的凭据与镜像地址去起测试的 compose project。
+ENV_FILE=${GWEI_ENV_FILE:-$PROJECT_DIR/.env.prod}
 COMPOSE_PROJECT_NAME=${GWEI_COMPOSE_PROJECT:-gwei}
 DEPLOY=${GWEI_DEPLOY_SCRIPT:-$PROJECT_DIR/deploy/remote-deploy.sh}
 STATE_DIR=${GWEI_STATE_DIR:-/var/lib/gwei-deploy}
@@ -57,7 +60,12 @@ if [ -f "$STATE_DIR/state" ]; then
 fi
 
 echo "发现新版本:$TAG -> $WANT(当前 ${CUR:-未知})"
-if TAG="$TAG" REPO_SLUG="$SLUG" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" bash "$DEPLOY" >>"$STATE_DIR/deploy.log" 2>&1; then
+# 项目目录与 env 文件必须显式传下去:remote-deploy.sh 的缺省是 /opt/gwei 与
+# /opt/gwei/.env.prod —— 测试那套不传,它就会 cd 进生产目录、读生产的 env,
+# 把测试通道的镜像 digest 写进生产的 .env.prod。
+if TAG="$TAG" REPO_SLUG="$SLUG" COMPOSE_PROJECT_NAME="$COMPOSE_PROJECT_NAME" \
+   DEPLOY_PROJECT_DIR="$PROJECT_DIR" DEPLOY_ENV_FILE="$ENV_FILE" \
+   bash "$DEPLOY" >>"$STATE_DIR/deploy.log" 2>&1; then
   printf "digest=%s\ndeployed_at=%s\n" "$WANT" "$(date +%s)" > "$STATE_DIR/state"
   echo "部署成功:$WANT"
 else
