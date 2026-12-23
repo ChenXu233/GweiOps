@@ -38,6 +38,9 @@
 - 效果执行以 `workflow_id:effects:effect:<n>` 为幂等键:重放只复用账本结论,不二次外呼。
 - PR 上的评论与 issue 上的评论是同一种事件(`issue_comment`)。平台按话题 `owner/repo#number` 把它们串起来:同一个话题上已有打开的 PR 时,新改动追加到已开 PR 的分支——`pr.open` 复用该 PR,不新开一个;分支上的 PR 已关闭则当场拒绝。
 
+
+平台自己的告警规则在 [deploy/alertmanager/rules.yml](../../deploy/alertmanager/rules.yml) 的 `gwei-platform` 组:引擎抓不到(`up == 0`)、LLM 计量写入失败、插件启动/发现失败。引用的指标名必须是仓库里真被 `increment` 过的那些;`GweiAcceptanceHighMemory` 那条是验收用的假告警(`vector(1) > 0`),不是运维告警。
+
 ## 发布(合并即发布)
 
 审核发生在来源侧:人看 PR/MR、合并。平台不替人点合并,只认来源适配器归一化出的 `kind="merge"`。GitHub 的 `pull_request`、GitLab 的 `merge_request`、CNB 的 `PullRequestEvent` 都在各自适配器里翻译,核心不认这些字段名。
@@ -638,6 +641,8 @@ python scripts/instance_backup.py restore --from backup.json
 - 恢复幂等:主键冲突的行跳过并计数,重导一次不会长出第二份数据。目标库要先跑过迁移,恢复不替人建表。
 - 连不上库、文件不存在、格式不认,都是非零退出码加一句人话,不抛栈。
 
+部署机上另有一份**定期快照**:`deploy/ci/gwei-backup` 由 `gwei-backup.timer` 每天跑一次,不经部署那条路——不部署也要有备份,而数据损坏不看部署日历。快照写进本项目目录的 `backups/gwei-*.sql.gz`,与部署前那份同一组保留规则(`GWEI_BACKUP_KEEP`,默认 14 份);库读不到或 dump 为空时非零退出、不留空文件。它是 `pg_dump` 的整库 SQL,与上面那份行数据 JSON 是两条路:SQL 回原实例,JSON 换实例。
+
 ## 部署
 
 一次部署由**目标机发起**：每个环境有自己的 timer、项目目录、compose project 与状态目录，
@@ -650,6 +655,8 @@ python scripts/instance_backup.py restore --from backup.json
 拉现成镜像、不 build），凭据在目标机各自的 env 文件里。构建侧只推镜像，不连目标机。
 
 部署编排默认**不挂**宿主 `/var/run/docker.sock`（引擎容器里任何一条代码执行路径都会是宿主 root）。要用本机 harness（`HARNESS_COMMAND` 在核心容器里 `docker run`）时，在 `.env.prod` 里写 `DEPLOY_DOCKER_SOCKET=1`：`remote-deploy.sh` 会叠上 `deploy/docker-compose.deploy.docker.yml`，那等于给引擎完整宿主 Docker 权限。远端沙箱（`cnb` / `ssh`）不需要它。
+
+编排里每个服务都有 CPU / 内存上限（postgres 2C/1G、redis 1C/256M、engine 2C/1G、web 1C/768M）；engine 与 web 还丢光 capability（`cap_drop: [ALL]`）并加 `no-new-privileges`，它们跑在非 root 的 `gwei` 用户下，本来一个都不需要。`docker-compose.prod.yml`（本机构建那套）同样丢了 capability。
 
 `.env.prod.example` 里那几组变量（`GITHUB_APP_*`、`NOTIFY_WEBHOOK_*`、`RISK_POLICY_*`、`GWEI_SANDBOX_*`、`INVENTORY_SSH_*`）由 `deploy/docker-compose.deploy.yml` 逐项透进引擎容器；缺一项 = 照模板配了却静默无效。
 

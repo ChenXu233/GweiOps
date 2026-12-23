@@ -163,8 +163,10 @@ else
   # 备份失败不拦部署:它不在恢复目标里,但要说出来,不能悄悄没有。
   echo "    备份失败,继续部署(这份备份不是部署的前置)" >&2
 fi
-# 只留最近 10 份
-ls -1t "$PROJECT_DIR"/backups/*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
+# 保留份数与定期快照(deploy/ci/gwei-backup)共用同一个旋钮:同一个目录两个写入方,
+# 各清各的份数会相互打架 —— 部署清到 10、定时清到 14,谁先跑谁说了算。
+BACKUP_KEEP="${GWEI_BACKUP_KEEP:-14}"
+ls -1t "$PROJECT_DIR"/backups/*.sql.gz 2>/dev/null | tail -n +"$((BACKUP_KEEP + 1))" | xargs -r rm -f
 
 # 不 force-recreate:compose 只重建镜像变了的服务(engine/web),
 # postgres/redis 镜像没变就不动,避免每次部署都把数据库重启一遍。

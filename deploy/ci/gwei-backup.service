@@ -1,0 +1,9 @@
+[Unit]
+Description=Gwei 定期库快照（不依赖部署）
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/gwei-backup
+TimeoutStartSec=900

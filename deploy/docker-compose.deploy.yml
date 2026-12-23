@@ -33,6 +33,12 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    # 没有上限的容器能把宿主吃光,而吃光之后先死的是别人。与 prod.yml 同一组数。
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
     networks: [gwei-network]
 
   redis:
@@ -50,6 +56,11 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256M
     networks: [gwei-network]
 
   engine:
@@ -119,6 +130,11 @@ services:
       HARNESS_COMMAND: ${HARNESS_COMMAND:-}
       HARNESS_TOKEN: ${HARNESS_TOKEN:-}
       SANDBOX: ${SANDBOX:-local}
+    # 引擎跑在非 root 的 gwei 用户下(见 engine/Dockerfile),不需要任何 capability:
+    # 丢光 + no-new-privileges,拿到了代码执行也提不了权、也 setuid 不回去。
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - harness-workspace:/workspaces
       - ${PLUGINS_EXTRA_DIR:-./plugins-extra}:/plugins-extra:ro
@@ -130,6 +146,11 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1G
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8000/api/health"]
       interval: 30s
@@ -153,9 +174,18 @@ services:
       NUXT_PUBLIC_USE_MOCK: "false"
       NUXT_PUBLIC_DEPLOYMENT_MODE: "selfhost"
       NUXT_ENGINE_URL: "http://engine:8000"
+    # 只读前端:一个只听 3000 的 node 进程,没有任何要特权的动作。
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       engine:
         condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 768M
     logging:
       driver: "json-file"
       options:
